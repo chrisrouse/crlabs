@@ -1125,8 +1125,9 @@ in a rich text field.
 
 #### 4. Also still open
 
-- The kit field-picker patch is **local only** (VENDOR.md, fork patch two).
-  Decide whether to contribute it upstream alongside PR #25.
+- ~~The kit field-picker patch is local only; contribute it upstream?~~
+  CLOSED 2026-11-09: the kit is now a maintained fork inside CRLabs
+  Foundations, separate from upstream, so the patch is simply part of it.
 - `emphasis` (Bold / ALL CAPS) is saved but never rendered.
 - Relative date operators in rules are never resolved (match every row).
 - `config/` at the repo root is untracked and was never looked at.
