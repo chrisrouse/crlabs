@@ -140,6 +140,21 @@ private class FlowGridColumnServiceTest {
         Assert.isFalse(byPath.get('Description').isRichText, 'Description is not HTML');
         Assert.isFalse(byPath.get('Name').isLongText, 'A Text field edits on one line');
         Assert.isFalse(byPath.get('Name').isHtmlFormula, 'A plain field is not an HTML formula');
+        Assert.isFalse(byPath.get('Name').isLinkFormula, 'Nor a link formula');
+    }
+
+    @IsTest
+    static void isHyperlinkFormulaFindsHyperlinkCallsOnly() {
+        // The packaging org has no HYPERLINK() field to describe, so the formula
+        // test is checked directly.
+        Assert.isTrue(FlowGridColumnService.isHyperlinkFormula('HYPERLINK(Website, Name)'), 'Plain call');
+        Assert.isTrue(
+            FlowGridColumnService.isHyperlinkFormula('IF(ISBLANK(Website), "", hyperlink ( "/" & Id, Name))'),
+            'Any case, spaces before the bracket, nested'
+        );
+        Assert.isFalse(FlowGridColumnService.isHyperlinkFormula('IMAGE(Logo__c, Name)'), 'An image formula');
+        Assert.isFalse(FlowGridColumnService.isHyperlinkFormula('MY_HYPERLINK_FIELD__c'), 'A name containing it');
+        Assert.isFalse(FlowGridColumnService.isHyperlinkFormula(null), 'No formula');
     }
 
     @IsTest

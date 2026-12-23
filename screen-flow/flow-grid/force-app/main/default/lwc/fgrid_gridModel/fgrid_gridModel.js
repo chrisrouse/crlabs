@@ -318,6 +318,9 @@ export const RICH_TEXT_SUFFIX = "__fgridRichText";
  *  filters and sort use) and its alt text. Filled by buildRows via imageOf. */
 export const IMAGE_URL_SUFFIX = "__fgridImageUrl";
 export const IMAGE_ALT_SUFFIX = "__fgridImageAlt";
+/** Row fields holding a HYPERLINK() formula's label and target, filled by buildRows via linkOf. */
+export const LINK_LABEL_SUFFIX = "__fgridLinkLabel";
+export const LINK_TARGET_SUFFIX = "__fgridLinkTarget";
 
 /**
  * Datatable types that cannot wrap, per the component reference: wrapping is not
@@ -714,8 +717,29 @@ export function buildColumns(fields, config = {}, options = {}) {
         // larger preview. An IMAGE() formula becomes one on its own -- as text it
         // would print raw <img> markup -- unless the admin chose a type. Always
         // read-only: an Image column shows the picture, not an editable address.
-        if (!attributes.type && describe?.isHtmlFormula) {
+        if (!attributes.type && describe?.isHtmlFormula && !describe?.isLinkFormula) {
             column.type = "fgridImage";
+        }
+
+        // A HYPERLINK() formula's value is an <a> tag, which as text prints the
+        // markup and as an image finds no picture. It becomes a standard link
+        // cell: the formula's label, linking to its address in its own target.
+        // The cell's fieldName is the synthetic address field, so fgridLinkFor
+        // keeps sort, search, settings and refresh on the real field, as for a
+        // linked Name. lightning-formatted-url puts https:// before an address
+        // with no scheme ("www.acme.com"), so nothing else can run as a link.
+        // The describe reports it as URL, so an admin re-choosing URL gets the same.
+        if (describe?.isLinkFormula && (!attributes.type || attributes.type === "url")) {
+            column.type = "url";
+            column.editable = false;
+            column.fieldName = field + LINK_SUFFIX;
+            column.fgridLinkFor = field;
+            column.fgridLinkFormula = true;
+            column.fgridTextField = field + LINK_LABEL_SUFFIX;
+            column.typeAttributes = {
+                label: { fieldName: field + LINK_LABEL_SUFFIX },
+                target: { fieldName: field + LINK_TARGET_SUFFIX }
+            };
         }
         if (column.type === "fgridImage") {
             column.editable = false;
@@ -1169,7 +1193,12 @@ export function buildRows(records, columns, keyField = "Id", picklistContext = n
         });
 
         (columns || []).forEach((column) => {
-            if (column.fgridLinkFor && row.Id) {
+            if (column.fgridLinkFormula) {
+                const link = linkOf(row[column.fgridLinkFor]);
+                row[column.fieldName] = link.url;
+                row[column.fgridTextField] = link.label;
+                row[column.fgridLinkFor + LINK_TARGET_SUFFIX] = link.target;
+            } else if (column.fgridLinkFor && row.Id) {
                 row[column.fgridLinkFor + LINK_SUFFIX] = `/${row.Id}`;
             }
         });
@@ -1365,6 +1394,30 @@ export function imageOf(value) {
     const alt = isTag ? imgAttribute(text, "alt").trim() : "";
     const safe = /^(https?:\/\/|\/)/i.test(url);
     return { url: safe ? url : null, alt: alt || null };
+}
+
+/**
+ * The link in a HYPERLINK() formula's value: `{ url, label, target }`.
+ *
+ * The value is `<a href="…" target="_blank">Label</a>`, measured in the
+ * Preview Org 2026-12-23. The label is the text between the tags, without
+ * markup (a picture link keeps nothing but its words) and falling back to the
+ * address; a target other than `_self` opens a new tab, as Salesforce's own
+ * default does. A value that is not a tag yields no link.
+ */
+export function linkOf(value) {
+    const text = typeof value === "string" ? value.trim() : "";
+    const match = /^<a\b([^>]*)>([\s\S]*?)<\/a>$/i.exec(text);
+    const url = match ? imgAttribute(match[1], "href").trim() : "";
+    if (!url) {
+        return { url: null, label: null, target: null };
+    }
+    const label = (plainTextOf(match[2]) || "").trim();
+    return {
+        url,
+        label: label || url,
+        target: imgAttribute(match[1], "target").trim() === "_self" ? "_self" : "_blank"
+    };
 }
 
 /**

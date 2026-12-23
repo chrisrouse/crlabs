@@ -22,6 +22,7 @@ import {
     rowsPerPageOptions,
     buildRows,
     imageOf,
+    linkOf,
     percentToFraction,
     fractionToPercent,
     sortRows,
@@ -2151,6 +2152,74 @@ describe("record-type and dependent picklists", () => {
 
         expect(row["SubType" + PICKLIST_OPTIONS_SUFFIX].map((o) => o.value)).toEqual(["Shop", "Depot"]);
         expect(row["SubType" + PICKLIST_LOCKED_SUFFIX]).toBe(false);
+    });
+});
+
+describe("HYPERLINK() formula columns", () => {
+    const describeByPath = {
+        Website_Link__c: {
+            label: "Website Link",
+            dataType: "url",
+            displayType: "STRING",
+            isEditable: false,
+            isHtmlFormula: true,
+            isLinkFormula: true
+        }
+    };
+
+    it("reads the address, label and target of the formula's tag, as measured in the org", () => {
+        expect(linkOf('<a href="https://www.salesforce.com" target="_blank">Flow Grid Link Test</a>')).toEqual({
+            url: "https://www.salesforce.com",
+            label: "Flow Grid Link Test",
+            target: "_blank"
+        });
+        expect(linkOf('<a href="/001Ws00006FctxX" target="_self">Open Acme &amp; Co</a>')).toEqual({
+            url: "/001Ws00006FctxX",
+            label: "Open Acme & Co",
+            target: "_self"
+        });
+    });
+
+    it("falls back to the address for a picture or empty label, and to no link without a tag", () => {
+        expect(linkOf('<a href="https://x.test"><img src="/a.png"/></a>').label).toBe("https://x.test");
+        expect(linkOf('<a href="" target="_blank">Blank</a>').url).toBeNull();
+        expect(linkOf("https://x.test").url).toBeNull();
+        expect(linkOf(null)).toEqual({ url: null, label: null, target: null });
+    });
+
+    it("makes the column a read-only link cell on its own, and fills each row", () => {
+        const columns = buildColumns(["Website_Link__c"], {}, { describeByPath });
+        const [column] = columns;
+        expect(column).toEqual(
+            expect.objectContaining({
+                type: "url",
+                editable: false,
+                fieldName: "Website_Link__c__fgridUrl",
+                fgridLinkFor: "Website_Link__c",
+                fgridTextField: "Website_Link__c__fgridLinkLabel",
+                typeAttributes: {
+                    label: { fieldName: "Website_Link__c__fgridLinkLabel" },
+                    target: { fieldName: "Website_Link__c__fgridLinkTarget" }
+                }
+            })
+        );
+
+        const [row] = buildRows(
+            [{ Id: "001A", Website_Link__c: '<a href="www.burlington.com" target="_blank">Burlington</a>' }],
+            columns
+        );
+        expect(row.Website_Link__c__fgridUrl).toBe("www.burlington.com");
+        expect(row.Website_Link__c__fgridLinkLabel).toBe("Burlington");
+        expect(row.Website_Link__c__fgridLinkTarget).toBe("_blank");
+    });
+
+    it("stays a link when URL is chosen, and shows the markup only when Text is", () => {
+        expect(
+            buildColumns(["Website_Link__c"], { Website_Link__c: { type: "url" } }, { describeByPath })[0].fieldName
+        ).toBe("Website_Link__c__fgridUrl");
+        const [asText] = buildColumns(["Website_Link__c"], { Website_Link__c: { type: "text" } }, { describeByPath });
+        expect(asText.type).toBe("text");
+        expect(asText.fieldName).toBe("Website_Link__c");
     });
 });
 

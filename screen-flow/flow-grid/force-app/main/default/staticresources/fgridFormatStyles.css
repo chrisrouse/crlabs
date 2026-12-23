@@ -703,6 +703,17 @@ c-fgrid_custom-datatable .fgridRichText img {
     height: auto;
 }
 
+/* A wrapped cell sets slds-hyphenate (hyphens: auto), which splits a link
+   with hyphens that are not in it ("www.burling-ton.com"), and a reader who
+   copies it gets them too. Links still wrap, just without the hyphens. The
+   long text and image cells do the same in their own CSS; the datatable's
+   own URL and email cells are reachable only from here. */
+c-fgrid_custom-datatable .slds-hyphenate a,
+c-fgrid_custom-datatable .slds-hyphenate lightning-formatted-url,
+c-fgrid_custom-datatable .slds-hyphenate lightning-formatted-email {
+    hyphens: manual !important;
+}
+
 /* The Grid Studio preview's column headers can be dragged to reorder the
    grid; only there does fgrid_customDatatable mark them draggable. */
 c-fgrid_custom-datatable th[draggable="true"] {

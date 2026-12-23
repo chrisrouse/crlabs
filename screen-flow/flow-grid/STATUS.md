@@ -5,7 +5,7 @@ the `screen-flow/flow-grid` branch. Everything below is deployed to the **Previe
 (`chris-b4pw@force.com`). Paths written `flowgrid/...` further down are from the old
 repo and now sit under `screen-flow/flow-grid/`.
 
-Local checks: **691 Jest tests** (2026-12-23), 68 Flow Grid Apex tests passing in the org, ESLint and Prettier clean, full-package deploy
+Local checks: **695 Jest tests** (2026-12-23), 69 Flow Grid Apex tests passing in the org, ESLint and Prettier clean, full-package deploy
 succeeds. The SLDS linter reports **0 errors and 127 warnings**, all of them
 pre-existing hardcoded colours and spacing — 55 in `fgrid_flowGridStudio.css`, 34 in
 `fgrid_flowGrid.css`, and 70 auto-fixable with `--fix`. Nothing added since
@@ -1385,12 +1385,48 @@ now match. Existing flows may change behavior -- intended, but worth seeing.
 
 #### 2. Text vs Long Text is now automatic -- BUILT, see 2.3m; check it in the org
 
-#### 3. "Turn URLs into links" -- decided 2026-09-28: opt-in everywhere, see 2.3m
+#### 3. "Turn URLs into links" -- DECIDED by Chris 2026-12-23: opt-in, and HYPERLINK() fixed
 
-Unresolved, needs a design conversation first. It only works on plain Text
-(our Long Text cell ignores the `linkify` attribute), and it is unclear what
-it should mean when a URL field or a formula field already builds a link, or
-in a rich text field.
+Reviewed field type by field type 2026-12-23. Stays opt-in everywhere. The
+checkbox already appears on Text, Text Area, Long Text and Rich Text (all
+describe as `text`) and each honors it; its help text now says so. URL, Email
+and Phone are links already, and get the checkbox when shown as Text.
+
+**HYPERLINK() formulas were broken -- FIXED, CONFIRMED BY CHRIS IN THE ORG
+2026-12-23** (Record Link, Website Link, Search URL Formula with links on, and
+Website, defaults and copy/paste). Salesforce marks IMAGE() and HYPERLINK() formulas alike as HTML,
+and every HTML formula became an Image column, so a link formula showed no
+picture and no link. Measured with anonymous Apex: the value is
+`<a href="https://www.salesforce.com" target="_blank">Label</a>`, and
+`HYPERLINK("/" & Id, ...)` gives `href="/001..."`.
+
+- `FlowGridColumnService` adds `isLinkFormula` (an HTML formula whose text
+  calls `HYPERLINK(`) and reports it as `url`, so the panel says URL.
+- `buildColumns` makes it a read-only standard `url` cell: label, address and
+  target come from the tag (`linkOf`), filled into `__fgridLinkLabel`,
+  `__fgridUrl` and `__fgridLinkTarget`. `fgridLinkFor` keeps sort, search,
+  settings and refresh on the real field, as for a linked Name; search and
+  sort read the label. `lightning-formatted-url` puts `https://` before any
+  address without `http(s)://`, `ftp` or `/`, so `www.burlington.com` works
+  and nothing else can run as a link. Choosing Text shows the raw markup.
+- **Test data, Preview Org (in `test/force-app`):** Account formulas
+  `Website_Link__c` = `HYPERLINK(Website, Name)`, `Record_Link__c` =
+  `HYPERLINK("/" & Id, "Open " & Name, "_self")`, `Search_URL_Formula__c`
+  (a text formula returning a URL), read via `FGridTest_LinkFields_Read`
+  (assigned to Chris). Account **Flow Grid Link Test** (`001Ws00006FctxXIAR`)
+  holds a URL in each case: Site (Text), Text Area, Long Text, Rich Text
+  (author link plus a bare URL), Description and Website, plus emails and a
+  bare `acme.dev` that should not link. Burlington Textiles' Website
+  `www.burlington.com` covers a link with no scheme. Account has no email
+  field, so email is covered only inside text.
+- **Links were hyphenated when wrapped -- FIXED, CONFIRMED BY CHRIS
+  2026-12-23.** The datatable sets `slds-hyphenate` on wrapped cells, so a
+  Website showed `www.burling-ton.com`. `fgridFormatStyles.css` now sets
+  `hyphens: manual` on links, URL and email cells inside it; they still wrap.
+- **Not done, optional:** a scheme-less Website (`www.burlington.com`) shows as
+  `https://www.burlington.com`, where a record page shows the stored value.
+- **Still unchecked:** Turn URLs into Links in the text fields of the Flow Grid
+  Link Test Account (Text Area, Long Text, Rich Text bare URL, `acme.dev`).
 
 #### 4. Also still open
 

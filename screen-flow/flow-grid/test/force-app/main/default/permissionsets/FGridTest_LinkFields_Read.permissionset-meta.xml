@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Flow Grid test data only: read the HYPERLINK() and URL text formula test fields on Account. Assign to whoever tests link rendering in the Preview Org. Not part of the Flow Grid package.</description>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Account.Website_Link__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Account.Record_Link__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Account.Search_URL_Formula__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>Flow Grid Test: Link Fields</label>
+</PermissionSet>

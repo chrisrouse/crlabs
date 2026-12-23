@@ -127,12 +127,15 @@ public with sharing class FlowGridColumnService {
         @AuraEnabled
         public Boolean isRichText;
         /**
-         * True for a formula that returns HTML -- in practice an IMAGE() formula.
-         * Shown as text it would print the raw <img> markup, so the grid shows
-         * it as an image instead.
+         * True for a formula that returns HTML: an IMAGE() or a HYPERLINK()
+         * formula. Shown as text it would print the raw markup, so the grid
+         * shows it as an image or, with isLinkFormula, as a link.
          */
         @AuraEnabled
         public Boolean isHtmlFormula;
+        /** True for an HTML formula built with HYPERLINK(), whose value is an <a> tag. */
+        @AuraEnabled
+        public Boolean isLinkFormula;
         @AuraEnabled
         public List<PicklistOption> picklistOptions;
         /**
@@ -311,11 +314,25 @@ public with sharing class FlowGridColumnService {
         column.isRichText = field.getType() == Schema.DisplayType.TEXTAREA && field.isHtmlFormatted();
         column.isLongText = field.getType() == Schema.DisplayType.TEXTAREA && !column.isRichText;
         column.isHtmlFormula = field.isCalculated() && field.isHtmlFormatted();
+        column.isLinkFormula = column.isHtmlFormula && isHyperlinkFormula(field.getCalculatedFormula());
+        if (column.isLinkFormula) {
+            // Shown as a link, so the panel names it URL rather than Text.
+            column.dataType = 'url';
+        }
         applyLookupFacts(column, field);
         column.isEditable = isEditable(field);
         column.picklistOptions = picklistOptionsOf(field);
         column.controllerField = controllerFieldOf(field);
         return column;
+    }
+
+    /**
+     * Whether a formula is built with HYPERLINK(). Spaces are allowed before the
+     * bracket, as the formula editor allows them.
+     */
+    @TestVisible
+    private static Boolean isHyperlinkFormula(String formula) {
+        return String.isNotBlank(formula) && Pattern.compile('(?i)\\bHYPERLINK\\s*\\(').matcher(formula).find();
     }
 
     /**

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Record_Link__c</fullName>
+    <description>Flow Grid test field: a HYPERLINK() formula to the record's own page, an org-relative link opened in the same tab. Test data only.</description>
+    <formula>HYPERLINK("/" &amp; Id, "Open " &amp; Name, "_self")</formula>
+    <formulaTreatBlanksAs>BlankAsBlank</formulaTreatBlanksAs>
+    <label>Record Link</label>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>
