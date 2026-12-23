@@ -28,166 +28,247 @@
 
 /* ---------------------------------------------------------------- *
  * Filled — a background and the text that reads on it. Each also
- * carries the bare `fgridFormat` marker; see the hover rule.
+ * carries the bare `fgridFormat` marker, and republishes its pair as
+ * --fgrid-cell-bg / --fgrid-cell-on so ONE hover rule can restore it.
  * ---------------------------------------------------------------- */
 
 c-fgrid_custom-datatable .fgridColor_0 {
+    --fgrid-cell-bg: var(--fgrid-color-0);
+    --fgrid-cell-on: var(--fgrid-color-0-on);
     background-color: var(--fgrid-color-0);
     color: var(--fgrid-color-0-on);
 }
 c-fgrid_custom-datatable .fgridColor_1 {
+    --fgrid-cell-bg: var(--fgrid-color-1);
+    --fgrid-cell-on: var(--fgrid-color-1-on);
     background-color: var(--fgrid-color-1);
     color: var(--fgrid-color-1-on);
 }
 c-fgrid_custom-datatable .fgridColor_2 {
+    --fgrid-cell-bg: var(--fgrid-color-2);
+    --fgrid-cell-on: var(--fgrid-color-2-on);
     background-color: var(--fgrid-color-2);
     color: var(--fgrid-color-2-on);
 }
 c-fgrid_custom-datatable .fgridColor_3 {
+    --fgrid-cell-bg: var(--fgrid-color-3);
+    --fgrid-cell-on: var(--fgrid-color-3-on);
     background-color: var(--fgrid-color-3);
     color: var(--fgrid-color-3-on);
 }
 c-fgrid_custom-datatable .fgridColor_4 {
+    --fgrid-cell-bg: var(--fgrid-color-4);
+    --fgrid-cell-on: var(--fgrid-color-4-on);
     background-color: var(--fgrid-color-4);
     color: var(--fgrid-color-4-on);
 }
 c-fgrid_custom-datatable .fgridColor_5 {
+    --fgrid-cell-bg: var(--fgrid-color-5);
+    --fgrid-cell-on: var(--fgrid-color-5-on);
     background-color: var(--fgrid-color-5);
     color: var(--fgrid-color-5-on);
 }
 c-fgrid_custom-datatable .fgridColor_6 {
+    --fgrid-cell-bg: var(--fgrid-color-6);
+    --fgrid-cell-on: var(--fgrid-color-6-on);
     background-color: var(--fgrid-color-6);
     color: var(--fgrid-color-6-on);
 }
 c-fgrid_custom-datatable .fgridColor_7 {
+    --fgrid-cell-bg: var(--fgrid-color-7);
+    --fgrid-cell-on: var(--fgrid-color-7-on);
     background-color: var(--fgrid-color-7);
     color: var(--fgrid-color-7-on);
 }
 c-fgrid_custom-datatable .fgridColor_8 {
+    --fgrid-cell-bg: var(--fgrid-color-8);
+    --fgrid-cell-on: var(--fgrid-color-8-on);
     background-color: var(--fgrid-color-8);
     color: var(--fgrid-color-8-on);
 }
 c-fgrid_custom-datatable .fgridColor_9 {
+    --fgrid-cell-bg: var(--fgrid-color-9);
+    --fgrid-cell-on: var(--fgrid-color-9-on);
     background-color: var(--fgrid-color-9);
     color: var(--fgrid-color-9-on);
 }
 c-fgrid_custom-datatable .fgridColor_10 {
+    --fgrid-cell-bg: var(--fgrid-color-10);
+    --fgrid-cell-on: var(--fgrid-color-10-on);
     background-color: var(--fgrid-color-10);
     color: var(--fgrid-color-10-on);
 }
 c-fgrid_custom-datatable .fgridColor_11 {
+    --fgrid-cell-bg: var(--fgrid-color-11);
+    --fgrid-cell-on: var(--fgrid-color-11-on);
     background-color: var(--fgrid-color-11);
     color: var(--fgrid-color-11-on);
 }
 c-fgrid_custom-datatable .fgridColor_12 {
+    --fgrid-cell-bg: var(--fgrid-color-12);
+    --fgrid-cell-on: var(--fgrid-color-12-on);
     background-color: var(--fgrid-color-12);
     color: var(--fgrid-color-12-on);
 }
 c-fgrid_custom-datatable .fgridColor_13 {
+    --fgrid-cell-bg: var(--fgrid-color-13);
+    --fgrid-cell-on: var(--fgrid-color-13-on);
     background-color: var(--fgrid-color-13);
     color: var(--fgrid-color-13-on);
 }
 c-fgrid_custom-datatable .fgridColor_14 {
+    --fgrid-cell-bg: var(--fgrid-color-14);
+    --fgrid-cell-on: var(--fgrid-color-14-on);
     background-color: var(--fgrid-color-14);
     color: var(--fgrid-color-14-on);
 }
 c-fgrid_custom-datatable .fgridColor_15 {
+    --fgrid-cell-bg: var(--fgrid-color-15);
+    --fgrid-cell-on: var(--fgrid-color-15-on);
     background-color: var(--fgrid-color-15);
     color: var(--fgrid-color-15-on);
 }
 c-fgrid_custom-datatable .fgridColor_16 {
+    --fgrid-cell-bg: var(--fgrid-color-16);
+    --fgrid-cell-on: var(--fgrid-color-16-on);
     background-color: var(--fgrid-color-16);
     color: var(--fgrid-color-16-on);
 }
 c-fgrid_custom-datatable .fgridColor_17 {
+    --fgrid-cell-bg: var(--fgrid-color-17);
+    --fgrid-cell-on: var(--fgrid-color-17-on);
     background-color: var(--fgrid-color-17);
     color: var(--fgrid-color-17-on);
 }
 c-fgrid_custom-datatable .fgridColor_18 {
+    --fgrid-cell-bg: var(--fgrid-color-18);
+    --fgrid-cell-on: var(--fgrid-color-18-on);
     background-color: var(--fgrid-color-18);
     color: var(--fgrid-color-18-on);
 }
 c-fgrid_custom-datatable .fgridColor_19 {
+    --fgrid-cell-bg: var(--fgrid-color-19);
+    --fgrid-cell-on: var(--fgrid-color-19-on);
     background-color: var(--fgrid-color-19);
     color: var(--fgrid-color-19-on);
 }
 c-fgrid_custom-datatable .fgridColor_20 {
+    --fgrid-cell-bg: var(--fgrid-color-20);
+    --fgrid-cell-on: var(--fgrid-color-20-on);
     background-color: var(--fgrid-color-20);
     color: var(--fgrid-color-20-on);
 }
 c-fgrid_custom-datatable .fgridColor_21 {
+    --fgrid-cell-bg: var(--fgrid-color-21);
+    --fgrid-cell-on: var(--fgrid-color-21-on);
     background-color: var(--fgrid-color-21);
     color: var(--fgrid-color-21-on);
 }
 c-fgrid_custom-datatable .fgridColor_22 {
+    --fgrid-cell-bg: var(--fgrid-color-22);
+    --fgrid-cell-on: var(--fgrid-color-22-on);
     background-color: var(--fgrid-color-22);
     color: var(--fgrid-color-22-on);
 }
 c-fgrid_custom-datatable .fgridColor_23 {
+    --fgrid-cell-bg: var(--fgrid-color-23);
+    --fgrid-cell-on: var(--fgrid-color-23-on);
     background-color: var(--fgrid-color-23);
     color: var(--fgrid-color-23-on);
 }
 c-fgrid_custom-datatable .fgridColor_24 {
+    --fgrid-cell-bg: var(--fgrid-color-24);
+    --fgrid-cell-on: var(--fgrid-color-24-on);
     background-color: var(--fgrid-color-24);
     color: var(--fgrid-color-24-on);
 }
 c-fgrid_custom-datatable .fgridColor_25 {
+    --fgrid-cell-bg: var(--fgrid-color-25);
+    --fgrid-cell-on: var(--fgrid-color-25-on);
     background-color: var(--fgrid-color-25);
     color: var(--fgrid-color-25-on);
 }
 c-fgrid_custom-datatable .fgridColor_26 {
+    --fgrid-cell-bg: var(--fgrid-color-26);
+    --fgrid-cell-on: var(--fgrid-color-26-on);
     background-color: var(--fgrid-color-26);
     color: var(--fgrid-color-26-on);
 }
 c-fgrid_custom-datatable .fgridColor_27 {
+    --fgrid-cell-bg: var(--fgrid-color-27);
+    --fgrid-cell-on: var(--fgrid-color-27-on);
     background-color: var(--fgrid-color-27);
     color: var(--fgrid-color-27-on);
 }
 c-fgrid_custom-datatable .fgridColor_28 {
+    --fgrid-cell-bg: var(--fgrid-color-28);
+    --fgrid-cell-on: var(--fgrid-color-28-on);
     background-color: var(--fgrid-color-28);
     color: var(--fgrid-color-28-on);
 }
 c-fgrid_custom-datatable .fgridColor_29 {
+    --fgrid-cell-bg: var(--fgrid-color-29);
+    --fgrid-cell-on: var(--fgrid-color-29-on);
     background-color: var(--fgrid-color-29);
     color: var(--fgrid-color-29-on);
 }
 c-fgrid_custom-datatable .fgridColor_30 {
+    --fgrid-cell-bg: var(--fgrid-color-30);
+    --fgrid-cell-on: var(--fgrid-color-30-on);
     background-color: var(--fgrid-color-30);
     color: var(--fgrid-color-30-on);
 }
 c-fgrid_custom-datatable .fgridColor_31 {
+    --fgrid-cell-bg: var(--fgrid-color-31);
+    --fgrid-cell-on: var(--fgrid-color-31-on);
     background-color: var(--fgrid-color-31);
     color: var(--fgrid-color-31-on);
 }
 c-fgrid_custom-datatable .fgridColor_32 {
+    --fgrid-cell-bg: var(--fgrid-color-32);
+    --fgrid-cell-on: var(--fgrid-color-32-on);
     background-color: var(--fgrid-color-32);
     color: var(--fgrid-color-32-on);
 }
 c-fgrid_custom-datatable .fgridColor_33 {
+    --fgrid-cell-bg: var(--fgrid-color-33);
+    --fgrid-cell-on: var(--fgrid-color-33-on);
     background-color: var(--fgrid-color-33);
     color: var(--fgrid-color-33-on);
 }
 c-fgrid_custom-datatable .fgridColor_34 {
+    --fgrid-cell-bg: var(--fgrid-color-34);
+    --fgrid-cell-on: var(--fgrid-color-34-on);
     background-color: var(--fgrid-color-34);
     color: var(--fgrid-color-34-on);
 }
 c-fgrid_custom-datatable .fgridColor_35 {
+    --fgrid-cell-bg: var(--fgrid-color-35);
+    --fgrid-cell-on: var(--fgrid-color-35-on);
     background-color: var(--fgrid-color-35);
     color: var(--fgrid-color-35-on);
 }
 c-fgrid_custom-datatable .fgridColor_36 {
+    --fgrid-cell-bg: var(--fgrid-color-36);
+    --fgrid-cell-on: var(--fgrid-color-36-on);
     background-color: var(--fgrid-color-36);
     color: var(--fgrid-color-36-on);
 }
 c-fgrid_custom-datatable .fgridColor_37 {
+    --fgrid-cell-bg: var(--fgrid-color-37);
+    --fgrid-cell-on: var(--fgrid-color-37-on);
     background-color: var(--fgrid-color-37);
     color: var(--fgrid-color-37-on);
 }
 c-fgrid_custom-datatable .fgridColor_38 {
+    --fgrid-cell-bg: var(--fgrid-color-38);
+    --fgrid-cell-on: var(--fgrid-color-38-on);
     background-color: var(--fgrid-color-38);
     color: var(--fgrid-color-38-on);
 }
 c-fgrid_custom-datatable .fgridColor_39 {
+    --fgrid-cell-bg: var(--fgrid-color-39);
+    --fgrid-cell-on: var(--fgrid-color-39-on);
     background-color: var(--fgrid-color-39);
     color: var(--fgrid-color-39-on);
 }
@@ -362,25 +443,23 @@ c-fgrid_custom-datatable .fgridEmphasisCaps * {
  * Reproduced in a competitor's datatable too, so this is a platform
  * gotcha rather than anything of ours.
  *
- * DECIDED: let the hover background win and revert only the text. A
- * hovered formatted cell then reads as an ordinary hovered cell, which
- * makes the active row clearer, and no colored text can ever land on
- * the hover background. The alternative — re-asserting background and
- * text at higher specificity — keeps the cell's color under the cursor
- * but needs a rule per variant.
+ * DECIDED 2026-09-26, REVERSED by Chris 2026-12-23: keep the cell's
+ * color under the cursor and shade it, rather than letting the gray win
+ * and reverting the text. The cell's own pair comes back through
+ * --fgrid-cell-bg / --fgrid-cell-on, so this is still one rule for every
+ * color, and a translucent dark layer on top darkens it the way the gray
+ * hover darkens a white cell. `!important` because the platform's hover
+ * rule is compiled with scoping attributes and out-ranks a plain class.
  *
- * Only the FILLED variants carry `fgridFormat` and so only they revert.
- * Text-only variants are left alone deliberately: their color sits on
- * the hover background perfectly legibly, so there is no problem to fix
- * and reverting would throw away the signal for nothing.
- *
- * The color must come from the hook, not a literal: in dark mode the
- * hover background is dark, and a hardcoded #2e2e2e would be the new bug.
+ * Only the FILLED variants carry `fgridFormat`. Text-only variants keep
+ * their color on the hover gray already and need nothing.
  *
  * BOTH PLACEMENTS are selected, `td .fgridFormat` and `td.fgridFormat`,
  * because it has never been measured which element `cellAttributes.class`
- * actually lands on. The reasoning said the `td`; the probe's working
- * hover rules were descendant selectors. Those cannot both be right, and
+ * actually lands on. (The 2026-12-23 screenshot, where hover removed the
+ * fill, points at the `td`: a nested element's background would
+ * survive.) The reasoning said the `td`; the probe's working hover rules
+ * were descendant selectors. Those cannot both be right, and
  * covering both costs one selector rather than another round of guessing.
  * If someone measures it, delete the pair that does not match.
  * ---------------------------------------------------------------- */
@@ -398,7 +477,10 @@ c-fgrid_custom-datatable .slds-table td.slds-has-focus .fgridFormat,
 c-fgrid_custom-datatable .slds-table th.slds-has-focus .fgridFormat,
 c-fgrid_custom-datatable .slds-table td.slds-has-focus.fgridFormat,
 c-fgrid_custom-datatable .slds-table th.slds-has-focus.fgridFormat {
-    color: var(--slds-g-color-on-surface-2, #2e2e2e);
+    /* No hook: a fixed 6% darkening, about what the gray hover is on white. */
+    background-image: linear-gradient(rgb(0 0 0 / 6%), rgb(0 0 0 / 6%)) !important;
+    background-color: var(--fgrid-cell-bg) !important;
+    color: var(--fgrid-cell-on) !important;
 }
 
 /**********************************************************************

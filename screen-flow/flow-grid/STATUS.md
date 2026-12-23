@@ -1018,6 +1018,15 @@ what native does, confirmed from its editor.
 
 #### Hover — DECIDED by Chris 2026-09-26: revert the text, keep the highlight
 
+> **REVERSED by Chris 2026-12-23 -- CONFIRMED BY CHRIS IN THE ORG.** Hover
+> (and focus) now keep a filled cell's color and shade it: each
+> `fgridColor_N` slot republishes its pair as `--fgrid-cell-bg` /
+> `--fgrid-cell-on`, and the one hover rule re-applies them with a 6%
+> dark layer on top, `!important` against the platform's scoped hover
+> rule. Still one rule for every color, so the per-variant cost that
+> ruled this out in September no longer applies. What follows is the
+> history.
+
 A formatted cell loses its colour under the cursor. Cause, measured and then
 confirmed independently in a competitor's component: `cellAttributes.class`
 lands on the `td`, and the row-hover rule `tr:hover > td` outranks a single
@@ -1268,7 +1277,15 @@ Preview Org. Most of it is now confirmed in the org; one item is left (below).
   Get Records retrieves, in Flow Builder's panel and in the Studio (the kit
   field-picker patch works).
 
-**Still unchecked:** rule conditions now compare by kind (2.3h). Number,
+**Number rules checked by Chris 2026-12-23:** "Annual Revenue less than
+300,000,000" matched nothing until the commas were removed. The rule's value
+box is text, so it stores what was typed, and `Number("300,000,000")` is NaN.
+Number conditions now read thousands separators (`numberFrom`): only a
+well-formed grouping such as `300,000,000` or `1,234.5`; `1.234,5` (decimal
+comma) is still not read. Confirmed by Chris in the org 2026-12-23. Kept the box as text rather
+than `type="number"` so already-saved values with commas keep showing.
+**Still unchecked:** date, picklist and checkbox conditions (2.3h).
+Formerly: rule conditions now compare by kind (2.3h). Number,
 date, picklist and checkbox rules that silently never matched before should
 now match. Existing flows may change behavior -- intended, but worth seeing.
 
