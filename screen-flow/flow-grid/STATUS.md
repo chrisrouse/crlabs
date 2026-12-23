@@ -1140,9 +1140,13 @@ Wide 480×120, Tall).
 shows "sorted by CreatedDate (ascending), from Get Accounts" in the banner, so
 the builderContext guess holds for Get Records. The row order proves nothing:
 all six sample Accounts share one CreatedDate. Chris could not pick another
-Sort By field in that Get Records (reason unknown). **Still unchecked:** a
-Collection Sort; a sort that visibly reorders the sample. The banner shows
-the API name (`CreatedDate`), not the label.
+Sort By field in that Get Records; that limit is Flow Builder's own panel, not
+ours. **Still unchecked:** a Collection Sort; a sort that visibly reorders the
+sample.
+
+**The banner shows the API name (`CreatedDate`) on purpose** -- DECIDED by
+Chris 2026-12-23: it matches how the Get Records element shows its Sort By.
+Do not switch it to the label.
 
 - `sourceSortOrder` in `fgrid_recordSource` follows the same chain as
   `retrievedFields`. The sorting element closest to the grid decides: a
