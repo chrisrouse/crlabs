@@ -22,6 +22,8 @@ import {
     normalizeHex
 } from "c/fgrid_formatRules";
 import { DEFAULT_IMAGE_SIZE } from "c/fgrid_columnTypes";
+import USER_TIME_ZONE from "@salesforce/i18n/timeZone";
+import USER_FIRST_DAY_OF_WEEK from "@salesforce/i18n/firstDayOfWeek";
 
 /** Ordered name-pattern to datatable-type guesses. First match wins. */
 const TYPE_HINTS = [
@@ -1645,8 +1647,14 @@ export const FILTER_KIND = {
  * Filter operators, named the way list views and report builder name them so an
  * admin recognises them.
  *
- * `NO_VALUE_OPERATORS` are complete on their own — blankness checks, and the
- * relative date ranges — so the editor hides its value control for them.
+ * `NO_VALUE_OPERATORS` are complete on their own — the blankness checks — so
+ * the editor hides its value control for them.
+ *
+ * Dates use the same comparison operators as a list view or report, and the
+ * value may be a relative date (`TODAY`, `LAST_N_DAYS:90`); see
+ * `resolveDateValue`. TODAY, THIS_WEEK, LAST_30 and THIS_YEAR were operators
+ * until 2026-12-23 and are kept only so saved rules and filters can be read;
+ * `normalizeFilter` turns them into "equals" with the matching value.
  */
 export const FILTER_OPERATOR = {
     EQUALS: "equals",
@@ -1658,6 +1666,7 @@ export const FILTER_OPERATOR = {
     GREATER: "greaterThan",
     LESS_EQUAL: "lessOrEqual",
     GREATER_EQUAL: "greaterOrEqual",
+    // Legacy relative-date operators; see above.
     TODAY: "today",
     THIS_WEEK: "thisWeek",
     LAST_30: "last30",
@@ -1680,13 +1689,13 @@ const COMPARISON_OPERATORS = [
     { label: "greater or equal", value: FILTER_OPERATOR.GREATER_EQUAL }
 ];
 
-/** Relative ranges, expressed as operators rather than a separate control. */
-const RELATIVE_DATE_OPERATORS = [
-    { label: "is today", value: FILTER_OPERATOR.TODAY },
-    { label: "is this week", value: FILTER_OPERATOR.THIS_WEEK },
-    { label: "is in the last 30 days", value: FILTER_OPERATOR.LAST_30 },
-    { label: "is this year", value: FILTER_OPERATOR.THIS_YEAR }
-];
+/** The legacy relative-date operators, as the value each now stands for. */
+const LEGACY_DATE_OPERATORS = {
+    [FILTER_OPERATOR.TODAY]: "TODAY",
+    [FILTER_OPERATOR.THIS_WEEK]: "THIS_WEEK",
+    [FILTER_OPERATOR.LAST_30]: "LAST_N_DAYS:30",
+    [FILTER_OPERATOR.THIS_YEAR]: "THIS_YEAR"
+};
 
 const OPERATORS_BY_KIND = {
     [FILTER_KIND.TEXT]: [
@@ -1703,21 +1712,14 @@ const OPERATORS_BY_KIND = {
         ...BLANK_OPERATORS
     ],
     [FILTER_KIND.NUMBER]: [...COMPARISON_OPERATORS, ...BLANK_OPERATORS],
-    [FILTER_KIND.DATE]: [...COMPARISON_OPERATORS, ...RELATIVE_DATE_OPERATORS, ...BLANK_OPERATORS],
+    [FILTER_KIND.DATE]: [...COMPARISON_OPERATORS, ...BLANK_OPERATORS],
     // A Salesforce checkbox is never null, so blankness has no meaning here — an
     // "is blank" that could never match would be worse than its absence.
     [FILTER_KIND.BOOLEAN]: [{ label: "equals", value: FILTER_OPERATOR.EQUALS }]
 };
 
 /** Operators that are complete without a value, so the editor hides its input. */
-export const NO_VALUE_OPERATORS = new Set([
-    FILTER_OPERATOR.BLANK,
-    FILTER_OPERATOR.NOT_BLANK,
-    FILTER_OPERATOR.TODAY,
-    FILTER_OPERATOR.THIS_WEEK,
-    FILTER_OPERATOR.LAST_30,
-    FILTER_OPERATOR.THIS_YEAR
-]);
+export const NO_VALUE_OPERATORS = new Set([FILTER_OPERATOR.BLANK, FILTER_OPERATOR.NOT_BLANK]);
 
 /** Operators offered for a filter kind, as combobox options. */
 export function operatorsFor(kind) {
@@ -1816,6 +1818,7 @@ export function isFilterActive(filter) {
     if (!filter || typeof filter !== "object" || !filter.operator) {
         return false;
     }
+    filter = normalizeFilter(filter);
     if (NO_VALUE_OPERATORS.has(filter.operator)) {
         return true;
     }
@@ -1852,15 +1855,30 @@ export function describeFilter(label, filter) {
     if (spec.kind === FILTER_KIND.BOOLEAN) {
         return `${label} ${operator} ${spec.value ? "True" : "False"}`;
     }
+    if (spec.kind === FILTER_KIND.DATE) {
+        return `${label} ${operator} ${dateValueLabel(spec.value)}`;
+    }
     return `${label} ${operator} ${spec.value}`;
 }
 
-/** Accepts the pre-operator string shape as a `contains` text filter. */
-function normalizeFilter(filter) {
+/**
+ * A filter in its current shape: the pre-operator string as a `contains` text
+ * filter, and a legacy relative-date operator as "equals" its relative value.
+ */
+export function normalizeFilter(filter) {
     if (typeof filter === "string") {
         return { kind: FILTER_KIND.TEXT, operator: FILTER_OPERATOR.CONTAINS, value: filter };
     }
-    return filter && typeof filter === "object" && filter.operator ? filter : null;
+    if (!filter || typeof filter !== "object" || !filter.operator) {
+        return null;
+    }
+    const relative = LEGACY_DATE_OPERATORS[filter.operator];
+    if (relative) {
+        // eslint-disable-next-line no-unused-vars
+        const { from, to, ...rest } = filter;
+        return { ...rest, operator: FILTER_OPERATOR.EQUALS, value: relative };
+    }
+    return filter;
 }
 
 function isPresent(value) {
@@ -1943,39 +1961,34 @@ function matchesPicklistFilter(raw, spec) {
 }
 
 /**
- * Compared on the date part only, so a Datetime late in the day still counts as
- * that day. A raw string comparison would push it into the next one.
+ * Compared on the calendar day only, as SOQL compares a Datetime against a date
+ * literal: a Datetime counts as the day it falls on in the user's time zone, not
+ * the UTC day it is stored as.
  *
- * Relative operators carry the range they resolved to when the admin chose them —
- * see `resolveDatePreset` — which keeps this function pure.
+ * The value is a date or a relative date, and either is a range of days (a date
+ * is a range of one). The operators read the range as SOQL does: "equals THIS
+ * MONTH" is any day in it, "less than THIS MONTH" is before its first day,
+ * "greater than" after its last.
  */
 function matchesDateFilter(raw, spec) {
-    const value = datePart(raw);
-    if (!value) {
+    const value = localDay(raw);
+    const range = resolveDateValue(spec.value);
+    if (!value || !range) {
         return false;
     }
-
-    if (NO_VALUE_OPERATORS.has(spec.operator)) {
-        return (
-            (!isPresent(spec.from) || value >= datePart(spec.from)) &&
-            (!isPresent(spec.to) || value <= datePart(spec.to))
-        );
-    }
-
-    const target = datePart(spec.value);
     switch (spec.operator) {
         case FILTER_OPERATOR.NOT_EQUALS:
-            return value !== target;
+            return value < range.from || value > range.to;
         case FILTER_OPERATOR.LESS:
-            return value < target;
+            return value < range.from;
         case FILTER_OPERATOR.GREATER:
-            return value > target;
+            return value > range.to;
         case FILTER_OPERATOR.LESS_EQUAL:
-            return value <= target;
+            return value <= range.to;
         case FILTER_OPERATOR.GREATER_EQUAL:
-            return value >= target;
+            return value >= range.from;
         default:
-            return value === target;
+            return value >= range.from && value <= range.to;
     }
 }
 
@@ -2000,44 +2013,166 @@ function datePart(value) {
     return text ? text.slice(0, 10) : "";
 }
 
-/** Relative date choices, offered as operators. */
-export const DATE_PRESETS = [
-    { label: "Today", value: FILTER_OPERATOR.TODAY },
-    { label: "This week", value: FILTER_OPERATOR.THIS_WEEK },
-    { label: "Last 30 days", value: FILTER_OPERATOR.LAST_30 },
-    { label: "This year", value: FILTER_OPERATOR.THIS_YEAR }
-];
+/**
+ * The `YYYY-MM-DD` a value falls on for the user. A Date field is already a
+ * calendar day; a Datetime (it has a time part) is an instant, stored in UTC, so
+ * it is converted to the user's time zone first.
+ */
+function localDay(value) {
+    const text = String(value ?? "").trim();
+    if (!/^\d{4}-\d{2}-\d{2}T/.test(text)) {
+        return datePart(text);
+    }
+    const instant = new Date(text);
+    return Number.isNaN(instant.getTime()) ? datePart(text) : dayIn(instant, USER_TIME_ZONE);
+}
+
+const DAY_FORMATS = new Map();
+
+/** `YYYY-MM-DD` of an instant in a time zone. en-CA writes dates in ISO order. */
+function dayIn(instant, timeZone) {
+    let format = DAY_FORMATS.get(timeZone);
+    if (!format) {
+        try {
+            format = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
+        } catch {
+            // An unknown zone name throws; the browser's own zone is the closest guess.
+            format = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" });
+        }
+        DAY_FORMATS.set(timeZone, format);
+    }
+    return format.format(instant);
+}
 
 /**
- * Turns a relative operator into the concrete `{ from, to }` it means today.
- *
- * Resolved when the admin picks it rather than at match time, so `filterRows`
- * stays a pure function of its arguments — no hidden dependency on the clock, and
- * the range cannot shift under them mid-session.
- *
- * `today` is injected so this is testable without freezing time.
+ * The relative dates on offer, as SOQL date literals. A subset of what reports
+ * and SOQL accept, chosen with Chris 2026-12-23: the common ones, not all of
+ * them. `takesNumber` ones are stored as `LAST_N_DAYS:90`.
  */
-export function resolveDatePreset(preset, today = new Date()) {
-    const iso = (date) => date.toISOString().slice(0, 10);
-    const shifted = (days) => {
-        const copy = new Date(today.getTime());
-        copy.setDate(copy.getDate() + days);
-        return copy;
-    };
+export const RELATIVE_DATES = [
+    { label: "Today", value: "TODAY" },
+    { label: "Yesterday", value: "YESTERDAY" },
+    { label: "Tomorrow", value: "TOMORROW" },
+    { label: "This week", value: "THIS_WEEK" },
+    { label: "Last week", value: "LAST_WEEK" },
+    { label: "Next week", value: "NEXT_WEEK" },
+    { label: "This month", value: "THIS_MONTH" },
+    { label: "Last month", value: "LAST_MONTH" },
+    { label: "Next month", value: "NEXT_MONTH" },
+    { label: "This quarter", value: "THIS_QUARTER" },
+    { label: "Last quarter", value: "LAST_QUARTER" },
+    { label: "Next quarter", value: "NEXT_QUARTER" },
+    { label: "This year", value: "THIS_YEAR" },
+    { label: "Last year", value: "LAST_YEAR" },
+    { label: "Next year", value: "NEXT_YEAR" },
+    { label: "Last n days", value: "LAST_N_DAYS", takesNumber: true, unitLabel: (n) => `Last ${n} days` },
+    { label: "Next n days", value: "NEXT_N_DAYS", takesNumber: true, unitLabel: (n) => `Next ${n} days` },
+    { label: "n days ago", value: "N_DAYS_AGO", takesNumber: true, unitLabel: (n) => `${n} days ago` }
+];
 
-    switch (preset) {
-        case FILTER_OPERATOR.TODAY:
-            return { from: iso(today), to: iso(today) };
-        case FILTER_OPERATOR.THIS_WEEK: {
-            // Week starts Sunday, matching Salesforce's own default.
-            return { from: iso(shifted(-today.getDay())), to: iso(shifted(6 - today.getDay())) };
-        }
-        case FILTER_OPERATOR.LAST_30:
-            return { from: iso(shifted(-29)), to: iso(today) };
-        case FILTER_OPERATOR.THIS_YEAR:
-            return { from: `${today.getFullYear()}-01-01`, to: `${today.getFullYear()}-12-31` };
+/** `LAST_N_DAYS:90` to `{ literal: "LAST_N_DAYS", count: 90 }`; null for anything else. */
+export function parseRelativeDate(value) {
+    const match = /^([A-Z_]+)(?::(\d+))?$/.exec(
+        String(value ?? "")
+            .trim()
+            .toUpperCase()
+    );
+    const option = match && RELATIVE_DATES.find((candidate) => candidate.value === match[1]);
+    const hasCount = Boolean(match) && match[2] !== undefined;
+    // "LAST_N_DAYS" needs its number, and "TODAY" takes none.
+    if (!option || Boolean(option.takesNumber) !== hasCount) {
+        return null;
+    }
+    return { option, count: hasCount ? Number(match[2]) : null };
+}
+
+/** How a date value reads in a pill or summary: "Last 90 days", or the date itself. */
+export function dateValueLabel(value) {
+    const relative = parseRelativeDate(value);
+    if (!relative) {
+        return String(value ?? "");
+    }
+    return relative.option.takesNumber ? relative.option.unitLabel(relative.count) : relative.option.label;
+}
+
+/**
+ * The `{ from, to }` days a date value covers, inclusive, or null when it is
+ * neither a date nor a relative date. Relative dates follow SOQL's date
+ * literals:
+ *
+ * - Days are the user's, in their Salesforce time zone.
+ * - A week starts on the locale's first day (`firstDayOfWeek`, where 1 is
+ *   Sunday, as `lightning-calendar` reads it).
+ * - Quarters are calendar quarters.
+ * - LAST_N_DAYS:n is today and the n days before it; NEXT_N_DAYS:n the n days
+ *   after today, not including it; N_DAYS_AGO:n the single day n days ago.
+ *
+ * `today`, `timeZone` and `firstDayOfWeek` are injectable for tests.
+ */
+export function resolveDateValue(
+    value,
+    today = new Date(),
+    { timeZone = USER_TIME_ZONE, firstDayOfWeek = USER_FIRST_DAY_OF_WEEK } = {}
+) {
+    const text = String(value ?? "").trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(text)) {
+        const day = localDay(text);
+        return { from: day, to: day };
+    }
+    const relative = parseRelativeDate(text);
+    if (!relative) {
+        return null;
+    }
+
+    const [year, month, day] = dayIn(today, timeZone).split("-").map(Number);
+    // Calendar arithmetic on UTC midnights never crosses a daylight saving change.
+    const iso = (y, m, d) => new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10);
+    const days = (from, to) => ({ from: iso(year, month, day + from), to: iso(year, month, day + to) });
+    const months = (first, count) => ({ from: iso(year, first, 1), to: iso(year, first + count, 0) });
+    const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+    const first = Number(firstDayOfWeek);
+    const weekStart = -((weekday - (first >= 1 && first <= 7 ? first - 1 : 0) + 7) % 7);
+    const quarterStart = Math.floor((month - 1) / 3) * 3 + 1;
+    const n = relative.count;
+
+    switch (relative.option.value) {
+        case "TODAY":
+            return days(0, 0);
+        case "YESTERDAY":
+            return days(-1, -1);
+        case "TOMORROW":
+            return days(1, 1);
+        case "THIS_WEEK":
+            return days(weekStart, weekStart + 6);
+        case "LAST_WEEK":
+            return days(weekStart - 7, weekStart - 1);
+        case "NEXT_WEEK":
+            return days(weekStart + 7, weekStart + 13);
+        case "THIS_MONTH":
+            return months(month, 1);
+        case "LAST_MONTH":
+            return months(month - 1, 1);
+        case "NEXT_MONTH":
+            return months(month + 1, 1);
+        case "THIS_QUARTER":
+            return months(quarterStart, 3);
+        case "LAST_QUARTER":
+            return months(quarterStart - 3, 3);
+        case "NEXT_QUARTER":
+            return months(quarterStart + 3, 3);
+        case "THIS_YEAR":
+            return { from: `${year}-01-01`, to: `${year}-12-31` };
+        case "LAST_YEAR":
+            return { from: `${year - 1}-01-01`, to: `${year - 1}-12-31` };
+        case "NEXT_YEAR":
+            return { from: `${year + 1}-01-01`, to: `${year + 1}-12-31` };
+        case "LAST_N_DAYS":
+            return days(-n, 0);
+        case "NEXT_N_DAYS":
+            return days(1, n);
         default:
-            return { from: null, to: null };
+            // N_DAYS_AGO
+            return days(-n, -n);
     }
 }
 

@@ -495,6 +495,33 @@ describe("color mode and rules", () => {
         expect(saved.format[0].conditions[0].field).toBe("Amount");
     });
 
+    it("gives a date condition a relative-date value and reads a legacy 'is today' as equals Today", async () => {
+        const element = build({
+            columnFields: '["Due"]',
+            columnConfig: JSON.stringify({
+                Due: {
+                    colorMode: "conditional",
+                    format: [{ color: "#ba0517", conditions: [{ field: "Due", operator: "today" }] }]
+                }
+            })
+        });
+        element.describeByPath = { Due: { dataType: "date", displayType: "DATE", label: "Due" } };
+        await Promise.resolve();
+        await openDrawer(element, "Due");
+        await openRule(element);
+
+        expect(cell(element, "Due", "operator").value).toBe("equals");
+        const value = cell(element, "Due", "value");
+        expect(value.tagName.toLowerCase()).toBe("c-fgrid_date-value");
+        expect(value.value).toBe("TODAY");
+        expect(element.shadowRoot.querySelector(".rule__summary")?.textContent ?? "").toContain("Today");
+
+        const emitted = onChange(element);
+        value.dispatchEvent(new CustomEvent("change", { detail: { value: "LAST_N_DAYS:90" } }));
+        const saved = JSON.parse(emitted[0]).Due.format[0].conditions[0];
+        expect(saved).toEqual(expect.objectContaining({ operator: "equals", value: "LAST_N_DAYS:90" }));
+    });
+
     it("drops the rules when the mode leaves Conditional", async () => {
         // The two modes are exclusive, so leaving both stored would invite
         // "which one won".

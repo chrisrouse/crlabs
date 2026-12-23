@@ -28,9 +28,9 @@
                     onchange={handleOperator}
                 ></lightning-combobox>
 
-                <!-- Hidden rather than disabled for blankness checks and relative
-                     dates: those operators are complete on their own, so an empty
-                     input would only invite the question of what to put in it. -->
+                <!-- Hidden rather than disabled for blankness checks: those operators
+                     are complete on their own, so an empty input would only invite
+                     the question of what to put in it. -->
                 <div class="editor__value">
                     <template lwc:if={isText}>
                         <lightning-input
@@ -64,12 +64,11 @@
                     </template>
 
                     <template lwc:elseif={isDate}>
-                        <lightning-input
-                            type="date"
+                        <c-fgrid_date-value
                             label="Value"
                             value={draft.value}
-                            onchange={handleValue}
-                        ></lightning-input>
+                            onchange={handleDateValue}
+                        ></c-fgrid_date-value>
                     </template>
 
                     <template lwc:elseif={isBoolean}>

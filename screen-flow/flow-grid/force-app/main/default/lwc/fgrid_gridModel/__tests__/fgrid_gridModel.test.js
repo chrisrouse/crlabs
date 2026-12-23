@@ -9,7 +9,11 @@ import {
     filterKindFor,
     isFilterActive,
     describeFilter,
-    resolveDatePreset,
+    resolveDateValue,
+    parseRelativeDate,
+    dateValueLabel,
+    normalizeFilter,
+    matchesFilter,
     operatorsFor,
     defaultOperatorFor,
     FILTER_KIND,
@@ -962,9 +966,11 @@ describe("filter kinds and operators", () => {
         expect(operatorsFor(FILTER_KIND.BOOLEAN).map((o) => o.value)).toEqual([FILTER_OPERATOR.EQUALS]);
     });
 
-    it("offers relative date operators only on dates", () => {
-        expect(operatorsFor(FILTER_KIND.DATE).map((o) => o.value)).toContain(FILTER_OPERATOR.LAST_30);
-        expect(operatorsFor(FILTER_KIND.NUMBER).map((o) => o.value)).not.toContain(FILTER_OPERATOR.LAST_30);
+    it("offers dates the list view's operators, with relative dates as values instead", () => {
+        expect(operatorsFor(FILTER_KIND.DATE).map((o) => o.value)).toEqual(
+            operatorsFor(FILTER_KIND.NUMBER).map((o) => o.value)
+        );
+        expect(operatorsFor(FILTER_KIND.DATE).map((o) => o.value)).not.toContain(FILTER_OPERATOR.TODAY);
     });
 
     it("defaults text to contains and everything else to equals", () => {
@@ -1029,14 +1035,18 @@ describe("filterRows", () => {
         expect(found.map((r) => r.Industry)).toEqual(["Electronics"]);
     });
 
-    it("uses the range a relative date operator resolved to", () => {
-        const found = filter("Created", {
-            kind: FILTER_KIND.DATE,
-            operator: FILTER_OPERATOR.LAST_30,
-            from: "2026-07-27",
-            to: "2026-08-25"
-        });
-        expect(found.map((r) => r.Industry)).toEqual(["Electronics", "Construction"]);
+    it("matches a relative date value against today", () => {
+        jest.useFakeTimers().setSystemTime(new Date("2026-08-25T18:00:00.000Z"));
+        try {
+            const found = filter("Created", {
+                kind: FILTER_KIND.DATE,
+                operator: FILTER_OPERATOR.EQUALS,
+                value: "LAST_N_DAYS:30"
+            });
+            expect(found.map((r) => r.Industry)).toEqual(["Electronics", "Construction"]);
+        } finally {
+            jest.useRealTimers();
+        }
     });
 
     it("filters booleans on true or false", () => {
@@ -1101,12 +1111,120 @@ describe("filterRows", () => {
         expect(filterRows(ROWS, filters).map((r) => r.Industry)).toEqual(["Construction"]);
     });
 
-    it("resolves date presets against an injected today", () => {
-        const today = new Date("2026-08-25T12:00:00.000Z");
-        expect(resolveDatePreset(FILTER_OPERATOR.TODAY, today)).toEqual({ from: "2026-08-25", to: "2026-08-25" });
-        expect(resolveDatePreset(FILTER_OPERATOR.LAST_30, today)).toEqual({ from: "2026-07-27", to: "2026-08-25" });
-        expect(resolveDatePreset(FILTER_OPERATOR.THIS_YEAR, today)).toEqual({ from: "2026-01-01", to: "2026-12-31" });
-        expect(resolveDatePreset("nonsense", today)).toEqual({ from: null, to: null });
+    it("resolves every relative date as SOQL does", () => {
+        // Tuesday 2026-08-25, in the third quarter.
+        const today = new Date("2026-08-25T18:00:00.000Z");
+        const at = (value) => resolveDateValue(value, today, { timeZone: "UTC", firstDayOfWeek: 1 });
+        const range = (from, to = from) => ({ from, to });
+        expect(at("TODAY")).toEqual(range("2026-08-25"));
+        expect(at("YESTERDAY")).toEqual(range("2026-08-24"));
+        expect(at("TOMORROW")).toEqual(range("2026-08-26"));
+        expect(at("THIS_WEEK")).toEqual(range("2026-08-23", "2026-08-29"));
+        expect(at("LAST_WEEK")).toEqual(range("2026-08-16", "2026-08-22"));
+        expect(at("NEXT_WEEK")).toEqual(range("2026-08-30", "2026-09-05"));
+        expect(at("THIS_MONTH")).toEqual(range("2026-08-01", "2026-08-31"));
+        expect(at("LAST_MONTH")).toEqual(range("2026-07-01", "2026-07-31"));
+        expect(at("NEXT_MONTH")).toEqual(range("2026-09-01", "2026-09-30"));
+        expect(at("THIS_QUARTER")).toEqual(range("2026-07-01", "2026-09-30"));
+        expect(at("LAST_QUARTER")).toEqual(range("2026-04-01", "2026-06-30"));
+        expect(at("NEXT_QUARTER")).toEqual(range("2026-10-01", "2026-12-31"));
+        expect(at("THIS_YEAR")).toEqual(range("2026-01-01", "2026-12-31"));
+        expect(at("LAST_YEAR")).toEqual(range("2025-01-01", "2025-12-31"));
+        expect(at("NEXT_YEAR")).toEqual(range("2027-01-01", "2027-12-31"));
+        // LAST_N_DAYS:n is today and the n days before it; NEXT_N_DAYS:n starts tomorrow.
+        expect(at("LAST_N_DAYS:30")).toEqual(range("2026-07-26", "2026-08-25"));
+        expect(at("NEXT_N_DAYS:7")).toEqual(range("2026-08-26", "2026-09-01"));
+        expect(at("N_DAYS_AGO:25")).toEqual(range("2026-07-31"));
+        expect(at("2026-01-05")).toEqual(range("2026-01-05"));
+        expect(at("nonsense")).toBeNull();
+    });
+
+    it("crosses year boundaries for months and quarters", () => {
+        const january = new Date("2027-01-10T18:00:00.000Z");
+        const at = (value) => resolveDateValue(value, january, { timeZone: "UTC" });
+        expect(at("LAST_MONTH")).toEqual({ from: "2026-12-01", to: "2026-12-31" });
+        expect(at("LAST_QUARTER")).toEqual({ from: "2026-10-01", to: "2026-12-31" });
+        const december = new Date("2026-12-10T18:00:00.000Z");
+        expect(resolveDateValue("NEXT_QUARTER", december, { timeZone: "UTC" })).toEqual({
+            from: "2027-01-01",
+            to: "2027-03-31"
+        });
+    });
+
+    it("reads only well-formed relative dates", () => {
+        expect(parseRelativeDate("last_n_days:90")).toEqual(expect.objectContaining({ count: 90 }));
+        expect(parseRelativeDate("LAST_N_DAYS")).toBeNull(); // needs its number
+        expect(parseRelativeDate("TODAY:3")).toBeNull(); // takes none
+        expect(parseRelativeDate("LAST_N_WEEKS:2")).toBeNull(); // not offered
+        expect(dateValueLabel("LAST_N_DAYS:90")).toBe("Last 90 days");
+        expect(dateValueLabel("N_DAYS_AGO:3")).toBe("3 days ago");
+        expect(dateValueLabel("THIS_QUARTER")).toBe("This quarter");
+        expect(dateValueLabel("2026-01-05")).toBe("2026-01-05");
+    });
+
+    it("takes today from the user's time zone, not UTC", () => {
+        // 03:00 UTC on the 26th is still the evening of the 25th in Los Angeles.
+        const lateEvening = new Date("2026-08-26T03:00:00.000Z");
+        const zone = (timeZone) => resolveDateValue("TODAY", lateEvening, { timeZone });
+        expect(zone("America/Los_Angeles")).toEqual({ from: "2026-08-25", to: "2026-08-25" });
+        expect(zone("Asia/Tokyo")).toEqual({ from: "2026-08-26", to: "2026-08-26" });
+        expect(
+            resolveDateValue("THIS_YEAR", new Date("2027-01-01T04:00:00.000Z"), { timeZone: "America/New_York" })
+        ).toEqual({ from: "2026-01-01", to: "2026-12-31" });
+    });
+
+    it("starts the week on the locale's first day", () => {
+        const tuesday = new Date("2026-08-25T18:00:00.000Z");
+        const week = (firstDayOfWeek) => resolveDateValue("THIS_WEEK", tuesday, { timeZone: "UTC", firstDayOfWeek });
+        expect(week(1)).toEqual({ from: "2026-08-23", to: "2026-08-29" }); // Sunday
+        expect(week(2)).toEqual({ from: "2026-08-24", to: "2026-08-30" }); // Monday
+        const sunday = new Date("2026-08-23T18:00:00.000Z");
+        expect(resolveDateValue("THIS_WEEK", sunday, { timeZone: "UTC", firstDayOfWeek: 2 })).toEqual({
+            from: "2026-08-17",
+            to: "2026-08-23"
+        });
+    });
+
+    it("compares against a range the way SOQL does", () => {
+        jest.useFakeTimers().setSystemTime(new Date("2026-08-25T18:00:00.000Z"));
+        try {
+            const thisMonth = (operator) => ({ kind: FILTER_KIND.DATE, operator, value: "THIS_MONTH" });
+            const july = "2026-07-31";
+            const august = "2026-08-15";
+            const september = "2026-09-01";
+            const check = (operator) => [july, august, september].map((day) => matchesFilter(day, thisMonth(operator)));
+            expect(check(FILTER_OPERATOR.EQUALS)).toEqual([false, true, false]);
+            expect(check(FILTER_OPERATOR.NOT_EQUALS)).toEqual([true, false, true]);
+            expect(check(FILTER_OPERATOR.LESS)).toEqual([true, false, false]);
+            expect(check(FILTER_OPERATOR.GREATER)).toEqual([false, false, true]);
+            expect(check(FILTER_OPERATOR.LESS_EQUAL)).toEqual([true, true, false]);
+            expect(check(FILTER_OPERATOR.GREATER_EQUAL)).toEqual([false, true, true]);
+            // A Datetime counts as the day it falls on for the user (Los Angeles in Jest).
+            const today = { kind: FILTER_KIND.DATE, operator: FILTER_OPERATOR.EQUALS, value: "TODAY" };
+            expect(matchesFilter("2026-08-26T03:00:00.000Z", today)).toBe(true);
+            expect(matchesFilter("2026-08-25T03:00:00.000Z", today)).toBe(false);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    it("reads a rule or filter saved with a legacy relative-date operator", () => {
+        expect(
+            normalizeFilter({ kind: FILTER_KIND.DATE, operator: FILTER_OPERATOR.LAST_30, from: "a", to: "b" })
+        ).toEqual({
+            kind: FILTER_KIND.DATE,
+            operator: FILTER_OPERATOR.EQUALS,
+            value: "LAST_N_DAYS:30"
+        });
+        jest.useFakeTimers().setSystemTime(new Date("2026-08-25T18:00:00.000Z"));
+        try {
+            const isToday = { kind: FILTER_KIND.DATE, operator: FILTER_OPERATOR.TODAY };
+            expect(isFilterActive(isToday)).toBe(true);
+            expect(matchesFilter("2026-08-25", isToday)).toBe(true);
+            expect(matchesFilter("2026-08-24", isToday)).toBe(false);
+        } finally {
+            jest.useRealTimers();
+        }
     });
 });
 
@@ -1132,8 +1250,12 @@ describe("describeFilter", () => {
             "Industry is blank"
         );
         expect(
-            describeFilter("Created", { kind: FILTER_KIND.DATE, operator: FILTER_OPERATOR.LAST_30, from: "a", to: "b" })
-        ).toBe("Created is in the last 30 days");
+            describeFilter("Created", {
+                kind: FILTER_KIND.DATE,
+                operator: FILTER_OPERATOR.EQUALS,
+                value: "LAST_N_DAYS:30"
+            })
+        ).toBe("Created equals Last 30 days");
     });
 
     it("counts rather than lists a long picklist selection", () => {

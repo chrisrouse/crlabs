@@ -666,18 +666,33 @@
                                                                         options={condition.operatorOptions}
                                                                         onchange={handleConditionChange}
                                                                     ></lightning-combobox>
-                                                                    <lightning-input
-                                                                        class="condition__field"
-                                                                        variant="label-hidden"
-                                                                        type="text"
-                                                                        label="Value"
-                                                                        data-field={row.field}
-                                                                        data-rule-index={rule.ruleIndex}
-                                                                        data-condition-index={condition.conditionIndex}
-                                                                        data-attribute="value"
-                                                                        value={condition.value}
-                                                                        onchange={handleConditionChange}
-                                                                    ></lightning-input>
+                                                                    <template lwc:if={condition.isDate}>
+                                                                        <c-fgrid_date-value
+                                                                            class="condition__field"
+                                                                            variant="label-hidden"
+                                                                            label="Value"
+                                                                            data-field={row.field}
+                                                                            data-rule-index={rule.ruleIndex}
+                                                                            data-condition-index={condition.conditionIndex}
+                                                                            data-attribute="value"
+                                                                            value={condition.value}
+                                                                            onchange={handleConditionChange}
+                                                                        ></c-fgrid_date-value>
+                                                                    </template>
+                                                                    <template lwc:else>
+                                                                        <lightning-input
+                                                                            class="condition__field"
+                                                                            variant="label-hidden"
+                                                                            type="text"
+                                                                            label="Value"
+                                                                            data-field={row.field}
+                                                                            data-rule-index={rule.ruleIndex}
+                                                                            data-condition-index={condition.conditionIndex}
+                                                                            data-attribute="value"
+                                                                            value={condition.value}
+                                                                            onchange={handleConditionChange}
+                                                                        ></lightning-input>
+                                                                    </template>
                                                                     <lightning-button-icon
                                                                         icon-name="utility:delete"
                                                                         variant="bare"

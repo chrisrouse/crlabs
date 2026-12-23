@@ -5,7 +5,7 @@ the `screen-flow/flow-grid` branch. Everything below is deployed to the **Previe
 (`chris-b4pw@force.com`). Paths written `flowgrid/...` further down are from the old
 repo and now sit under `screen-flow/flow-grid/`.
 
-Local checks: **657 Jest tests** (2026-12-23), ESLint and Prettier clean, full-package deploy
+Local checks: **691 Jest tests** (2026-12-23), 68 Flow Grid Apex tests passing in the org, ESLint and Prettier clean, full-package deploy
 succeeds. The SLDS linter reports **0 errors and 127 warnings**, all of them
 pre-existing hardcoded colours and spacing — 55 in `fgrid_flowGridStudio.css`, 34 in
 `fgrid_flowGrid.css`, and 70 auto-fixable with `--fix`. Nothing added since
@@ -1262,6 +1262,87 @@ asterisk): a rule without a color is dropped by `parseFormatRules`, so
 clearing one would have deleted the whole rule. There an empty field says
 "Choose a color. A rule needs one to show." and keeps the color.
 
+#### Preview applies the Flow's conditions — CONFIRMED BY CHRIS IN THE ORG 2026-12-23
+
+Chris: a Get Records limited to Percent Test "Is Null = False" still showed
+Accounts with no Percent Test in the preview. The preview only ever sent the
+sort. Now `sourceConditions` in `fgrid_recordSource` follows the same chain
+as the sort and collects the Get Records `filters` / `filterLogic` and each
+Collection Filter's `conditions` / `conditionLogic` (the left side
+`currentItem_X.Field` read as `Field`). The Studio sends them as
+`conditionsJson` to `getPreviewRecords`, and they are part of the preview
+signature.
+
+- Only conditions compared with a typed value are sent. One on a variable
+  (`elementReference`, `{!...}`) has no value at design time. Leaving it out of
+  an "and" group only widens the sample. In "or" or custom logic it could
+  narrow it wrongly, so that whole group is left out. A formula Collection
+  Filter is left out too. When anything was left out, a banner over the real
+  records says so. With conditions and no matching records, the fabricated-rows
+  banner says "No records match the Flow's conditions".
+- New `FlowGridPreviewConditions` (Apex, added to `FlowGrid_Apex_Execute`)
+  builds the WHERE clause. It uses describe's field names (direct, readable,
+  filterable fields only), a fixed operator list (EqualTo, NotEqualTo, the four
+  comparisons, StartsWith/EndsWith/Contains as LIKE on text fields with `%` and
+  `_` escaped, IsNull/IsBlank as `= null` / `!= null`), values converted to the
+  field's type and bound (`Database.queryWithBinds`, user mode), and custom
+  logic rebuilt token by token (numbers, AND, OR, NOT, balanced parentheses).
+  Apex applies the same rule: in an "and" group it drops a condition that does
+  not validate; in any other group it drops the whole group.
+- **Unmeasured:** the filter shapes in builderContext are read as the Flow
+  metadata stores them, as the sort was. The deployed test flow's Get Accounts
+  has `Percent_Test__c IsNull {booleanValue: false}`. **Check:** the preview
+  shows only Accounts with a Percent Test, and setting Records to the `energy`
+  Collection Filter shows only Energy Accounts.
+
+#### Dates filter as a list view does — DECIDED by Chris 2026-12-23, DEPLOYED, NOT YET SEEN IN THE ORG
+
+Chris: date conditions should work the way Salesforce's own date filters do.
+A list view's Date field offers just the six comparison operators, and reports
+and SOQL put the relative part in the value ("Close Date equals THIS YEAR").
+Of the three models offered (report-style values, a longer operator list,
+typed SOQL literals), Chris chose report style, with a common subset of
+values rather than all of them.
+
+- Date operators are now equals, not equal to, less/greater (or equal), and
+  is (not) blank, in both the column filter and color rules. The value is a
+  date or a relative date, chosen in `c/fgrid_dateValue`: a combobox with
+  "Specific date" (a date box) and Today, Yesterday, Tomorrow, Last/This/Next
+  week, month, quarter and year, Last n days, Next n days and n days ago (a
+  number box). The value is stored as the SOQL literal: `TODAY`,
+  `LAST_N_DAYS:90`.
+- `resolveDateValue` gives the days a value covers, by SOQL's definitions
+  (calendar quarters; NEXT_N_DAYS starts tomorrow; N_DAYS_AGO is one day).
+  The operators work on the range as SOQL does: "less than THIS MONTH" is
+  before its first day, "greater than" is after its last day, "not equal" is
+  outside it.
+- Saved rules and filters with the old operators (is today, is this week, is
+  in the last 30 days, is this year) are read as "equals" Today / This week /
+  Last 30 days / This year by `normalizeFilter`. Nothing is rewritten until
+  the admin edits the rule.
+- **Check:** a rule "Date Test equals Last 30 days" and "less than This
+  month"; the column filter with a relative value; a rule saved earlier with
+  "is today" now shows "equals Today".
+
+#### Relative dates follow SOQL — DEPLOYED 2026-12-23; the operators are superseded by the section above
+
+Chris: a color rule "Is Today" colored every dated row. Rules carry no
+`from`/`to` (the runtime filter editor resolves those when applied), and
+`matchesDateFilter` treated a missing bound as "no limit". It now resolves the
+range when there is none. While there, the presets now match SOQL date
+literals, as Chris asked:
+
+- "Today" is the user's day in their Salesforce time zone
+  (`@salesforce/i18n/timeZone`), not the UTC date.
+- "This week" starts on the locale's first day (`@salesforce/i18n/firstDayOfWeek`,
+  1 = Sunday, as `lightning-calendar` reads it), not always Sunday.
+- "Last 30 days" is `LAST_N_DAYS:30`: today and the 30 days before it, 31 days
+  (was 30).
+- A Datetime counts as the day it falls on in the user's time zone, not its UTC
+  date. A Date field is compared as written.
+- On an LWR site `timeZone` follows the browser, not the user's settings
+  (Salesforce's own note on `@salesforce/i18n`).
+
 ### 2.3l Handoff 2026-09-27
 
 Everything through 2.3k is committed on `feature/flow-grid` and deployed to
@@ -1312,7 +1393,8 @@ in a rich text field.
   Foundations, separate from upstream, so the patch is simply part of it.
 - ~~`emphasis` (Bold / ALL CAPS) is saved but never rendered.~~ Drawn
   since 2026-12-23, see 2.3n.
-- Relative date operators in rules are never resolved (match every row).
+- ~~Relative date operators in rules are never resolved (match every row).~~
+  FIXED 2026-12-23, see 2.3n.
 - `config/` at the repo root is untracked and was never looked at.
 
 ### 2.3m Text, Long Text and Rich Text chosen by the field — BUILT AND DEPLOYED 2026-09-28, NOT YET SEEN IN THE ORG

@@ -12,21 +12,15 @@
  * degrades better when the column is narrow.
  *
  * Operators come from `c/fgrid_gridModel`, which also decides which of them need
- * no value at all — blankness checks and the relative date ranges. For those the
- * value control is hidden rather than disabled, because there is nothing to say.
+ * no value at all — the blankness checks. For those the value control is hidden
+ * rather than disabled, because there is nothing to say. A date's value can be
+ * relative ("Last 90 days"), as in a list view; see `c/fgrid_dateValue`.
  *
  * This component owns no filter state. It edits a copy and emits the result, so
  * the grid stays the single owner of what is filtered.
  */
 import { LightningElement, api } from "lwc";
-import {
-    FILTER_KIND,
-    FILTER_OPERATOR,
-    NO_VALUE_OPERATORS,
-    operatorsFor,
-    defaultOperatorFor,
-    resolveDatePreset
-} from "c/fgrid_gridModel";
+import { FILTER_KIND, NO_VALUE_OPERATORS, operatorsFor, defaultOperatorFor, normalizeFilter } from "c/fgrid_gridModel";
 
 const BOOLEAN_OPTIONS = [
     { label: "True", value: "true" },
@@ -69,7 +63,7 @@ export default class FgridFilterEditor extends LightningElement {
     }
     set filter(value) {
         this._filter = value || null;
-        this.draft = this.toDraft(value);
+        this.draft = this.toDraft(normalizeFilter(value) || value);
     }
 
     _filter = null;
@@ -175,6 +169,10 @@ export default class FgridFilterEditor extends LightningElement {
         this.draft = { ...this.draft, value: event.target.value };
     }
 
+    handleDateValue(event) {
+        this.draft = { ...this.draft, value: event.detail.value };
+    }
+
     handlePicklistValues(event) {
         this.draft = { ...this.draft, values: event.detail.value || [] };
     }
@@ -193,18 +191,14 @@ export default class FgridFilterEditor extends LightningElement {
         const kind = this.column?.kind || FILTER_KIND.TEXT;
         const filter = { kind, operator: this.draft.operator };
 
-        if (NO_VALUE_OPERATORS.has(this.draft.operator)) {
-            // A relative date carries the range it resolved to right now, so
-            // matching never has to consult the clock. See resolveDatePreset.
-            if (this.draft.operator !== FILTER_OPERATOR.BLANK && this.draft.operator !== FILTER_OPERATOR.NOT_BLANK) {
-                Object.assign(filter, resolveDatePreset(this.draft.operator));
+        if (this.needsValue) {
+            if (kind === FILTER_KIND.PICKLIST) {
+                filter.values = this.draft.values;
+            } else if (kind === FILTER_KIND.BOOLEAN) {
+                filter.value = this.draft.value === true || this.draft.value === "true";
+            } else {
+                filter.value = this.draft.value;
             }
-        } else if (kind === FILTER_KIND.PICKLIST) {
-            filter.values = this.draft.values;
-        } else if (kind === FILTER_KIND.BOOLEAN) {
-            filter.value = this.draft.value === true || this.draft.value === "true";
-        } else {
-            filter.value = this.draft.value;
         }
 
         this.dispatchEvent(new CustomEvent("filtersave", { detail: { path: this.column?.path, filter } }));

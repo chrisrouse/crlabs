@@ -34,7 +34,16 @@
  *              Studio's inspector
  */
 import { LightningElement, api, track } from "lwc";
-import { parseFieldList, parseColumnConfig, filterKindFor, operatorsFor, defaultOperatorFor } from "c/fgrid_gridModel";
+import {
+    parseFieldList,
+    parseColumnConfig,
+    filterKindFor,
+    operatorsFor,
+    defaultOperatorFor,
+    normalizeFilter,
+    dateValueLabel,
+    FILTER_KIND
+} from "c/fgrid_gridModel";
 import {
     typeOptionsFor,
     attributeGroupFor,
@@ -356,16 +365,22 @@ export default class FgridColumnConfig extends LightningElement {
                 toggleLabel: this.openRuleKey === `${field}#${ruleIndex}` ? "Done" : "Edit",
                 isFirst: ruleIndex === 0,
                 isLast: ruleIndex === rules.length - 1,
-                conditions: conditions.map((condition, conditionIndex) => ({
-                    key: `${field}#${ruleIndex}#${conditionIndex}`,
-                    ruleIndex,
-                    conditionIndex,
-                    position: conditionIndex + 1,
-                    field: condition.field ?? "",
-                    operator: condition.operator ?? "",
-                    value: condition.value ?? "",
-                    operatorOptions: operatorsFor(this.kindFor(condition.field))
-                }))
+                conditions: conditions.map((stored, conditionIndex) => {
+                    // A rule saved with a legacy "is today" operator shows as
+                    // "equals Today", which is what it now means.
+                    const condition = normalizeFilter(stored) || stored || {};
+                    return {
+                        key: `${field}#${ruleIndex}#${conditionIndex}`,
+                        ruleIndex,
+                        conditionIndex,
+                        position: conditionIndex + 1,
+                        field: condition.field ?? "",
+                        operator: condition.operator ?? "",
+                        value: condition.value ?? "",
+                        isDate: this.kindFor(condition.field) === FILTER_KIND.DATE,
+                        operatorOptions: operatorsFor(this.kindFor(condition.field))
+                    };
+                })
             };
         });
     }
@@ -382,9 +397,11 @@ export default class FgridColumnConfig extends LightningElement {
         if (!conditions.length) {
             return `Always → ${outcome}`;
         }
-        const first = conditions[0];
+        const first = normalizeFilter(conditions[0]) || conditions[0];
+        const shown =
+            this.kindFor(first.field) === FILTER_KIND.DATE ? dateValueLabel(first.value) : (first.value ?? "");
         const more = conditions.length > 1 ? ` +${conditions.length - 1}` : "";
-        return `${this.labelFor(first.field)} ${first.operator ?? ""} ${first.value ?? ""}${more} → ${outcome}`.trim();
+        return `${this.labelFor(first.field)} ${first.operator ?? ""} ${shown}${more} → ${outcome}`.trim();
     }
 
     labelFor(field) {
@@ -857,12 +874,19 @@ export default class FgridColumnConfig extends LightningElement {
         const rules = [...parseFormatRules(this.config[field]?.format)];
         const rule = { ...rules[Number(ruleIndex)] };
         rule.conditions = [...(rule.conditions || [])];
-        const condition = { ...rule.conditions[Number(conditionIndex)], [attribute]: raw };
+        const previous =
+            normalizeFilter(rule.conditions[Number(conditionIndex)]) || rule.conditions[Number(conditionIndex)];
+        const condition = { ...previous, [attribute]: raw };
 
         // Changing the tested field can invalidate the operator: "greater than"
         // is not on offer for a picklist. Reset rather than persist one the
-        // field cannot use.
+        // field cannot use. A value typed for another kind means nothing to a
+        // date (and a date means nothing to text), so it is cleared too.
         if (attribute === "field") {
+            const wasDate = this.kindFor(previous?.field) === FILTER_KIND.DATE;
+            if (wasDate !== (this.kindFor(raw) === FILTER_KIND.DATE)) {
+                condition.value = "";
+            }
             const allowed = operatorsFor(this.kindFor(raw)).map((option) => option.value);
             if (!allowed.includes(condition.operator)) {
                 condition.operator = defaultOperatorFor(this.kindFor(raw));

@@ -1,0 +1,4 @@
+.date-value__detail {
+    display: block;
+    margin-top: var(--slds-g-spacing-2, 0.5rem);
+}

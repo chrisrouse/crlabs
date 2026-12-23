@@ -1,0 +1,34 @@
+<template>
+    <div class="date-value">
+        <lightning-combobox
+            label={label}
+            variant={variant}
+            value={mode}
+            options={options}
+            onchange={handleMode}
+        ></lightning-combobox>
+        <template lwc:if={isSpecific}>
+            <lightning-input
+                class="date-value__detail"
+                type="date"
+                label="Date"
+                variant="label-hidden"
+                value={date}
+                onchange={handleDate}
+            ></lightning-input>
+        </template>
+        <template lwc:elseif={takesNumber}>
+            <lightning-input
+                class="date-value__detail"
+                type="number"
+                label="Number of days"
+                variant="label-hidden"
+                placeholder="Number of days"
+                min="1"
+                step="1"
+                value={count}
+                onchange={handleCount}
+            ></lightning-input>
+        </template>
+    </div>
+</template>
