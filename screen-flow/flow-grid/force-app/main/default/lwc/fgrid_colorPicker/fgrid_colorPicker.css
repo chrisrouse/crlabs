@@ -13,6 +13,19 @@
     align-items: center;
 }
 
+/* No color chosen: white with a diagonal strike, the usual "none" mark. */
+.fgridColorPicker__swatch_none {
+    background:
+        linear-gradient(
+            to top right,
+            transparent calc(50% - 1px),
+            var(--slds-g-color-error-1, #b60554) calc(50% - 1px),
+            var(--slds-g-color-error-1, #b60554) calc(50% + 1px),
+            transparent calc(50% + 1px)
+        ),
+        var(--slds-g-color-surface-1, #fff);
+}
+
 .slds-color-picker__summary-input {
     margin-left: 0.25rem;
 }

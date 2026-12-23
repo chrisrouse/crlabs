@@ -26,7 +26,7 @@
                     aria-expanded={isOpen}
                     onclick={handleToggle}
                 >
-                    <span class="slds-swatch" style={summarySwatchStyle}></span>
+                    <span class={summarySwatchClass} style={summarySwatchStyle}></span>
                     <lightning-icon
                         icon-name="utility:down"
                         size="xx-small"
@@ -40,7 +40,7 @@
                         id="summary-input"
                         class="slds-input"
                         maxlength="7"
-                        placeholder="#FFFFFF"
+                        placeholder="None"
                         value={summaryText}
                         aria-invalid={summaryError}
                         aria-describedby="summary-error"

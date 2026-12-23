@@ -18,6 +18,7 @@ import {
     migrateColumnColors,
     colorSlotsFor,
     colorClassFor,
+    emphasisClassFor,
     normalizeHex
 } from "c/fgrid_formatRules";
 import { DEFAULT_IMAGE_SIZE } from "c/fgrid_columnTypes";
@@ -856,10 +857,12 @@ export function buildColumns(fields, config = {}, options = {}) {
                 column.fgridFormatFields = conditionFields(formatRules);
                 column.fgridGaugeRules = true;
             }
-        } else if (attributes.colorMode === "column" && attributes.columnColor) {
-            const columnClass = colorClassFor(
-                { color: attributes.columnColor, textOnly: attributes.columnTextOnly },
-                colorSlots
+        } else if (attributes.colorMode === "column" && (attributes.columnColor || attributes.emphasis)) {
+            // Emphasis sits beside the color, and either can be set alone.
+            const columnClass = joinClasses(
+                attributes.columnColor &&
+                    colorClassFor({ color: attributes.columnColor, textOnly: attributes.columnTextOnly }, colorSlots),
+                emphasisClassFor(attributes.emphasis)
             );
             if (columnClass) {
                 cellAttributes.class = columnClass;
@@ -869,7 +872,7 @@ export function buildColumns(fields, config = {}, options = {}) {
             // buildRows only has to pick the rule that matched.
             column.fgridFormatRules = formatRules.map((rule) => ({
                 ...rule,
-                fgridClass: colorClassFor(rule, colorSlots)
+                fgridClass: joinClasses(colorClassFor(rule, colorSlots), emphasisClassFor(rule.emphasis))
             }));
             column.fgridFormatKey = `${field}${FORMAT_SUFFIX}`;
             // A rule may test a column that is not displayed, so buildRows has
@@ -1318,6 +1321,11 @@ function writeGaugeFill(row, column, color) {
     }
     const width = `width: ${gaugePercent(row[column.fieldName])}%`;
     row[`${key}Style`] = hex ? `${width}; background: ${hex}` : width;
+}
+
+/** Space-separated classes, skipping empty ones; "" when there are none. */
+function joinClasses(...classes) {
+    return classes.filter(Boolean).join(" ");
 }
 
 const HTML_ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", "#39": "'" };

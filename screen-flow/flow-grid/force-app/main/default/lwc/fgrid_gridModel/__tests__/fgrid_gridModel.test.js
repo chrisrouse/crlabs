@@ -296,6 +296,33 @@ describe("conditional formatting reaches the rendered cell", () => {
         expect(column.fgridFormatRules).toBeUndefined();
     });
 
+    it("adds a matched rule's Emphasis beside its color, and only to rows it matches", () => {
+        const emphasized = {
+            Amount: {
+                type: "currency",
+                colorMode: "conditional",
+                format: [
+                    { color: "#ba0517", emphasis: "boldCaps", conditions: [RULES[0].conditions[0]] },
+                    { color: "#2e844a", conditions: [RULES[1].conditions[0]] }
+                ]
+            }
+        };
+        const rows = buildRows(records, buildColumns(["Amount"], emphasized));
+        expect(rows[0].Amount__fgridFormat).toBe("fgridFormat fgridColor_0 fgridEmphasisBold fgridEmphasisCaps");
+        // A rule with no Emphasis carries only its color.
+        expect(rows[1].Amount__fgridFormat).toBe("fgridFormat fgridColor_1");
+        expect(rows[2].Amount__fgridFormat).toBe("");
+    });
+
+    it("applies a per-column Emphasis with or without a color", () => {
+        const [withColor] = buildColumns(["Amount"], {
+            Amount: { colorMode: "column", columnColor: "#e5e5e5", emphasis: "caps" }
+        });
+        const [alone] = buildColumns(["Amount"], { Amount: { colorMode: "column", emphasis: "bold" } });
+        expect(withColor.cellAttributes.class).toBe("fgridFormat fgridColor_0 fgridEmphasisCaps");
+        expect(alone.cellAttributes.class).toBe("fgridEmphasisBold");
+    });
+
     it("colors the BADGE, not the cell, on a badged picklist", () => {
         // Coloring the cell would paint around the badge rather than the badge.
         const columns = buildColumns(["Stage"], {

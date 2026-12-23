@@ -10,7 +10,8 @@ import {
     migrateColumnColors,
     colorSlotsFor,
     colorVarsFor,
-    colorClassFor
+    colorClassFor,
+    emphasisClassFor
 } from "c/fgrid_formatRules";
 import { matchesFilter } from "c/fgrid_gridModel";
 
@@ -276,6 +277,20 @@ describe("color slots", () => {
         expect(fills.size).toBe(MAX_COLOR_SLOTS);
         expect(texts.size).toBe(MAX_COLOR_SLOTS);
         expect(fills.has(String(MAX_COLOR_SLOTS - 1))).toBe(true);
+    });
+
+    it("styles every Emphasis class it hands out", () => {
+        // Emphasis was saved for months and never drawn; this keeps the
+        // classes and the stylesheet from drifting apart again.
+        /* eslint-disable no-undef -- Node globals, reading the stylesheet from disk. */
+        const fs = require("fs");
+        const path = require("path");
+        const css = fs.readFileSync(path.join(__dirname, "../../../staticresources/fgridFormatStyles.css"), "utf8");
+        /* eslint-enable no-undef */
+        expect(emphasisClassFor("boldCaps")).toBe("fgridEmphasisBold fgridEmphasisCaps");
+        expect(emphasisClassFor("")).toBe("");
+        expect(css).toMatch(/\.fgridEmphasisBold \*\s*\{\s*font-weight:/);
+        expect(css).toMatch(/\.fgridEmphasisCaps \*\s*\{\s*text-transform: uppercase;/);
     });
 });
 

@@ -291,6 +291,24 @@ export function colorClassFor(rule, slots) {
     return rule.textOnly ? `fgridFormatText fgridColorText_${slot}` : `${FILL_MARKER} fgridColor_${slot}`;
 }
 
+const EMPHASIS_CLASSES = {
+    bold: "fgridEmphasisBold",
+    caps: "fgridEmphasisCaps",
+    boldCaps: "fgridEmphasisBold fgridEmphasisCaps"
+};
+
+/**
+ * The classes for a rule's or a column's Emphasis (`bold`, `caps`,
+ * `boldCaps`), or "" for none. The styles are in the fgridFormatStyles
+ * static resource, beside the color slots.
+ *
+ * @example
+ * emphasisClassFor("boldCaps"); // "fgridEmphasisBold fgridEmphasisCaps"
+ */
+export function emphasisClassFor(emphasis) {
+    return EMPHASIS_CLASSES[emphasis] || "";
+}
+
 /* ------------------------------------------------------------------ *
  * Internals
  * ------------------------------------------------------------------ */

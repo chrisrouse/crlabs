@@ -42,6 +42,19 @@ describe("c-fgrid_color-picker", () => {
         expect($(element, "section")).toBeNull();
     });
 
+    it("shows an empty, struck-through swatch and a None placeholder when no color is set", () => {
+        const empty = mount();
+        const swatch = $(empty, ".slds-color-picker__summary-button .slds-swatch");
+        expect(swatch.className).toContain("fgridColorPicker__swatch_none");
+        expect(swatch.getAttribute("style")).toBeFalsy();
+        expect($(empty, ".slds-color-picker__summary-input input").placeholder).toBe("None");
+
+        const set = mount({ value: "#3cba4c" });
+        const chosen = $(set, ".slds-color-picker__summary-button .slds-swatch");
+        expect(chosen.className).not.toContain("fgridColorPicker__swatch_none");
+        expect(chosen.getAttribute("style")).toContain("#3cba4c");
+    });
+
     it("opens on the Default tab, with the blueprint's 28 swatches inside the popover", async () => {
         const element = mount();
         await openPicker(element);

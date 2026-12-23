@@ -338,6 +338,21 @@ c-fgrid_custom-datatable .fgridFormatText .slds-icon {
 }
 
 /* ---------------------------------------------------------------- *
+ * Emphasis — Bold and ALL CAPS, from a rule or a whole column. On the
+ * cell and everything in it, because formatted values and links sit in
+ * their own elements.
+ * ---------------------------------------------------------------- */
+
+c-fgrid_custom-datatable .fgridEmphasisBold,
+c-fgrid_custom-datatable .fgridEmphasisBold * {
+    font-weight: var(--slds-g-font-weight-bold, 700);
+}
+c-fgrid_custom-datatable .fgridEmphasisCaps,
+c-fgrid_custom-datatable .fgridEmphasisCaps * {
+    text-transform: uppercase;
+}
+
+/* ---------------------------------------------------------------- *
  * Hover — one rule for the whole feature.
  *
  * `cellAttributes.class` lands on the `td`, and the row-hover rule

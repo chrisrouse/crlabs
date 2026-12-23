@@ -1202,6 +1202,36 @@ hover and on Tab, points at it, and is not clipped by the grid or the
 Studio pane; a lowercase search shows both notes; with the setting off,
 neither the Aa nor the case sentence appears.
 
+#### Bold / ALL CAPS now drawn — BOLD CONFIRMED BY CHRIS IN THE ORG 2026-12-23
+
+Emphasis (None / Bold / ALL CAPS / Bold and caps) was saved on rules and on a
+per-column color since 2.3h and never rendered. `emphasisClassFor` in
+`fgrid_formatRules` maps it to `fgridEmphasisBold` / `fgridEmphasisCaps`,
+styled in the fgridFormatStyles static resource on the cell and everything in
+it. A matched rule's class now carries its color AND its emphasis; a
+per-column Emphasis applies with or without a color. Gauges are left alone
+(no text to embolden). A rule with Emphasis but no color is still dropped by
+`parseFormatRules`, as before -- the editor cannot make one: new rules start
+with a color and the picker cannot clear it. A test reads the stylesheet so
+the classes and the CSS cannot drift apart.
+
+**Check in the org:** Bold and ALL CAPS on a rule, only on matching rows;
+the same on Per column with no color set; on a link column and a
+currency column (values in their own elements). If bold does not show, the
+datatable's scoped styles are winning and the rules need `!important`.
+
+#### Color picker with no color showed a blue swatch — FIXED, CONFIRMED BY CHRIS IN THE ORG 2026-12-23
+
+Chris: in Per column with nothing picked, the swatch was blue, the field
+read `#FFFFFF`, and the cell was uncolored -- three answers. The swatch was
+`FALLBACK_COLOR` (`#5679c0`, the blueprint's start) and `#FFFFFF` was the
+placeholder. Now an empty value shows a white swatch struck through
+(`fgridColorPicker__swatch_none`) and the placeholder reads None. The
+popover still opens on the fallback. It looked unfixed at first: the browser
+kept the old picker while the grid's Bold change, from the same deploy, showed
+at once. A reload fixed it. Note: Done with nothing chosen still saves the
+fallback color; left as is.
+
 ### 2.3l Handoff 2026-09-27
 
 Everything through 2.3k is committed on `feature/flow-grid` and deployed to
@@ -1235,7 +1265,8 @@ in a rich text field.
 - ~~The kit field-picker patch is local only; contribute it upstream?~~
   CLOSED 2026-11-09: the kit is now a maintained fork inside CRLabs
   Foundations, separate from upstream, so the patch is simply part of it.
-- `emphasis` (Bold / ALL CAPS) is saved but never rendered.
+- ~~`emphasis` (Bold / ALL CAPS) is saved but never rendered.~~ Drawn
+  since 2026-12-23, see 2.3n.
 - Relative date operators in rules are never resolved (match every row).
 - `config/` at the repo root is untracked and was never looked at.
 

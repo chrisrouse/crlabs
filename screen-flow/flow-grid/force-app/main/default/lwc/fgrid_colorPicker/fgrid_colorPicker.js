@@ -114,8 +114,17 @@ export default class FgridColorPicker extends LightningElement {
      * Summary
      * ------------------------------------------------------------------ */
 
+    /**
+     * The chosen color, or a struck-through empty swatch when there is none.
+     * It used to show FALLBACK_COLOR, a blue that was neither in the hex field
+     * nor on the cell. The fallback is still where the popover starts.
+     */
     get summarySwatchStyle() {
-        return `background: ${this._value || FALLBACK_COLOR}`;
+        return this._value ? `background: ${this._value}` : "";
+    }
+
+    get summarySwatchClass() {
+        return this._value ? "slds-swatch" : "slds-swatch fgridColorPicker__swatch_none";
     }
 
     get summaryAssistiveText() {
