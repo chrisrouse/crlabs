@@ -47,7 +47,9 @@ Open the smoke flow — now tracked at `force-app/main/default/flows/FlowGrid_Sm
 ### 1.2 Design time — Grid Studio
 
 - [x] **Open Grid Studio** renders the two-pane modal — verified 2026-09-05
-- [ ] Preview banner is green and says "Live preview using real records"
+- [x] ~~Preview banner is green and says "Live preview using real records"~~
+      OBSOLETE: since 2026-12-23 the banner shows only over fabricated rows or
+      when Flow conditions could not be applied (2.3n).
 - [ ] Column attributes table edits round-trip
 - [x] **No canvas bleed-through** and no double-shade — fixed by moving to the
       platform modal, §3.2. Verified 2026-09-05 including with a component selected
@@ -382,7 +384,8 @@ Everything else in §1 has either been verified or closed by decision. These hav
 
 - [ ] **Flow variable mapping.** Blank means "do not send"; a name the flow does not
       declare should be reported rather than failing the interview or going quiet.
-- [ ] **Preview banner** reads "Live preview using real records" and is green.
+- [x] ~~**Preview banner** reads "Live preview using real records" and is green.~~
+      OBSOLETE, see 1.2.
 
 **Runtime — the row action**
 
@@ -1192,7 +1195,10 @@ first fetch waits for `connectedCallback`, when every prop is set, and a
 `builderContext` change refetches. The Jest suite had set builderContext
 before values, the opposite of the editor; the new test uses open()'s order.
 
-#### Preview search works — DEPLOYED 2026-11-11, NOT YET SEEN IN THE ORG
+#### Preview search works — CONFIRMED BY CHRIS IN THE ORG 2026-12-23
+
+Chris searched "E" and "e": both match once Match Case is off. With it on,
+search is case-sensitive by design (see the Match Case indicator below).
 
 The preview's search box was disabled. It now runs the runtime's own
 `searchRows` over the sample rows, with Match Case and Search Whole Phrase,
@@ -1512,7 +1518,7 @@ record and column would both open.
 `repro/datatable-scrollbar-fit/` (deployed to Preview Org) measures the
 overlap and the last cell's padding; no longer needed unless the fix fails.
 
-### 2.3k Reordering columns, and Hidden columns — BUILT AND DEPLOYED 2026-09-27, NOT YET SEEN IN THE ORG
+### 2.3k Reordering columns, and Hidden columns — CONFIRMED BY CHRIS IN THE ORG 2026-09-27 (all three drags and Hidden; see 2.3l)
 
 - **Drag to reorder, three ways**, all carrying the same payload (the field):
   a preview header, a row in the Columns list, or a field from the Fields
@@ -1531,7 +1537,7 @@ overlap and the last cell's padding; no longer needed unless the fix fails.
   not reset. Column-resize widths now index the drawn columns. The list shows
   a Hidden column muted, and preview drops land around it correctly.
 
-### 2.3j Studio left panel: Fields and Data — BUILT AND DEPLOYED 2026-09-27, NOT YET SEEN IN THE ORG
+### 2.3j Studio left panel: Fields and Data — FIELDS TAB AND FIELD SCOPE CONFIRMED BY CHRIS 2026-09-27 (see 2.3l); the Data tab has no recorded check
 
 Flow Builder's left palette shape (15rem, tabset), from `design/left-column.html`.
 **Fields** lists what the records carry, click to add or remove a column;
@@ -1556,8 +1562,8 @@ which keeps Table and Columns. Collapse hides both side panels.
 - **Configure Columns now offers only what the records carry** (Studio and
   Flow Builder panel alike), via a LOCAL fork patch to the kit's field picker:
   `available-fields` and a `max-relationship-depth` of 0. Recorded in
-  `crlabs/flow-config-editor-kit/VENDOR.md`; not yet contributed upstream, and
-  it may be out of scope for the kit's owner. The single field pickers (e.g.
+  `crlabs/flow-config-editor-kit/VENDOR.md`. Upstream is no longer a question:
+  since 2026-11-09 the kit is a maintained fork in CRLabs Foundations. The single field pickers (e.g.
   Unique Identifier) get the same restriction.
 
 ### 2.3i Grid Studio layout C — ROUND ONE BUILT AND DEPLOYED 2026-09-27, NOT YET SEEN IN THE ORG
@@ -1595,7 +1601,7 @@ Designed in `design/studio-layout-mockup.html` (options A/B/C, C chosen) and
 Dropped by decision: the "what changed" labels and rule swatches in the list,
 and clicking a preview header to open a column.
 
-### 2.3h Picked colors replace the named palette — BUILT AND DEPLOYED 2026-09-27, NOT YET SEEN IN THE ORG
+### 2.3h Picked colors replace the named palette — IN USE IN THE ORG, CHECKED BY CHRIS 2026-12-23
 
 Every color setting (per-column, each rule, a gauge's fill) is now
 `c-fgrid_colorPicker`: the full SLDS Color Picker blueprint in our own markup,
@@ -1628,11 +1634,14 @@ invalid hex is flagged — contrast is the admin's call, by decision.
 - **Studio preview now loads fgridFormatStyles.** It never did, so it showed no
   rule colors and no circle sizing unless the grid had loaded it first.
 
+Seen in the org 2026-12-23: per-column and rule colors, number, percent and
+date rules, the empty swatch, clearing to None, and hover shading over
+colored cells (2.3n).
 Not verified: round b of the repro (links and check marks taking the text
 color), and whether the color popover clips inside the Studio modal.
-Known gaps left alone: relative date operators in rules are never resolved;
-`emphasis` is saved but never rendered; `design/progress-*-demo.html` still
-show the old themes.
+Known gaps: `design/progress-*-demo.html` still show the old themes. Fixed
+since: relative-date rules (2.3n, now list-view date values) and `emphasis`
+(drawn since 2026-12-23).
 
 ### 2.3g Progress Ring and Progress Circle — BUILT AND DEPLOYED 2026-09-27, NOT YET SEEN IN THE ORG
 
@@ -1834,14 +1843,17 @@ Nothing here is scheduled. Deferred by decision, not oversight.
 
 ### Bug
 
-- **`flex` does nothing.** `fgrid_columnConfig` offers a Flex checkbox per column
+- **CLOSED, by decision: Flex was redundant and is ignored** (see the comment in
+  `buildColumns`: an empty Width already means "share the space"). Originally:
+  **`flex` does nothing.** `fgrid_columnConfig` offers a Flex checkbox per column
   and `buildColumns` never reads it — 11 of the 12 offered attributes are
   consumed. The baseline treated fixed-versus-floating column width as a real
   feature. Small fix.
 
 ### Missing behaviour, roughly by risk
 
-0. **Record-type-aware picklist values — not implemented.** `recordTypeId` and
+0. **Record-type-aware picklist values — BUILT 2026-08-27, see 2.13.** Originally:
+   **not implemented.** `recordTypeId` and
    `showAllPicklistValues` are accepted properties that nothing reads.
    `FlowGridColumnService.picklistOptionsOf` returns every *active* value on the
    field, org-wide, so an editable picklist on an object with record types offers
@@ -1928,7 +1940,8 @@ Nothing here is scheduled. Deferred by decision, not oversight.
    Options matching the standard datatable, and are editable through a record
    picker. See §2.1 Stage C. Remaining caveat: the name is read off the record, so
    a Flow that never queried the relationship still shows the Id.
-4. **Rich text renders as escaped markup.** The baseline ships a dedicated rich
+4. **Rich text — BUILT 2026-09-28, see 2.3m (check in the org still open).** Originally:
+   **Rich text renders as escaped markup.** The baseline ships a dedicated rich
    text cell type; Flow Grid maps TEXTAREA to `text`.
 5. **No runtime Clip/Wrap per column.** The baseline lets the user toggle
    wrap/clip from the column header menu at runtime. Flow Grid has only the
