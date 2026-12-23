@@ -23,7 +23,10 @@
  * Only an invalid hex is flagged. Whether a color reads well on the grid is
  * the admin's call, by decision.
  *
- * Emits `colorchange` with `detail.value` as `#rrggbb`, lower case.
+ * Emits `colorchange` with `detail.value` as `#rrggbb`, lower case, or ""
+ * when the admin empties the hex field. Set `required` where no color is not
+ * an answer (a rule without one is dropped); then an empty field is flagged
+ * and nothing is emitted.
  */
 import { LightningElement, api } from "lwc";
 import { normalizeHex } from "c/fgrid_formatRules";
@@ -73,11 +76,14 @@ const FALLBACK_COLOR = "#5679c0";
 /** The SLDS guidance's own wording for a bad value. */
 const INVALID_MESSAGE = "Invalid color code. Please enter a hex code like #FFFFFF.";
 
+const REQUIRED_MESSAGE = "Choose a color. A rule needs one to show.";
+
 const TABS = { DEFAULT: "default", CUSTOM: "custom" };
 
 export default class FgridColorPicker extends LightningElement {
     @api label;
     @api fieldLevelHelp;
+    @api required = false;
 
     @api
     get value() {
@@ -142,6 +148,13 @@ export default class FgridColorPicker extends LightningElement {
     /** `change`, not `input`: a finished answer, so a half-typed value is not
      *  flagged while it is still being typed. */
     handleSummaryChange(event) {
+        if (!String(event.target.value ?? "").trim()) {
+            this.summaryError = this.required ? REQUIRED_MESSAGE : "";
+            if (!this.required) {
+                this.commit("");
+            }
+            return;
+        }
         const color = normalizeHex(event.target.value);
         if (!color) {
             this.summaryError = INVALID_MESSAGE;

@@ -11,6 +11,9 @@
         <div class={summaryClass}>
             <div class="fgridColorPicker__label">
                 <label class="slds-form-element__label slds-color-picker__summary-label" for="summary-input">
+                    <template lwc:if={required}>
+                        <abbr class="slds-required" title="required">*</abbr>
+                    </template>
                     {label}
                 </label>
                 <template lwc:if={fieldLevelHelp}>

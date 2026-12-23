@@ -213,6 +213,35 @@ describe("c-fgrid_color-picker", () => {
         expect($(element, ".slds-color-picker__summary").classList).not.toContain("slds-has-error");
     });
 
+    it("clears to None when the hex is deleted", async () => {
+        const element = mount({ value: "#ad1071" });
+        const values = listen(element);
+
+        change($(element, ".slds-color-picker__summary-input input"), "");
+        await flush();
+
+        expect(values).toEqual([""]);
+        expect($(element, ".slds-color-picker__summary").classList).not.toContain("slds-has-error");
+        expect($(element, ".slds-color-picker__summary-button .slds-swatch").className).toContain(
+            "fgridColorPicker__swatch_none"
+        );
+    });
+
+    it("refuses an empty hex when a color is required, as on a rule", async () => {
+        const element = mount({ value: "#ad1071", required: true });
+        const values = listen(element);
+        expect($(element, ".slds-required")).not.toBeNull();
+
+        change($(element, ".slds-color-picker__summary-input input"), "  ");
+        await flush();
+
+        expect(values).toEqual([]);
+        expect($(element, ".slds-color-picker__summary").classList).toContain("slds-has-error");
+        expect($(element, ".slds-color-picker__summary-button .slds-swatch").getAttribute("style")).toContain(
+            "#ad1071"
+        );
+    });
+
     it("stays open for a press inside it, such as on the Custom tab", async () => {
         // The org regression: every press inside was read as outside, so
         // choosing Custom closed the popover.
