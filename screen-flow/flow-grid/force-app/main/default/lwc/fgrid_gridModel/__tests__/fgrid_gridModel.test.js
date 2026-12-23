@@ -363,6 +363,31 @@ describe("conditional formatting reaches the rendered cell", () => {
         expect(three00.Amount__fgridFormat).toBe("");
     });
 
+    it("accepts thousands separators in a number condition, as an admin types them", () => {
+        // The rule's value box is text, so "300,000,000" is stored as typed;
+        // Number() makes that NaN, and the rule never matched any row.
+        const ruleFor = (value) =>
+            buildColumns(["AnnualRevenue"], {
+                AnnualRevenue: {
+                    type: "currency",
+                    colorMode: "conditional",
+                    format: [
+                        { color: "#ba0517", conditions: [{ field: "AnnualRevenue", operator: "lessThan", value }] }
+                    ]
+                }
+            });
+        const accounts = [
+            { Id: "1", AnnualRevenue: 139000000 },
+            { Id: "2", AnnualRevenue: 350000000 }
+        ];
+        const classes = (value) => buildRows(accounts, ruleFor(value)).map((row) => row.AnnualRevenue__fgridFormat);
+
+        expect(classes("300,000,000")).toEqual(["fgridFormat fgridColor_0", ""]);
+        expect(classes(" 300,000,000.50 ")).toEqual(["fgridFormat fgridColor_0", ""]);
+        // Not a thousands grouping: left unread rather than guessed at.
+        expect(classes("3,00")).toEqual(["", ""]);
+    });
+
     it("reads a checkbox condition's stored string as a boolean", () => {
         const columns = buildColumns(["Active"], {
             Active: {

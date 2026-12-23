@@ -1973,6 +1973,16 @@ function matchesDateFilter(raw, spec) {
     }
 }
 
+/**
+ * A typed number, allowing thousands separators: "300,000,000" and
+ * "1,234.5" read as numbers. Only a well-formed grouping is unpacked, so
+ * "1.234,5" (a decimal comma) stays NaN rather than becoming a wrong number.
+ */
+function numberFrom(value) {
+    const text = String(value ?? "").trim();
+    return /^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(text) ? Number(text.replace(/,/g, "")) : Number(text);
+}
+
 /** Leading `YYYY-MM-DD` of an ISO date or datetime, which sorts lexically. */
 function datePart(value) {
     const text = String(value ?? "").trim();
@@ -2022,7 +2032,7 @@ export function resolveDatePreset(preset, today = new Date()) {
 
 function matchesNumberFilter(raw, spec) {
     const value = Number(raw);
-    const target = Number(spec.value);
+    const target = numberFrom(spec.value);
     if (Number.isNaN(value) || Number.isNaN(target)) {
         return false;
     }
