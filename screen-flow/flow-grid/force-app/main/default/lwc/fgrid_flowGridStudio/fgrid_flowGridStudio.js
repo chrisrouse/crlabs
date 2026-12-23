@@ -147,7 +147,18 @@ export default class FgridFlowGridStudio extends LightningModal {
 
     @api validationErrors = [];
 
-    @api builderContext;
+    /**
+     * The Flow's elements, which say how the grid's records are sorted. Part of
+     * the preview sample's signature, so it refetches when this arrives.
+     */
+    @api
+    get builderContext() {
+        return this._builderContext;
+    }
+    set builderContext(next) {
+        this._builderContext = next;
+        this.refreshPreviewIfStale();
+    }
     @api automaticOutputVariables;
     @api apiVersion;
 
@@ -184,12 +195,18 @@ export default class FgridFlowGridStudio extends LightningModal {
         // picked colors and no circle sizing. Failure only costs the color,
         // as it does in the grid itself.
         loadStyle(this, FGRID_FORMAT_STYLES).catch(() => {});
+        // The first sample waits for this: `open()` sets values before
+        // builderContext, and a fetch on values alone had no sort, so the
+        // sample changed the moment any setting did.
+        this._isConnected = true;
+        this.refreshPreviewIfStale();
         this.notifyReady?.(this);
         this.startAnchorWatch();
     }
 
     disconnectedCallback() {
         super.disconnectedCallback?.();
+        this._isConnected = false;
         this.stopAnchorWatch();
     }
 
@@ -537,6 +554,11 @@ export default class FgridFlowGridStudio extends LightningModal {
     _describeByPath = null;
     /** Real sample records. Empty means fall back to fabricated rows. */
     _sampleRecords = [];
+
+    _builderContext;
+
+    /** False until the modal is on the page; no sample is fetched before. */
+    _isConnected = false;
     /** Signature of the object + columns the current sample was fetched for. */
     _sampleSignature = null;
     _isLoadingSample = false;
@@ -897,7 +919,7 @@ export default class FgridFlowGridStudio extends LightningModal {
      * records the admin will see first.
      */
     get sampleSort() {
-        return sourceSortOrder(this._values?.records, this.builderContext);
+        return sourceSortOrder(this._values?.records, this._builderContext);
     }
 
     /** The sort as the preview query takes it: `Name DESC NULLS LAST`. */
@@ -957,6 +979,9 @@ export default class FgridFlowGridStudio extends LightningModal {
      * hammer Apex for a preview.
      */
     refreshPreviewIfStale() {
+        if (!this._isConnected) {
+            return;
+        }
         const object = this._objectApiName;
         const paths = parseFieldList(this._values?.columnFields);
         const sortOrders = this.sampleSortOrders;

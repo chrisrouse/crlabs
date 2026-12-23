@@ -1170,6 +1170,19 @@ the same day's decision to show the sort field's API name in the banner.
   Get Records sort and a Collection Sort both show in the banner and reorder
   the sample.
 
+**The first sample had no sort -- FIXED, CONFIRMED BY CHRIS IN THE ORG
+2026-12-23.** Chris: setting any column's color changed the preview's rows. An
+Apex debug log showed the sample query on opening the Studio ran with no
+ORDER BY, and the one after the color change with the Flow's sort
+(`CreatedDate DESC` by then). `open()` assigns `values` before
+`builderContext`, and the `values` setter fetched at once, before the sort
+could be read. With no ORDER BY the org happened to return the oldest
+records, which passed for an ascending sort, so the 2026-12-23 "confirmed"
+above was luck. Any later change then refetched in the real order. Now the
+first fetch waits for `connectedCallback`, when every prop is set, and a
+`builderContext` change refetches. The Jest suite had set builderContext
+before values, the opposite of the editor; the new test uses open()'s order.
+
 #### Preview search works — DEPLOYED 2026-11-11, NOT YET SEEN IN THE ORG
 
 The preview's search box was disabled. It now runs the runtime's own
@@ -1231,6 +1244,14 @@ popover still opens on the fallback. It looked unfixed at first: the browser
 kept the old picker while the grid's Bold change, from the same deploy, showed
 at once. A reload fixed it. Note: Done with nothing chosen still saves the
 fallback color; left as is.
+
+**Clearing the hex reverts to None -- CONFIRMED BY CHRIS IN THE ORG
+2026-12-23.** Deleting the hex used to flag "Invalid color code" and keep the old
+color. Now an empty field emits `colorchange` with "", which Per column
+already treats as no color. Rule pickers pass `required` (with the SLDS
+asterisk): a rule without a color is dropped by `parseFormatRules`, so
+clearing one would have deleted the whole rule. There an empty field says
+"Choose a color. A rule needs one to show." and keeps the color.
 
 ### 2.3l Handoff 2026-09-27
 

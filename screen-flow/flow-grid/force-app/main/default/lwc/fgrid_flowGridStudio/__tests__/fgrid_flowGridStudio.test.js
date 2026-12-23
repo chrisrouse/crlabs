@@ -752,6 +752,31 @@ describe("sample records follow the Flow", () => {
         expect(getPreviewRecords).toHaveBeenCalledWith(expect.objectContaining({ sortOrders: ["Name DESC"] }));
     });
 
+    it("waits for builderContext even when values arrive first, as open() sets them", async () => {
+        getPreviewRecords.mockClear();
+        getPreviewRecords.mockImplementation(() => Promise.resolve(RECORDS));
+        const element = createElement("c-fgrid_flow-grid-studio", { is: FgridFlowGridStudio });
+        element.sections = SECTIONS;
+        element.values = { ...BASE_VALUES, records: "{!Get_Accounts}" };
+        element.objectApiName = "Account";
+        element.builderContext = CONTEXT;
+        document.body.appendChild(element);
+        await flushPromises();
+
+        // One fetch, and it carries the sort. Before, the first had none and
+        // the next settings change refetched in the real order.
+        expect(getPreviewRecords).toHaveBeenCalledTimes(1);
+        expect(getPreviewRecords).toHaveBeenCalledWith(expect.objectContaining({ sortOrders: ["Name DESC"] }));
+
+        element.values = {
+            ...BASE_VALUES,
+            records: "{!Get_Accounts}",
+            columnConfig: '{"Name":{"colorMode":"column"}}'
+        };
+        await flushPromises();
+        expect(getPreviewRecords).toHaveBeenCalledTimes(1);
+    });
+
     it("shows no banner over real records", async () => {
         getPreviewRecords.mockImplementation(() => Promise.resolve(RECORDS));
         const element = buildWithSample();
