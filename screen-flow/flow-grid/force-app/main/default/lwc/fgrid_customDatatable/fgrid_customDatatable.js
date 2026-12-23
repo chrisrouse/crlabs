@@ -47,6 +47,7 @@ import longTextEdit from "./longTextEdit.html";
 import textDisplay from "./textDisplay.html";
 import textEdit from "./textEdit.html";
 import richTextDisplay from "./richTextDisplay.html";
+import imageDisplay from "./imageDisplay.html";
 import timeDisplay from "./timeDisplay.html";
 import timeEdit from "./timeEdit.html";
 import progressRingDisplay from "./progressRingDisplay.html";
@@ -224,6 +225,12 @@ export default class FgridCustomDatatable extends LightningDatatable {
             template: richTextDisplay,
             standardCellLayout: true,
             typeAttributes: ["plainText", "disableLinkify"]
+        },
+        // No editTemplate: an Image column is always read-only (buildColumns).
+        fgridImage: {
+            template: imageDisplay,
+            standardCellLayout: true,
+            typeAttributes: ["imageUrl", "imageAlt", "imageSize", "label"]
         },
         // No editTemplate: a gauge is a reading, not an input. The column
         // forces Editable off rather than showing a pencil that does nothing.

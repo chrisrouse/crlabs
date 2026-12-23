@@ -89,9 +89,9 @@
                     <template lwc:if={hasColumns}>
                         <div class="preview__frame" style={previewFrameStyle}>
                             <!-- Same toolbar shape as the runtime grid: title left,
-                         search right. The search is inert; filters are not —
-                         the preview holds real records, so filtering them
-                         shows the actual behavior. -->
+                         search right. Search and filters both work, over the
+                         preview's sample rows only, with the runtime's own
+                         searchRows and filterRows. -->
                             <template lwc:if={showPreviewToolbar}>
                                 <div class="preview__header">
                                     <template lwc:if={showPreviewHeader}>
@@ -120,7 +120,8 @@
                                                     variant="label-hidden"
                                                     label="Search"
                                                     placeholder="Search…"
-                                                    disabled
+                                                    value={previewSearchTerm}
+                                                    onchange={handlePreviewSearch}
                                                 ></lightning-input>
                                             </div>
                                         </template>

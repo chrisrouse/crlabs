@@ -66,7 +66,7 @@ describe("what a field may be displayed as", () => {
         // A text area gets the multi-line editor from its describe, so Text is
         // the whole choice for it, and a String keeps only the contact types.
         expect(valuesFor("TEXTAREA")).toEqual(["text"]);
-        expect(valuesFor("STRING")).toEqual(["text", "email", "phone", "url"]);
+        expect(valuesFor("STRING")).toEqual(["text", "email", "phone", "url", "fgridImage"]);
         expect(COLUMN_TYPES.map((type) => type.value)).not.toContain("fgridLongText");
     });
 

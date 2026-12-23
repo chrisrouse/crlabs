@@ -139,6 +139,7 @@ private class FlowGridColumnServiceTest {
         Assert.isTrue(byPath.get('Description').isLongText, 'A Long Text Area edits on several lines');
         Assert.isFalse(byPath.get('Description').isRichText, 'Description is not HTML');
         Assert.isFalse(byPath.get('Name').isLongText, 'A Text field edits on one line');
+        Assert.isFalse(byPath.get('Name').isHtmlFormula, 'A plain field is not an HTML formula');
     }
 
     @IsTest

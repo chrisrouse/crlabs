@@ -45,6 +45,7 @@ export const COLUMN_TYPES = [
     { label: "Email", value: "email" },
     { label: "Phone", value: "phone" },
     { label: "URL", value: "url" },
+    { label: "Image", value: "fgridImage" },
     { label: "Picklist", value: "fgridPicklist" },
     { label: "Multi-Select Picklist", value: "fgridMultiPicklist" },
     { label: "Lookup", value: "fgridLookup" }
@@ -78,7 +79,9 @@ const TYPES_FOR_DISPLAY_TYPE = {
     BOOLEAN: ["boolean", "text"],
     EMAIL: ["email", "text"],
     PHONE: ["phone", "text"],
-    URL: ["url", "text"],
+    // Image shows the picture the address points to, read-only. An IMAGE()
+    // formula is a STRING field and becomes Image on its own (buildColumns).
+    URL: ["url", "fgridImage", "text"],
 
     // No Text here, unlike every other family. Our picklist DISPLAY template is
     // already a plain span -- read-only it is identical to a text cell -- so a
@@ -96,7 +99,7 @@ const TYPES_FOR_DISPLAY_TYPE = {
     // so the contact types stay on offer. Numeric ones do not: a String that
     // happens to contain digits is not a number, and formatting it as one
     // invites a column that renders NaN.
-    STRING: ["text", "email", "phone", "url"],
+    STRING: ["text", "email", "phone", "url", "fgridImage"],
     ENCRYPTEDSTRING: ["text"],
     ID: ["text"]
 };
@@ -196,6 +199,7 @@ export const ATTRIBUTE_GROUP = {
     PICKLIST: "picklist",
     LOOKUP: "lookup",
     PROGRESS: "progress",
+    IMAGE: "image",
     NONE: "none"
 };
 
@@ -228,6 +232,8 @@ export function attributeGroupFor(type) {
         case "fgridProgressRing":
         case "fgridProgressCircle":
             return ATTRIBUTE_GROUP.PROGRESS;
+        case "fgridImage":
+            return ATTRIBUTE_GROUP.IMAGE;
         default:
             return ATTRIBUTE_GROUP.NONE;
     }
@@ -265,6 +271,20 @@ export const PROGRESS_THICKNESS = [
 ];
 
 /** Square ends or rounded, matching the blueprint's `_circular` modifier. */
+/**
+ * An Image column's thumbnail height. The most an image is drawn at: a smaller
+ * image keeps its own size rather than being blown up, and width always follows
+ * the image's proportions.
+ */
+export const IMAGE_SIZES = [
+    { label: "Small (32 px)", value: "small" },
+    { label: "Medium (64 px)", value: "medium" },
+    { label: "Large (120 px)", value: "large" }
+];
+
+/** What an Image column uses until the admin picks a size. */
+export const DEFAULT_IMAGE_SIZE = "medium";
+
 export const PROGRESS_SHAPES = [
     { label: "Square", value: "" },
     { label: "Rounded", value: "circular" }

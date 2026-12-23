@@ -5,7 +5,7 @@ the `screen-flow/flow-grid` branch. Everything below is deployed to the **Previe
 (`chris-b4pw@force.com`). Paths written `flowgrid/...` further down are from the old
 repo and now sit under `screen-flow/flow-grid/`.
 
-Local checks: **516 Jest tests**, ESLint and Prettier clean, full-package deploy
+Local checks: **657 Jest tests** (2026-12-23), ESLint and Prettier clean, full-package deploy
 succeeds. The SLDS linter reports **0 errors and 127 warnings**, all of them
 pre-existing hardcoded colours and spacing — 55 in `fgrid_flowGridStudio.css`, 34 in
 `fgrid_flowGrid.css`, and 70 auto-fixable with `--fix`. Nothing added since
@@ -1095,7 +1095,78 @@ gauge wants. There is a test saying so.
 > removed. References to those files below are historical; the files are in git
 > history at `eba68e8f`. `left-column.html` was never committed and is gone.
 
-### 2.3l NEXT SESSION — start here (handoff 2026-09-27)
+### 2.3n Image columns, and a Studio preview that sorts and searches — BUILT AND DEPLOYED 2026-11-11
+
+Built in a session that was deployed but never committed or written up;
+recorded 2026-12-23.
+
+#### Image column type — CONFIRMED BY CHRIS IN THE ORG 2026-12-23
+
+- **Image** (`fgridImage`) is in the Type list for URL and String fields. It is
+  read-only and draws a thumbnail (`fgrid_imageCell`) that opens a larger
+  preview in a modal (`fgrid_imagePreview`).
+- **An `IMAGE()` formula becomes Image on its own** unless the admin chose a
+  type. As text it would print raw `<img>` markup. Apex sends `isHtmlFormula`
+  (calculated + HTML-formatted) in the describe.
+- **A URL field still defaults to URL** (a link); Image has to be chosen.
+  Kept on purpose: most URL fields point at web pages.
+- **Image Size**: Small 32px / Medium 64px (default) / Large 120px. This is
+  the most height a picture gets: a smaller image keeps its own size, width
+  follows its shape, and it never grows past the column (`max-width: 100%`).
+- `imageOf` in `fgrid_gridModel` pulls `src` and `alt` out of an `<img>` tag,
+  trims the `src=" "` a blank formula returns, and keeps only `http(s)://`
+  and paths on the org. `javascript:` and `data:` are dropped. Search,
+  filters and sort read the address (`<field>__fgridImageUrl`).
+- A picture that fails to load shows an image icon and "Image unavailable",
+  not the browser's broken-image icon.
+- **Confirmed in the org:** an `IMAGE()` formula on a static resource and on
+  picsum.photos both draw at Medium; a missing resource shows Image
+  unavailable; both thumbnails open the modal; a URL column's link opens the
+  image; setting Type to Image on the URL field draws the picture instead of
+  the link. Chris: "image functionality all appears to be right."
+- Not addressed: the sort arrow still shows, sorting by address; the URL
+  cell's link text breaks mid-word (standard url cell, not ours).
+
+Test setup in `screen-flow/flow-grid/test/force-app/`, which is outside every
+package directory, so deploy it with `--source-dir`. It holds three Account
+fields (`Image_URL__c` URL, `Image_Formula__c` = `IMAGE(Image_URL__c, Name)`,
+`Picsum_Image__c`), `FGridTest_ImageFields_Write`, CSP trusted sites for
+picsum.photos and its Fastly host, and three SVG static resources (Square,
+Wide 480×120, Tall).
+
+#### Preview sorts as the Flow does — GET RECORDS SORT CONFIRMED BY CHRIS 2026-12-23
+
+**Seen in the org 2026-12-23:** a Get Records sorted by CreatedDate ascending
+shows "sorted by CreatedDate (ascending), from Get Accounts" in the banner, so
+the builderContext guess holds for Get Records. The row order proves nothing:
+all six sample Accounts share one CreatedDate. Chris could not pick another
+Sort By field in that Get Records (reason unknown). **Still unchecked:** a
+Collection Sort; a sort that visibly reorders the sample. The banner shows
+the API name (`CreatedDate`), not the label.
+
+- `sourceSortOrder` in `fgrid_recordSource` follows the same chain as
+  `retrievedFields`. The sorting element closest to the grid decides: a
+  Collection Sort beats the Get Records before it, and a Collection Filter
+  passes the order through.
+- The Studio sends it as `Name DESC NULLS LAST` to `getPreviewRecords`.
+  `FlowGridPreviewService.orderByClause` rebuilds each entry from describe's
+  own field name (readable, sortable, direct fields only) and exact keywords,
+  dropping anything else. The sort is part of the preview signature, so
+  changing it in the Flow reloads the sample.
+- The banner says the order: "Live preview using real records from this
+  object, sorted by Name (descending), from Get Accounts."
+- **Unmeasured:** how Flow Builder puts `sortField`/`sortOrder` and
+  `sortOptions` into `builderContext` is a guess. Check in the org that a
+  Get Records sort and a Collection Sort both show in the banner and reorder
+  the sample.
+
+#### Preview search works — DEPLOYED 2026-11-11, NOT YET SEEN IN THE ORG
+
+The preview's search box was disabled. It now runs the runtime's own
+`searchRows` over the sample rows, with Match Case and Search Whole Phrase,
+before the preview filters.
+
+### 2.3l Handoff 2026-09-27
 
 Everything through 2.3k is committed on `feature/flow-grid` and deployed to
 Preview Org. Most of it is now confirmed in the org; one item is left (below).

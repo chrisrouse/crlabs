@@ -1,0 +1,19 @@
+<template>
+    <lightning-modal-header label={headerLabel}></lightning-modal-header>
+    <lightning-modal-body>
+        <div class="preview">
+            <img class="preview__image" src={url} alt={alt} />
+        </div>
+    </lightning-modal-body>
+    <lightning-modal-footer>
+        <a class="slds-button slds-button_neutral" href={url} target="_blank" rel="noopener noreferrer"
+            >Open Original</a
+        >
+        <lightning-button
+            class="slds-m-left_x-small"
+            variant="brand"
+            label="Close"
+            onclick={handleClose}
+        ></lightning-button>
+    </lightning-modal-footer>
+</template>

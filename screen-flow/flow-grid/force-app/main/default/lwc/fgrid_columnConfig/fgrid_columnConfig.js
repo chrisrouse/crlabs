@@ -50,7 +50,9 @@ import {
     PROGRESS_RING_SIZES,
     PROGRESS_CIRCLE_SIZES,
     PROGRESS_CIRCLE_THICKNESS,
-    PROGRESS_DIRECTIONS
+    PROGRESS_DIRECTIONS,
+    IMAGE_SIZES,
+    DEFAULT_IMAGE_SIZE
 } from "c/fgrid_columnTypes";
 import { DEFAULT_RULE_COLOR, FORMAT_LOGIC, FORMAT_LOGIC_OPTIONS, parseFormatRules } from "c/fgrid_formatRules";
 
@@ -166,6 +168,7 @@ export default class FgridColumnConfig extends LightningElement {
     progressCircleSizeOptions = PROGRESS_CIRCLE_SIZES;
     progressCircleThicknessOptions = PROGRESS_CIRCLE_THICKNESS;
     progressDirectionOptions = PROGRESS_DIRECTIONS;
+    imageSizeOptions = IMAGE_SIZES;
 
     /* ------------------------------------------------------------------ *
      * Derived model
@@ -272,6 +275,7 @@ export default class FgridColumnConfig extends LightningElement {
                 isTextGroup: group === ATTRIBUTE_GROUP.TEXT,
                 isPicklistGroup: group === ATTRIBUTE_GROUP.PICKLIST,
                 isLookupGroup: group === ATTRIBUTE_GROUP.LOOKUP,
+                isImageGroup: group === ATTRIBUTE_GROUP.IMAGE,
                 showCurrencyCode: group === ATTRIBUTE_GROUP.CURRENCY && this.multiCurrency,
                 currencyOptions: this.currencyOptions,
 
@@ -296,6 +300,7 @@ export default class FgridColumnConfig extends LightningElement {
                 isPolymorphic: Boolean(describe?.isPolymorphic),
                 progressThickness: attributes.progressThickness ?? "medium",
                 progressShape: attributes.progressShape ?? "",
+                imageSize: attributes.imageSize || DEFAULT_IMAGE_SIZE,
                 showProgressValue: attributes.showProgressValue !== false,
                 progressRingVariant: attributes.progressRingVariant ?? "base",
                 progressRingSize: attributes.progressRingSize ?? "medium",

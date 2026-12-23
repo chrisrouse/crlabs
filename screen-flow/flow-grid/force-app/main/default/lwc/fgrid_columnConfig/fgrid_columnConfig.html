@@ -339,6 +339,25 @@
                                 </div>
                             </template>
 
+                            <!-- ---------- Image ---------- -->
+                            <template lwc:if={row.isImageGroup}>
+                                <div class="drawer__section drawer__typed">
+                                    <p class="drawer__typed-why">Because this column is an image</p>
+                                    <div class="drawer__row">
+                                        <lightning-combobox
+                                            class="drawer__field"
+                                            label="Image Size"
+                                            field-level-help="The tallest the thumbnail is drawn. A smaller image keeps its own size, and width follows the image's shape. Click a thumbnail to see it larger."
+                                            data-field={row.field}
+                                            data-attribute="imageSize"
+                                            value={row.imageSize}
+                                            options={imageSizeOptions}
+                                            onchange={handleSelectChange}
+                                        ></lightning-combobox>
+                                    </div>
+                                </div>
+                            </template>
+
                             <!-- ---------- Progress ---------- -->
                             <template lwc:if={row.isProgressGroup}>
                                 <div class="drawer__section drawer__typed">

@@ -1,0 +1,50 @@
+:host {
+    display: inline-block;
+    max-width: 100%;
+}
+
+/* A bare button, so the picture is the whole target and Enter opens it too. */
+.open {
+    display: inline-block;
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    line-height: 0;
+    cursor: zoom-in;
+}
+
+.open:focus-visible {
+    outline: 2px solid var(--slds-g-color-accent-2, #0176d3);
+    outline-offset: 2px;
+}
+
+/* The size is the most an image is drawn at: a smaller one keeps its own size,
+   and width always follows the image's proportions, never cropped. */
+.thumb {
+    max-width: 100%;
+    width: auto;
+    height: auto;
+}
+
+.thumb_small {
+    max-height: 2rem;
+}
+
+.thumb_medium {
+    max-height: 4rem;
+}
+
+.thumb_large {
+    max-height: 7.5rem;
+}
+
+/* Wraps between the words when the column is narrow, but never hyphenates:
+   a wrapping cell sets slds-hyphenate, which split "un-available". */
+.unavailable {
+    display: inline-flex;
+    align-items: center;
+    hyphens: manual;
+    color: var(--slds-g-color-on-surface-1, #5c5c5c);
+    font-size: var(--slds-g-font-scale-neg-1, 0.75rem);
+}

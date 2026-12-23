@@ -52,6 +52,7 @@ import {
     visibleColumns,
     withRowActionColumn,
     filterRows,
+    searchRows,
     filterKindFor,
     isFilterActive,
     describeFilter,
@@ -61,6 +62,7 @@ import {
 } from "c/fgrid_gridModel";
 import getGridMetadata from "@salesforce/apex/FlowGridController.getGridMetadata";
 import getPreviewRecords from "@salesforce/apex/FlowGridController.getPreviewRecords";
+import { sourceSortOrder } from "c/fgrid_recordSource";
 import { loadStyle } from "lightning/platformResourceLoader";
 import FGRID_FORMAT_STYLES from "@salesforce/resourceUrl/fgridFormatStyles";
 import { colorSlotsFor, colorVarsFor } from "c/fgrid_formatRules";
@@ -542,6 +544,8 @@ export default class FgridFlowGridStudio extends LightningModal {
      *  sample records, so filtering them demonstrates the actual behavior rather
      *  than showing a control that does nothing. */
     _previewFilters = {};
+    /** What the preview's search box holds. Searches the sample rows only. */
+    previewSearchTerm = "";
     _previewFilterEditorPath = null;
 
     /** Field metadata for the column attributes table, which uses it only to tell
@@ -654,7 +658,17 @@ export default class FgridFlowGridStudio extends LightningModal {
         const rows = this.isRealSample
             ? buildRows(this._sampleRecords, this.previewColumns, keyField)
             : buildSampleRows(this.columnFields, this.columnConfigObject, PREVIEW_ROW_COUNT, keyField);
-        const filtered = filterRows(rows, this._previewFilters, Boolean(this.values?.matchCaseOnFilters));
+        const matchCase = Boolean(this.values?.matchCaseOnFilters);
+        // The runtime's own search, so the preview behaves as the grid will,
+        // including Match Case and Search Whole Phrase.
+        const searched = searchRows(
+            rows,
+            this.previewColumns,
+            this.previewSearchTerm,
+            matchCase,
+            !this.values?.searchWholePhrase
+        );
+        const filtered = filterRows(searched, this._previewFilters, matchCase);
         const max = Number(this.values?.maxNumberOfRows);
         const perPage = this.values?.rowLoading === "Paginate" ? Number(this.values?.recordsPerPage) : null;
         const limit = [max, perPage].filter((n) => Number.isFinite(n) && n > 0).sort((a, b) => a - b)[0];
@@ -824,6 +838,10 @@ export default class FgridFlowGridStudio extends LightningModal {
         this.applyPreviewFilter(event.currentTarget.dataset.path, null);
     }
 
+    handlePreviewSearch(event) {
+        this.previewSearchTerm = event.target.value || "";
+    }
+
     handleClearPreviewFilters() {
         this._previewFilters = {};
     }
@@ -857,12 +875,44 @@ export default class FgridFlowGridStudio extends LightningModal {
         return (this.validationErrors || []).length > 0;
     }
 
+    /** The Flow's sort, as the banner states it: "sorted by Name (A to Z), from Get Accounts". */
+    get sampleSortText() {
+        const { sort, sourceLabel } = this.sampleSort;
+        if (!sort.length) {
+            return "";
+        }
+        const terms = sort.map(
+            (entry) => `${entry.field} (${entry.direction === "DESC" ? "descending" : "ascending"})`
+        );
+        return `sorted by ${terms.join(", then ")}${sourceLabel ? `, from ${sourceLabel}` : ""}`;
+    }
+
+    /**
+     * The order the grid's records arrive in, read from the Get Records or
+     * Collection Sort behind the Records setting, so the sample shows the
+     * records the admin will see first.
+     */
+    get sampleSort() {
+        return sourceSortOrder(this._values?.records, this.builderContext);
+    }
+
+    /** The sort as the preview query takes it: `Name DESC NULLS LAST`. */
+    get sampleSortOrders() {
+        return this.sampleSort.sort.map((entry) => {
+            const nulls = entry.nullsFirst === null ? "" : entry.nullsFirst ? " NULLS FIRST" : " NULLS LAST";
+            return `${entry.field} ${entry.direction}${nulls}`;
+        });
+    }
+
     get previewBannerText() {
         if (this._isLoadingSample) {
             return "Loading a sample of your records\u2026";
         }
         if (this.isRealSample) {
-            return "Live preview using real records from this object.";
+            const order = this.sampleSortText;
+            return order
+                ? `Live preview using real records from this object, ${order}.`
+                : "Live preview using real records from this object.";
         }
         if (this.hasObject && this.hasColumns) {
             return "No records found for this object, so the rows below are fabricated. Column layout and formatting are real.";
@@ -914,7 +964,10 @@ export default class FgridFlowGridStudio extends LightningModal {
     refreshPreviewIfStale() {
         const object = this._objectApiName;
         const paths = parseFieldList(this._values?.columnFields);
-        const signature = object ? `${object}|${paths.join(",")}` : null;
+        const sortOrders = this.sampleSortOrders;
+        // The sort is part of the signature, so changing it in the Flow reloads
+        // the sample in the new order.
+        const signature = object ? `${object}|${paths.join(",")}|${sortOrders.join(",")}` : null;
 
         if (signature === this._sampleSignature) {
             return;
@@ -926,7 +979,7 @@ export default class FgridFlowGridStudio extends LightningModal {
         if (!object || !paths.length) {
             return;
         }
-        this.loadPreview(object, paths, signature);
+        this.loadPreview(object, paths, signature, sortOrders);
     }
 
     /**
@@ -936,7 +989,7 @@ export default class FgridFlowGridStudio extends LightningModal {
      * guessing types from field names; no records means it keeps fabricating
      * rows. Neither should break the editor.
      */
-    async loadPreview(object, paths, signature) {
+    async loadPreview(object, paths, signature, sortOrders = []) {
         this._isLoadingSample = true;
         try {
             const [metadata, records] = await Promise.all([
@@ -944,7 +997,8 @@ export default class FgridFlowGridStudio extends LightningModal {
                 getPreviewRecords({
                     objectApiName: object,
                     fieldPaths: paths,
-                    recordLimit: PREVIEW_ROW_COUNT
+                    recordLimit: PREVIEW_ROW_COUNT,
+                    sortOrders
                 }).catch(() => [])
             ]);
 

@@ -126,6 +126,13 @@ public with sharing class FlowGridColumnService {
         /** True for a Rich Text Area, whose value is HTML. */
         @AuraEnabled
         public Boolean isRichText;
+        /**
+         * True for a formula that returns HTML -- in practice an IMAGE() formula.
+         * Shown as text it would print the raw <img> markup, so the grid shows
+         * it as an image instead.
+         */
+        @AuraEnabled
+        public Boolean isHtmlFormula;
         @AuraEnabled
         public List<PicklistOption> picklistOptions;
         /**
@@ -303,6 +310,7 @@ public with sharing class FlowGridColumnService {
         column.length = field.getLength();
         column.isRichText = field.getType() == Schema.DisplayType.TEXTAREA && field.isHtmlFormatted();
         column.isLongText = field.getType() == Schema.DisplayType.TEXTAREA && !column.isRichText;
+        column.isHtmlFormula = field.isCalculated() && field.isHtmlFormatted();
         applyLookupFacts(column, field);
         column.isEditable = isEditable(field);
         column.picklistOptions = picklistOptionsOf(field);

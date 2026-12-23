@@ -17,6 +17,7 @@ import {
     paginationItems,
     rowsPerPageOptions,
     buildRows,
+    imageOf,
     percentToFraction,
     fractionToPercent,
     sortRows,
@@ -1952,5 +1953,77 @@ describe("record-type and dependent picklists", () => {
 
         expect(row["SubType" + PICKLIST_OPTIONS_SUFFIX].map((o) => o.value)).toEqual(["Shop", "Depot"]);
         expect(row["SubType" + PICKLIST_LOCKED_SUFFIX]).toBe(false);
+    });
+});
+
+describe("image columns", () => {
+    const photo = { Photo__c: { label: "Photo", dataType: "url", displayType: "URL", isEditable: true } };
+    const formula = {
+        Logo__c: { label: "Logo", dataType: "text", displayType: "STRING", isEditable: false, isHtmlFormula: true }
+    };
+
+    it("reads an address as it is", () => {
+        expect(imageOf(" /resource/Logo ")).toEqual({ url: "/resource/Logo", alt: null });
+        expect(imageOf("https://cdn.example.com/a.png").url).toBe("https://cdn.example.com/a.png");
+    });
+
+    it("reads an IMAGE() formula's src and alt, entities decoded", () => {
+        expect(imageOf('<img src="/img/a.png?x=1&amp;y=2" alt="Acme &amp; Co" border="0"/>')).toEqual({
+            url: "/img/a.png?x=1&y=2",
+            alt: "Acme & Co"
+        });
+    });
+
+    it("treats a blank formula, whose src is a single space, as no image", () => {
+        expect(imageOf('<img src=" " alt="Bahringer Group" border="0"/>').url).toBeNull();
+        expect(imageOf(null)).toEqual({ url: null, alt: null });
+    });
+
+    it("drops anything that is not a web address or a path on the org", () => {
+        // Built at runtime: the literal trips the no-script-url lint rule.
+        const scriptUrl = ["javascript", "alert(1)"].join(":");
+        expect(imageOf(scriptUrl).url).toBeNull();
+        expect(imageOf("data:image/png;base64,AAAA").url).toBeNull();
+        expect(imageOf('<img src="javascript:alert(1)" alt="x"/>').url).toBeNull();
+    });
+
+    it("makes an IMAGE() formula an Image column on its own", () => {
+        const [column] = buildColumns(["Logo__c"], {}, { describeByPath: formula });
+        expect(column.type).toBe("fgridImage");
+        expect(column.typeAttributes).toEqual(
+            expect.objectContaining({
+                imageUrl: { fieldName: "Logo__c__fgridImageUrl" },
+                imageAlt: { fieldName: "Logo__c__fgridImageAlt" },
+                imageSize: "medium",
+                label: "Logo"
+            })
+        );
+    });
+
+    it("leaves an IMAGE() formula as the admin's chosen type", () => {
+        const [column] = buildColumns(["Logo__c"], { Logo__c: { type: "text" } }, { describeByPath: formula });
+        expect(column.type).toBe("text");
+    });
+
+    it("shows a URL field as an image when chosen, read-only even if editable", () => {
+        const [column] = buildColumns(
+            ["Photo__c"],
+            { Photo__c: { type: "fgridImage", edit: true, imageSize: "large" } },
+            { describeByPath: photo }
+        );
+        expect(column.type).toBe("fgridImage");
+        expect(column.editable).toBe(false);
+        expect(column.typeAttributes.imageSize).toBe("large");
+    });
+
+    it("fills the address and alt text on every row, for the cell and for search", () => {
+        const columns = buildColumns(["Logo__c"], {}, { describeByPath: formula });
+        const [row] = buildRows(
+            [{ Id: "001A", Logo__c: '<img src="/resource/Logo" alt="Acme" border="0"/>' }],
+            columns
+        );
+        expect(row.Logo__c__fgridImageUrl).toBe("/resource/Logo");
+        expect(row.Logo__c__fgridImageAlt).toBe("Acme");
+        expect(columns[0].fgridTextField).toBe("Logo__c__fgridImageUrl");
     });
 });

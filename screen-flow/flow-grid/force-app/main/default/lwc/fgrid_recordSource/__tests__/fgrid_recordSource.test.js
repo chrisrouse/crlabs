@@ -1,4 +1,4 @@
-import { referenceName, retrievedFields } from "c/fgrid_recordSource";
+import { referenceName, retrievedFields, sourceSortOrder } from "c/fgrid_recordSource";
 
 const CONTEXT = {
     recordLookups: [
@@ -68,5 +68,56 @@ describe("where the grid's records come from", () => {
     it("does not loop forever on a Filter that points at itself", () => {
         const circular = { collectionProcessors: [{ name: "Loop", collectionReference: "{!Loop}" }] };
         expect(retrievedFields("{!Loop}", circular).fields).toBeNull();
+    });
+});
+
+describe("the order the grid's records arrive in", () => {
+    const SORTED = {
+        recordLookups: [
+            { name: "Get_Accounts", label: "Get Accounts", sortField: "Name", sortOrder: "Desc" },
+            { name: "Get_Unsorted", label: "Get Unsorted" }
+        ],
+        collectionProcessors: [
+            { name: "Only_Big", collectionReference: "{!Get_Accounts}" },
+            {
+                name: "By_Revenue",
+                label: "By Revenue",
+                collectionReference: "{!Only_Big}",
+                sortOptions: [
+                    { sortField: "AnnualRevenue", sortOrder: "Desc", doesPutEmptyStringAndNullFirst: false },
+                    { sortField: "Name", sortOrder: "Asc" }
+                ]
+            }
+        ]
+    };
+
+    it("reads a Get Records element's sort", () => {
+        expect(sourceSortOrder("{!Get_Accounts}", SORTED)).toEqual({
+            sourceLabel: "Get Accounts",
+            sort: [{ field: "Name", direction: "DESC", nullsFirst: null }]
+        });
+    });
+
+    it("passes through a Collection Filter, which keeps order", () => {
+        expect(sourceSortOrder("{!Only_Big}", SORTED).sort).toEqual([
+            { field: "Name", direction: "DESC", nullsFirst: null }
+        ]);
+    });
+
+    it("lets a Collection Sort closer to the grid win, with every option and null placement", () => {
+        expect(sourceSortOrder("{!By_Revenue}", SORTED)).toEqual({
+            sourceLabel: "By Revenue",
+            sort: [
+                { field: "AnnualRevenue", direction: "DESC", nullsFirst: false },
+                { field: "Name", direction: "ASC", nullsFirst: null }
+            ]
+        });
+    });
+
+    it("finds nothing for an unsorted Get Records, a plain variable, or no reference", () => {
+        expect(sourceSortOrder("{!Get_Unsorted}", SORTED).sort).toEqual([]);
+        expect(sourceSortOrder("{!someVariable}", SORTED).sort).toEqual([]);
+        expect(sourceSortOrder("", SORTED).sort).toEqual([]);
+        expect(sourceSortOrder("{!Get_Accounts}", null).sort).toEqual([]);
     });
 });

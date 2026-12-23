@@ -1,0 +1,13 @@
+.preview {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+/* As large as the window allows, never larger than the image itself. */
+.preview__image {
+    max-width: 100%;
+    max-height: 70vh;
+    height: auto;
+    width: auto;
+}

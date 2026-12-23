@@ -86,18 +86,24 @@ public with sharing class FlowGridController {
      * @param objectApiName API name of the object to sample
      * @param fieldPaths requested column paths; inaccessible ones are skipped
      * @param recordLimit desired row count, clamped by the service
+     * @param sortOrders the Flow's sort, e.g. `Name ASC`; invalid entries are dropped
      * @return real records, or an empty list when none can be queried, in which
      *         case the caller falls back to fabricated rows
      */
     @AuraEnabled
-    public static List<SObject> getPreviewRecords(String objectApiName, List<String> fieldPaths, Integer recordLimit) {
+    public static List<SObject> getPreviewRecords(
+        String objectApiName,
+        List<String> fieldPaths,
+        Integer recordLimit,
+        List<String> sortOrders
+    ) {
         if (String.isBlank(objectApiName)) {
             return new List<SObject>();
         }
         // No try/catch: queryPreviewRecords already catches around its own query and
         // returns an empty list, which the caller renders as fabricated rows. Nothing
         // can propagate to be translated.
-        return FlowGridPreviewService.queryPreviewRecords(objectApiName, fieldPaths, recordLimit);
+        return FlowGridPreviewService.queryPreviewRecords(objectApiName, fieldPaths, recordLimit, sortOrders);
     }
 
     /**

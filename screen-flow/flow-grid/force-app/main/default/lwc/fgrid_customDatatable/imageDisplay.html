@@ -1,0 +1,12 @@
+<!-- An Image column: the picture as a thumbnail that opens a larger preview.
+     The address and alt text come from row fields buildRows fills (imageOf),
+     never from `value`, which for an IMAGE() formula is raw <img> markup.
+     Read-only, so there is no edit template. -->
+<template>
+    <c-fgrid_image-cell
+        url={typeAttributes.imageUrl}
+        alt={typeAttributes.imageAlt}
+        size={typeAttributes.imageSize}
+        label={typeAttributes.label}
+    ></c-fgrid_image-cell>
+</template>

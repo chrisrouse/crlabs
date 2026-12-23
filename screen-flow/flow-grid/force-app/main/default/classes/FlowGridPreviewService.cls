@@ -41,6 +41,30 @@ public with sharing class FlowGridPreviewService {
         List<String> fieldPaths,
         Integer recordLimit
     ) {
+        return queryPreviewRecords(objectApiName, fieldPaths, recordLimit, null);
+    }
+
+    /**
+     * Queries a sample of records in the order the Flow sorts them.
+     *
+     * The Studio reads the sort from the Get Records or Collection Sort element
+     * behind the grid, so the preview shows the records the admin will actually
+     * see first. Filters are not applied; the sample can still include records
+     * the Flow would leave out.
+     *
+     * @param sortOrders entries like `Name ASC` or `CreatedDate DESC NULLS LAST`;
+     *        untrusted, so each is validated by orderByClause and dropped if bad
+     *
+     * @example
+     * List<SObject> sample = FlowGridPreviewService.queryPreviewRecords(
+     *     'Account', new List<String>{ 'Name' }, 6, new List<String>{ 'Name DESC' });
+     */
+    public static List<SObject> queryPreviewRecords(
+        String objectApiName,
+        List<String> fieldPaths,
+        Integer recordLimit,
+        List<String> sortOrders
+    ) {
         if (String.isBlank(objectApiName) || fieldPaths == null || fieldPaths.isEmpty()) {
             return new List<SObject>();
         }
@@ -55,7 +79,14 @@ public with sharing class FlowGridPreviewService {
         Integer rowLimit = clampLimit(recordLimit);
         // objectApiName and every entry in safePaths have been validated against
         // describe above, so neither can carry SOQL injected by the caller.
-        String soql = 'SELECT ' + String.join(safePaths, ', ') + ' FROM ' + objectApiName.trim() + ' LIMIT ' + rowLimit;
+        String soql =
+            'SELECT ' +
+            String.join(safePaths, ', ') +
+            ' FROM ' +
+            objectApiName.trim() +
+            orderByClause(objectApiName.trim(), sortOrders) +
+            ' LIMIT ' +
+            rowLimit;
 
         try {
             return Database.query(soql, AccessLevel.USER_MODE);
@@ -64,6 +95,65 @@ public with sharing class FlowGridPreviewService {
             // falls back to fabricated rows rather than failing the editor.
             return new List<SObject>();
         }
+    }
+
+    /**
+     * ` ORDER BY ...` from the requested sort, or '' when nothing valid remains.
+     *
+     * Every identifier is replaced by describe's own spelling of a direct field
+     * that is readable and sortable, and every keyword is matched exactly, so
+     * nothing from the request reaches the query as written.
+     */
+    @TestVisible
+    private static String orderByClause(String objectApiName, List<String> sortOrders) {
+        if (sortOrders == null || sortOrders.isEmpty()) {
+            return '';
+        }
+        Schema.SObjectType token = Schema.getGlobalDescribe().get(objectApiName);
+        if (token == null) {
+            return '';
+        }
+        Map<String, Schema.SObjectField> fields = token.getDescribe().fields.getMap();
+        List<String> terms = new List<String>();
+        for (String entry : sortOrders) {
+            String term = orderByTerm(fields, entry);
+            if (term != null) {
+                terms.add(term);
+            }
+        }
+        return terms.isEmpty() ? '' : ' ORDER BY ' + String.join(terms, ', ');
+    }
+
+    /** One validated `Field ASC|DESC [NULLS FIRST|LAST]`, or null. */
+    private static String orderByTerm(Map<String, Schema.SObjectField> fields, String entry) {
+        List<String> words = String.isBlank(entry) ? new List<String>() : entry.trim().split('\\s+');
+        if (words.isEmpty() || words.size() > 4) {
+            return null;
+        }
+        Schema.SObjectField field = fields.get(words[0].toLowerCase());
+        if (field == null) {
+            return null;
+        }
+        Schema.DescribeFieldResult describe = field.getDescribe();
+        if (!describe.isAccessible() || !describe.isSortable()) {
+            return null;
+        }
+        String direction = words.size() > 1 ? words[1].toUpperCase() : 'ASC';
+        if (direction != 'ASC' && direction != 'DESC') {
+            return null;
+        }
+        String term = describe.getName() + ' ' + direction;
+        if (words.size() == 4 && words[2].toUpperCase() == 'NULLS') {
+            // Not `nulls`: Apex reserves it.
+            String nullPlacement = words[3].toUpperCase();
+            if (nullPlacement != 'FIRST' && nullPlacement != 'LAST') {
+                return null;
+            }
+            term += ' NULLS ' + nullPlacement;
+        } else if (words.size() > 2) {
+            return null;
+        }
+        return term;
     }
 
     /** Keeps the row count inside a sane range regardless of the request. */

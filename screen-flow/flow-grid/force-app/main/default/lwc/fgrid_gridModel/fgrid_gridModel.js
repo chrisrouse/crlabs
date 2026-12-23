@@ -20,6 +20,7 @@ import {
     colorClassFor,
     normalizeHex
 } from "c/fgrid_formatRules";
+import { DEFAULT_IMAGE_SIZE } from "c/fgrid_columnTypes";
 
 /** Ordered name-pattern to datatable-type guesses. First match wins. */
 const TYPE_HINTS = [
@@ -309,6 +310,11 @@ export const LOOKUP_LABEL_SUFFIX = "__fgridLookupLabel";
 /** Row field holding a rich text cell's words without its markup, for search,
  *  filters, sort and the cell's hover text. */
 export const RICH_TEXT_SUFFIX = "__fgridRichText";
+
+/** Row fields an Image cell reads: the picture's address (also what search,
+ *  filters and sort use) and its alt text. Filled by buildRows via imageOf. */
+export const IMAGE_URL_SUFFIX = "__fgridImageUrl";
+export const IMAGE_ALT_SUFFIX = "__fgridImageAlt";
 
 /**
  * Datatable types that cannot wrap, per the component reference: wrapping is not
@@ -698,6 +704,25 @@ export function buildColumns(fields, config = {}, options = {}) {
                 // Links is opt-in everywhere, so it follows the setting here too;
                 // links the author made are kept either way.
                 disableLinkify: attributes.linkify !== true
+            };
+        }
+
+        // Image: the picture an address points to, as a thumbnail that opens a
+        // larger preview. An IMAGE() formula becomes one on its own -- as text it
+        // would print raw <img> markup -- unless the admin chose a type. Always
+        // read-only: an Image column shows the picture, not an editable address.
+        if (!attributes.type && describe?.isHtmlFormula) {
+            column.type = "fgridImage";
+        }
+        if (column.type === "fgridImage") {
+            column.editable = false;
+            column.fgridTextField = field + IMAGE_URL_SUFFIX;
+            column.typeAttributes = {
+                ...(column.typeAttributes || {}),
+                imageUrl: { fieldName: column.fgridTextField },
+                imageAlt: { fieldName: field + IMAGE_ALT_SUFFIX },
+                imageSize: attributes.imageSize || DEFAULT_IMAGE_SIZE,
+                label: column.label
             };
         }
 
@@ -1103,6 +1128,7 @@ export function buildRows(records, columns, keyField = "Id", picklistContext = n
     // The multi-select always needs its stored `A;B` string split into the array the
     // checkbox group binds to.
     const multiPicklistColumns = (columns || []).filter((column) => column.type === "fgridMultiPicklist");
+    const imageColumns = (columns || []).filter((column) => column.type === "fgridImage");
 
     // Picklist columns whose options were moved to a row field, because a record type
     // or a controlling field can change them from row to row.
@@ -1165,6 +1191,12 @@ export function buildRows(records, columns, keyField = "Id", picklistContext = n
 
         richTextColumns.forEach((column) => {
             row[column.fgridTextField] = plainTextOf(row[column.fieldName]);
+        });
+
+        imageColumns.forEach((column) => {
+            const image = imageOf(row[column.fieldName]);
+            row[column.fgridTextField] = image.url;
+            row[column.fieldName + IMAGE_ALT_SUFFIX] = image.alt;
         });
 
         multiPicklistColumns.forEach((column) => {
@@ -1286,6 +1318,37 @@ function writeGaugeFill(row, column, color) {
     }
     const width = `width: ${gaugePercent(row[column.fieldName])}%`;
     row[`${key}Style`] = hex ? `${width}; background: ${hex}` : width;
+}
+
+const HTML_ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", "#39": "'" };
+
+function decodeEntities(text) {
+    return text.replace(/&(amp|lt|gt|quot|apos|#39);/g, (match, name) => HTML_ENTITIES[name]);
+}
+
+function imgAttribute(html, name) {
+    const match = new RegExp(`\\b${name}\\s*=\\s*("([^"]*)"|'([^']*)')`, "i").exec(html);
+    return match ? decodeEntities(match[2] ?? match[3] ?? "") : "";
+}
+
+/**
+ * The picture in an Image column's value: `{ url, alt }`, each null when absent.
+ *
+ * The value is an address, or an IMAGE() formula's `<img src="…" alt="…">`.
+ * A blank formula still returns a tag, with `src=" "`, so the address is
+ * trimmed. Only web addresses and paths on the org are kept: anything else
+ * (`javascript:`, `data:`) is dropped rather than handed to an <img>.
+ */
+export function imageOf(value) {
+    const text = typeof value === "string" ? value.trim() : "";
+    if (!text) {
+        return { url: null, alt: null };
+    }
+    const isTag = /^<img\b/i.test(text);
+    const url = (isTag ? imgAttribute(text, "src") : text).trim();
+    const alt = isTag ? imgAttribute(text, "alt").trim() : "";
+    const safe = /^(https?:\/\/|\/)/i.test(url);
+    return { url: safe ? url : null, alt: alt || null };
 }
 
 /**

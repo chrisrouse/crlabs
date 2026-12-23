@@ -67,6 +67,62 @@ export function retrievedFields(recordsValue, builderContext) {
     return { sourceLabel: requested, fields: null, fromGetRecords: false };
 }
 
+/**
+ * The order the grid's records arrive in, as far as the flow says:
+ * `{ sourceLabel, sort: [{ field, direction, nullsFirst }] }`, where direction
+ * is "ASC" or "DESC" and `nullsFirst` is true, false, or null when unstated.
+ * `sort` is empty when nothing sorts the records.
+ *
+ * Follows the same chain as retrievedFields. The element CLOSEST to the grid
+ * that sorts decides: a Collection Sort after a Get Records re-orders what the
+ * Get Records returned, so its options win. A Collection Filter keeps order and
+ * is passed through.
+ *
+ * Read defensively, as queriedFields is: a Get Records carries `sortField` and
+ * `sortOrder` ("Asc"/"Desc"); a Collection Sort carries `sortOptions`, each
+ * with `sortField`, `sortOrder` and `doesPutEmptyStringAndNullFirst`. How Flow
+ * Builder serializes these into builderContext has not been measured; the
+ * Studio shows the order it found, so a wrong guess is visible.
+ */
+export function sourceSortOrder(recordsValue, builderContext) {
+    const context = builderContext || {};
+    let name = referenceName(recordsValue);
+
+    for (let hop = 0; name && hop < MAX_HOPS; hop++) {
+        const lookup = findLookup(context, name);
+        if (lookup) {
+            const entry = sortEntry(lookup.sortField, lookup.sortOrder, null);
+            return { sourceLabel: lookup.label || lookup.name || name, sort: entry ? [entry] : [] };
+        }
+        const processor = findProcessor(context, name);
+        if (!processor) {
+            break;
+        }
+        const sort = asArray(processor.sortOptions)
+            .map((option) =>
+                sortEntry(option?.sortField, option?.sortOrder, option?.doesPutEmptyStringAndNullFirst ?? null)
+            )
+            .filter(Boolean);
+        if (sort.length) {
+            return { sourceLabel: processor.label || processor.name || name, sort };
+        }
+        if (!processor.collectionReference) {
+            break;
+        }
+        name = referenceName(processor.collectionReference);
+    }
+    return { sourceLabel: "", sort: [] };
+}
+
+function sortEntry(field, order, nullsFirst) {
+    const fieldName = typeof field === "string" ? field.trim() : "";
+    if (!fieldName) {
+        return null;
+    }
+    const direction = String(order || "").toUpperCase() === "DESC" ? "DESC" : "ASC";
+    return { field: fieldName, direction, nullsFirst: typeof nullsFirst === "boolean" ? nullsFirst : null };
+}
+
 /** The Get Records element with this name, or the one that stores into it. */
 function findLookup(context, name) {
     const lookups = asArray(context.recordLookups);

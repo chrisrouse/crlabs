@@ -101,4 +101,52 @@ private class FlowGridPreviewServiceTest {
 
         Assert.areEqual(0, sample.size(), 'An unknown object should yield no preview and no exception');
     }
+
+    @IsTest
+    static void queryPreviewRecordsFollowsTheFlowSortOrder() {
+        Test.startTest();
+        List<SObject> sample = FlowGridPreviewService.queryPreviewRecords(
+            'Account',
+            new List<String>{ 'Name' },
+            3,
+            new List<String>{ 'Name DESC' }
+        );
+        Test.stopTest();
+
+        Assert.areEqual('Preview 9', sample[0].get('Name'), 'Sorted descending, the last name comes first');
+        Assert.areEqual('Preview 8', sample[1].get('Name'), 'And the next one after it');
+    }
+
+    @IsTest
+    static void orderByClauseUsesDescribeSpellingAndKeepsNullPlacement() {
+        String clause = FlowGridPreviewService.orderByClause(
+            'Account',
+            new List<String>{ 'name asc', 'Industry desc nulls last' }
+        );
+        Assert.areEqual(' ORDER BY Name ASC, Industry DESC NULLS LAST', clause, 'Field names come from describe');
+    }
+
+    @IsTest
+    static void orderByClauseDropsAnythingItCannotValidate() {
+        String clause = FlowGridPreviewService.orderByClause(
+            'Account',
+            new List<String>{
+                'Bogus__c ASC',
+                'Name SIDEWAYS',
+                'Name ASC; DELETE',
+                'Name ASC NULLS SOMETIMES',
+                'Description ASC',
+                'Owner.Name ASC',
+                '',
+                null
+            }
+        );
+        Assert.areEqual('', clause, 'Unknown, unsortable, relationship and malformed entries are all dropped');
+        Assert.areEqual(
+            '',
+            FlowGridPreviewService.orderByClause('NotAnObject__x', new List<String>{ 'Name ASC' }),
+            'Unknown object'
+        );
+        Assert.areEqual('', FlowGridPreviewService.orderByClause('Account', null), 'No sort');
+    }
 }

@@ -29,6 +29,7 @@ const TEMPLATES = {
     fgridLongText: ["longTextDisplay.html", "longTextEdit.html"],
     fgridText: ["textDisplay.html", "textEdit.html"],
     fgridRichText: ["richTextDisplay.html"],
+    fgridImage: ["imageDisplay.html"],
     fgridTime: ["timeDisplay.html", "timeEdit.html"],
     fgridProgressBar: ["progressBarDisplay.html"],
     fgridProgressRing: ["progressRingDisplay.html"],

@@ -11,6 +11,8 @@ jest.mock(
     () => ({ default: jest.fn(() => Promise.resolve({ objectInfo: {}, columns: [] })) }),
     { virtual: true }
 );
+import getPreviewRecords from "@salesforce/apex/FlowGridController.getPreviewRecords";
+
 jest.mock(
     "@salesforce/apex/FlowGridController.getPreviewRecords",
     () => ({ default: jest.fn(() => Promise.resolve([])) }),
@@ -714,5 +716,56 @@ describe("dragging a field into the preview", () => {
         file.dataTransfer = { types: ["Files"], getData: () => "" };
         preview.dispatchEvent(file);
         expect(notified).toEqual([]);
+    });
+});
+
+describe("sample records follow the Flow", () => {
+    const CONTEXT = {
+        recordLookups: [{ name: "Get_Accounts", label: "Get Accounts", sortField: "Name", sortOrder: "Desc" }]
+    };
+    const RECORDS = [
+        { Id: "001A", Name: "Acme", AnnualRevenue: 10 },
+        { Id: "001B", Name: "Globex", AnnualRevenue: 20 },
+        { Id: "001C", Name: "Initech", AnnualRevenue: 30 }
+    ];
+
+    function buildWithSample(values = {}) {
+        const element = createElement("c-fgrid_flow-grid-studio", { is: FgridFlowGridStudio });
+        element.sections = SECTIONS;
+        element.builderContext = CONTEXT;
+        element.values = { ...BASE_VALUES, records: "{!Get_Accounts}", showSearchBar: true, ...values };
+        element.objectApiName = "Account";
+        document.body.appendChild(element);
+        return element;
+    }
+
+    afterEach(() => {
+        getPreviewRecords.mockImplementation(() => Promise.resolve([]));
+    });
+
+    it("asks for the sample in the Get Records element's order, and says so", async () => {
+        getPreviewRecords.mockClear();
+        getPreviewRecords.mockImplementation(() => Promise.resolve(RECORDS));
+        const element = buildWithSample();
+        await flushPromises();
+
+        expect(getPreviewRecords).toHaveBeenCalledWith(expect.objectContaining({ sortOrders: ["Name DESC"] }));
+        expect(element.shadowRoot.querySelector(".studio__preview").textContent).toContain(
+            "sorted by Name (descending), from Get Accounts"
+        );
+    });
+
+    it("searches the sample rows as the runtime grid would", async () => {
+        getPreviewRecords.mockImplementation(() => Promise.resolve(RECORDS));
+        const element = buildWithSample();
+        await flushPromises();
+
+        const search = element.shadowRoot.querySelector(".preview__search lightning-input");
+        expect(search.disabled).toBeFalsy();
+        search.value = "glob";
+        search.dispatchEvent(new CustomEvent("change"));
+        await flushPromises();
+
+        expect(datatable(element).data.map((row) => row.Name)).toEqual(["Globex"]);
     });
 });

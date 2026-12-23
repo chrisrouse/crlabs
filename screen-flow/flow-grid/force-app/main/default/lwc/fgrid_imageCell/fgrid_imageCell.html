@@ -1,0 +1,15 @@
+<template>
+    <template lwc:if={hasUrl}>
+        <template lwc:if={failed}>
+            <span class="unavailable" title={url}>
+                <lightning-icon icon-name="utility:image" size="x-small" alternative-text=""></lightning-icon>
+                <span class="slds-m-left_xx-small">Image unavailable</span>
+            </span>
+        </template>
+        <template lwc:else>
+            <button type="button" class="open" title={openTitle} onclick={handleOpen}>
+                <img class={imageClass} src={url} alt={altText} loading="lazy" onerror={handleError} />
+            </button>
+        </template>
+    </template>
+</template>
