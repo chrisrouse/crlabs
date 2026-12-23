@@ -1,0 +1,8 @@
+<template>
+    <!-- Focusable so keyboard users reach the explanation too; the tooltip is
+         the SLDS blueprint, shown on hover or focus by the component CSS. -->
+    <span class="badge" tabindex="0" role="img" aria-label="Match case is on" aria-describedby="tip">Aa</span>
+    <div id="tip" class="slds-popover slds-popover_tooltip slds-nubbin_top-right tip" role="tooltip">
+        <div class="slds-popover__body">{message}</div>
+    </div>
+</template>

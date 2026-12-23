@@ -1,0 +1,45 @@
+:host {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+}
+
+.badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--slds-g-sizing-8, 1.75rem);
+    padding: 0 var(--slds-g-spacing-1, 0.25rem);
+    border: var(--slds-g-sizing-border-1, 1px) solid var(--slds-g-color-border-2, #c9c9c9);
+    border-radius: var(--slds-g-radius-border-2, 0.25rem);
+    color: var(--slds-g-color-on-surface-2, #2e2e2e);
+    font-size: var(--slds-g-font-scale-neg-1, 0.75rem);
+    font-weight: var(--slds-g-font-weight-bold, 700);
+    line-height: var(--slds-g-sizing-7, 1.5rem);
+    cursor: help;
+}
+
+.badge:focus-visible {
+    outline: var(--slds-g-sizing-border-2, 2px) solid var(--slds-g-color-accent-2, #0176d3);
+    outline-offset: 2px;
+}
+
+/* Below the badge, right-aligned so it never runs off the grid's right edge.
+   The top-right nubbin sits 1.5rem in from the tooltip's right edge; -0.625rem
+   puts it over the middle of the 1.75rem badge. */
+.tip {
+    position: absolute;
+    top: calc(100% + 0.75rem);
+    /* No hook: derived from the badge width and the nubbin's offset. */
+    right: -0.625rem;
+    width: max-content;
+    /* No hook: a comfortable two-line tooltip. */
+    max-width: 16rem;
+    visibility: hidden;
+    z-index: 9100;
+}
+
+:host(:hover) .tip,
+:host(:focus-within) .tip {
+    visibility: visible;
+}

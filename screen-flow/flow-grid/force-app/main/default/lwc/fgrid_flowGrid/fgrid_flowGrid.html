@@ -57,6 +57,9 @@
                                 onchange={handleSearch}
                             ></lightning-input>
                         </div>
+                        <template lwc:if={matchCaseOnFilters}>
+                            <c-fgrid_match-case-indicator></c-fgrid_match-case-indicator>
+                        </template>
                     </template>
                 </div>
             </div>
@@ -176,6 +179,9 @@
                     <lightning-icon icon-name="utility:table" size="small" variant="inverse"></lightning-icon>
                     <template lwc:if={isFilteredEmpty}>
                         <p class="slds-m-top_x-small">No records match your search or filters.</p>
+                        <template lwc:if={matchCaseOnFilters}>
+                            <p class="grid__match-case-note">{matchCaseMessage}</p>
+                        </template>
                         <lightning-button
                             variant="base"
                             label="Clear Search and Filters"

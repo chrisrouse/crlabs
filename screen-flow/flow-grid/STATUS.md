@@ -1170,6 +1170,32 @@ The preview's search box was disabled. It now runs the runtime's own
 `searchRows` over the sample rows, with Match Case and Search Whole Phrase,
 before the preview filters.
 
+#### Match Case is shown beside the search — CONFIRMED BY CHRIS IN THE ORG 2026-12-23
+
+Chris searched "edge" in the preview and found nothing: Match Case on Filters
+was on, and it makes the SEARCH case-sensitive too (as in the original
+datatable, which this is carried over from). Working as designed, but nothing
+on screen said so. Decided by Chris 2026-12-23: keep the setting's behavior,
+and add:
+
+- **An "Aa" indicator** beside the search box while Match Case on Filters is
+  on, in the runtime grid and the Studio preview: `fgrid_matchCaseIndicator`,
+  focusable, with the SLDS tooltip on hover or focus ("Search and filters are
+  case-sensitive: “edge” does not find “Edge”.").
+- **The same sentence under "No records match"** in the runtime grid's empty
+  state. The preview had no empty state at all (a blank table), so it now
+  draws "No sample records match your search or filters." over the empty
+  body, keeping the headers so a filter can still be undone from them.
+
+Rejected: placeholder text, always-visible help text. Not changed: the two
+placeholders still differ ("Search records..." at runtime, "Search…" in the
+preview).
+
+**Checked in the org (confirmed):** the Aa sits beside the search, and its tooltip opens on
+hover and on Tab, points at it, and is not clipped by the grid or the
+Studio pane; a lowercase search shows both notes; with the setting off,
+neither the Aa nor the case sentence appears.
+
 ### 2.3l Handoff 2026-09-27
 
 Everything through 2.3k is committed on `feature/flow-grid` and deployed to

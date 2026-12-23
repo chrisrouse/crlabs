@@ -124,6 +124,9 @@
                                                     onchange={handlePreviewSearch}
                                                 ></lightning-input>
                                             </div>
+                                            <template lwc:if={previewMatchCase}>
+                                                <c-fgrid_match-case-indicator></c-fgrid_match-case-indicator>
+                                            </template>
                                         </template>
                                     </div>
                                 </div>
@@ -193,6 +196,16 @@
                                         resize-column-disabled
                                         suppress-bottom-bar
                                     ></c-fgrid_custom-datatable>
+                                    <!-- Over the empty body, not instead of the table as the runtime
+                                         grid does, so the header menus stay usable for undoing a filter. -->
+                                    <template lwc:if={isPreviewFilteredEmpty}>
+                                        <div class="preview__no-match">
+                                            <p>No sample records match your search or filters.</p>
+                                            <template lwc:if={previewMatchCase}>
+                                                <p class="preview__match-case-note">{matchCaseMessage}</p>
+                                            </template>
+                                        </div>
+                                    </template>
                                 </template>
                             </div>
 

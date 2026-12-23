@@ -768,4 +768,39 @@ describe("sample records follow the Flow", () => {
 
         expect(datatable(element).data.map((row) => row.Name)).toEqual(["Globex"]);
     });
+
+    async function searchFor(element, term) {
+        const search = element.shadowRoot.querySelector(".preview__search lightning-input");
+        search.value = term;
+        search.dispatchEvent(new CustomEvent("change"));
+        await flushPromises();
+    }
+
+    it("shows the Aa and a case note over the empty sample while Match Case is on", async () => {
+        getPreviewRecords.mockImplementation(() => Promise.resolve(RECORDS));
+        const element = buildWithSample({ matchCaseOnFilters: true });
+        await flushPromises();
+        expect(element.shadowRoot.querySelector("c-fgrid_match-case-indicator")).not.toBeNull();
+        expect(element.shadowRoot.querySelector(".preview__no-match")).toBeNull();
+
+        await searchFor(element, "globex");
+
+        expect(datatable(element).data).toHaveLength(0);
+        expect(element.shadowRoot.querySelector(".preview__no-match").textContent).toContain(
+            "No sample records match your search or filters."
+        );
+        expect(element.shadowRoot.querySelector(".preview__match-case-note")).not.toBeNull();
+    });
+
+    it("says nothing matched, but nothing about case, when Match Case is off", async () => {
+        getPreviewRecords.mockImplementation(() => Promise.resolve(RECORDS));
+        const element = buildWithSample();
+        await flushPromises();
+        expect(element.shadowRoot.querySelector("c-fgrid_match-case-indicator")).toBeNull();
+
+        await searchFor(element, "zzz");
+
+        expect(element.shadowRoot.querySelector(".preview__no-match")).not.toBeNull();
+        expect(element.shadowRoot.querySelector(".preview__match-case-note")).toBeNull();
+    });
 });

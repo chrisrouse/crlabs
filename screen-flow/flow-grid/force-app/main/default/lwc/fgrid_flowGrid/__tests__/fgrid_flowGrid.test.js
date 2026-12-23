@@ -1994,3 +1994,36 @@ describe("a Hidden column", () => {
         expect(table.data[0].Industry).toBe("Retail");
     });
 });
+
+describe("match case is shown beside the search", () => {
+    async function search(element, term) {
+        const input = element.shadowRoot.querySelector(".grid__search lightning-input");
+        input.value = term;
+        input.dispatchEvent(new CustomEvent("change"));
+        await Promise.resolve();
+    }
+
+    it("shows the Aa only while Match Case on Filters is on", () => {
+        const on = build({ records: records(2), showSearchBar: true, matchCaseOnFilters: true });
+        const off = build({ records: records(2), showSearchBar: true });
+        expect(on.shadowRoot.querySelector("c-fgrid_match-case-indicator")).not.toBeNull();
+        expect(off.shadowRoot.querySelector("c-fgrid_match-case-indicator")).toBeNull();
+    });
+
+    it("says search is case-sensitive when a search finds nothing", async () => {
+        const element = build({ records: records(2), showSearchBar: true, matchCaseOnFilters: true });
+        await search(element, "account");
+
+        const empty = element.shadowRoot.querySelector(".grid__empty");
+        expect(empty.textContent).toContain("No records match your search or filters.");
+        expect(element.shadowRoot.querySelector(".grid__match-case-note")).not.toBeNull();
+    });
+
+    it("finds the lowercase term, and says nothing about case, when Match Case is off", async () => {
+        const element = build({ records: records(2), showSearchBar: true });
+        await search(element, "account");
+
+        expect(element.shadowRoot.querySelector(".grid__empty")).toBeNull();
+        expect(element.shadowRoot.querySelector(".grid__match-case-note")).toBeNull();
+    });
+});

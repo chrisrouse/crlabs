@@ -59,6 +59,7 @@ import {
     visibleColumns
 } from "c/fgrid_gridModel";
 import { colorSlotsFor, colorVarsFor } from "c/fgrid_formatRules";
+import { MATCH_CASE_MESSAGE } from "c/fgrid_matchCaseIndicator";
 
 /**
  * Rows rendered per batch in scroll mode, and the amount each `loadmore` adds.
@@ -1154,6 +1155,11 @@ export default class FgridFlowGrid extends LightningElement {
     /** True when rows exist but search or filters hid them all. */
     get isFilteredEmpty() {
         return !this.hasRows && this.cappedRows.length > 0;
+    }
+
+    /** Said under "No records match" while Match Case on Filters is on. */
+    get matchCaseMessage() {
+        return MATCH_CASE_MESSAGE;
     }
 
     get hasColumns() {

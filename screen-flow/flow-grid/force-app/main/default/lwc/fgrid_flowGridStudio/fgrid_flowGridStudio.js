@@ -66,6 +66,7 @@ import { sourceSortOrder } from "c/fgrid_recordSource";
 import { loadStyle } from "lightning/platformResourceLoader";
 import FGRID_FORMAT_STYLES from "@salesforce/resourceUrl/fgridFormatStyles";
 import { colorSlotsFor, colorVarsFor } from "c/fgrid_formatRules";
+import { MATCH_CASE_MESSAGE } from "c/fgrid_matchCaseIndicator";
 
 /** Where each section lives. Data is the left panel's; Table and Columns are
  *  the inspector's tabs. */
@@ -658,7 +659,7 @@ export default class FgridFlowGridStudio extends LightningModal {
         const rows = this.isRealSample
             ? buildRows(this._sampleRecords, this.previewColumns, keyField)
             : buildSampleRows(this.columnFields, this.columnConfigObject, PREVIEW_ROW_COUNT, keyField);
-        const matchCase = Boolean(this.values?.matchCaseOnFilters);
+        const matchCase = this.previewMatchCase;
         // The runtime's own search, so the preview behaves as the grid will,
         // including Match Case and Search Whole Phrase.
         const searched = searchRows(
@@ -840,6 +841,21 @@ export default class FgridFlowGridStudio extends LightningModal {
 
     handlePreviewSearch(event) {
         this.previewSearchTerm = event.target.value || "";
+    }
+
+    /** Match Case on Filters makes the search case-sensitive too; the "Aa" says so. */
+    get previewMatchCase() {
+        return Boolean(this.values?.matchCaseOnFilters);
+    }
+
+    get matchCaseMessage() {
+        return MATCH_CASE_MESSAGE;
+    }
+
+    /** True when sample rows exist but the preview's search or filters hid them all. */
+    get isPreviewFilteredEmpty() {
+        const narrowed = Boolean(this.previewSearchTerm.trim()) || Object.keys(this._previewFilters).length > 0;
+        return narrowed && this.previewRows.length === 0;
     }
 
     handleClearPreviewFilters() {

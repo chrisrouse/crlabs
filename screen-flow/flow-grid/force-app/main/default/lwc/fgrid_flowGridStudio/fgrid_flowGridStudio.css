@@ -262,6 +262,23 @@
     font-style: italic;
 }
 
+/* Centered over the empty table body; clicks pass through to the table. */
+.preview__no-match {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    max-width: 90%;
+    text-align: center;
+    color: var(--slds-g-color-on-surface-1, #5c5c5c);
+    pointer-events: none;
+}
+
+.preview__match-case-note {
+    margin-top: var(--slds-g-spacing-1, 0.25rem);
+    font-size: var(--slds-g-font-scale-neg-1, 0.75rem);
+}
+
 .preview__empty {
     display: flex;
     flex-direction: column;
