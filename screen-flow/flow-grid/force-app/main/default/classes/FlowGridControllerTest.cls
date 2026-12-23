@@ -90,18 +90,24 @@ private class FlowGridControllerTest {
         insert new Account(Name = 'Controller Preview');
 
         Test.startTest();
-        List<SObject> sample = FlowGridController.getPreviewRecords('Account', new List<String>{ 'Name' }, 3, null);
+        List<SObject> sample = FlowGridController.getPreviewRecords(
+            'Account',
+            new List<String>{ 'Name' },
+            3,
+            null,
+            null
+        );
         Test.stopTest();
 
         Assert.areEqual(1, sample.size(), 'The one created record should be sampled');
         Assert.areEqual(
             0,
-            FlowGridController.getPreviewRecords(null, new List<String>{ 'Name' }, 3, null).size(),
+            FlowGridController.getPreviewRecords(null, new List<String>{ 'Name' }, 3, null, null).size(),
             'Blank'
         );
         Assert.areEqual(
             0,
-            FlowGridController.getPreviewRecords('  ', new List<String>{ 'Name' }, 3, null).size(),
+            FlowGridController.getPreviewRecords('  ', new List<String>{ 'Name' }, 3, null, null).size(),
             'Blank'
         );
     }

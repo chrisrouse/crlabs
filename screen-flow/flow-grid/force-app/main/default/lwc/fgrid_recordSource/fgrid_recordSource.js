@@ -114,6 +114,120 @@ export function sourceSortOrder(recordsValue, builderContext) {
     return { sourceLabel: "", sort: [] };
 }
 
+/**
+ * The record conditions behind the grid's records, as far as the preview can
+ * apply them: `{ groups: [{ logic, conditions: [{ field, operator, value }] }],
+ * skipped }`.
+ *
+ * Follows the same chain as retrievedFields, collecting the Get Records
+ * `filters` / `filterLogic` and each Collection Filter's `conditions` /
+ * `conditionLogic`; every group must hold, so the preview ANDs them. Shapes
+ * follow the Flow metadata, as the sort did; how Flow Builder serializes them
+ * into builderContext has not been measured.
+ *
+ * Only a condition compared with a typed value can run at design time. One on
+ * a Flow variable (an `elementReference`) has no value yet and is left out,
+ * and counted in `skipped`. Leaving one out of an "and" group only widens the
+ * sample; in "or" or custom logic it could narrow it wrongly, so such a group
+ * is left out whole. A formula-based Collection Filter is left out too.
+ */
+export function sourceConditions(recordsValue, builderContext) {
+    const context = builderContext || {};
+    const groups = [];
+    let skipped = 0;
+    let name = referenceName(recordsValue);
+
+    const addGroup = (logic, entries) => {
+        if (!entries.length) {
+            return;
+        }
+        const literal = entries.filter(Boolean);
+        const normalizedLogic = String(logic || "and")
+            .trim()
+            .toLowerCase();
+        if (normalizedLogic === "and") {
+            skipped += entries.length - literal.length;
+            if (literal.length) {
+                groups.push({ logic: "and", conditions: literal });
+            }
+        } else if (literal.length < entries.length) {
+            skipped += entries.length;
+        } else {
+            groups.push({ logic: normalizedLogic, conditions: literal });
+        }
+    };
+
+    for (let hop = 0; name && hop < MAX_HOPS; hop++) {
+        const lookup = findLookup(context, name);
+        if (lookup) {
+            addGroup(
+                lookup.filterLogic,
+                asArray(lookup.filters).map((filter) =>
+                    literalCondition(filter?.field, filter?.operator, filter?.value)
+                )
+            );
+            break;
+        }
+        const processor = findProcessor(context, name);
+        if (!processor) {
+            break;
+        }
+        const conditions = asArray(processor.conditions);
+        if (processor.formula) {
+            skipped += 1;
+        } else {
+            addGroup(
+                processor.conditionLogic,
+                conditions.map((condition) =>
+                    literalCondition(
+                        currentItemField(condition?.leftValueReference),
+                        condition?.operator,
+                        condition?.rightValue
+                    )
+                )
+            );
+        }
+        if (!processor.collectionReference) {
+            break;
+        }
+        name = referenceName(processor.collectionReference);
+    }
+    return { groups, skipped };
+}
+
+/** `currentItem_Filter.Industry` to `Industry`; anything deeper is not a field of the record. */
+function currentItemField(reference) {
+    const parts = typeof reference === "string" ? reference.trim().split(".") : [];
+    return parts.length === 2 ? parts[1] : "";
+}
+
+const LITERAL_KEYS = ["stringValue", "numberValue", "booleanValue", "dateValue", "dateTimeValue"];
+
+/** A condition the preview can send, value as text, or null when it has no typed value. */
+function literalCondition(field, operator, value) {
+    if (typeof field !== "string" || !field.trim() || typeof operator !== "string" || !operator.trim()) {
+        return null;
+    }
+    let literal;
+    if (value !== null && typeof value === "object") {
+        if (value.elementReference || value.formulaExpression) {
+            return null;
+        }
+        const key = LITERAL_KEYS.find((candidate) => value[candidate] !== null && value[candidate] !== undefined);
+        literal = key ? value[key] : undefined;
+    } else {
+        literal = value;
+    }
+    if (
+        literal === undefined ||
+        literal === null ||
+        (typeof literal === "string" && /^\{!.*\}$/.test(literal.trim()))
+    ) {
+        return null;
+    }
+    return { field: field.trim(), operator: operator.trim(), value: String(literal) };
+}
+
 function sortEntry(field, order, nullsFirst) {
     const fieldName = typeof field === "string" ? field.trim() : "";
     if (!fieldName) {

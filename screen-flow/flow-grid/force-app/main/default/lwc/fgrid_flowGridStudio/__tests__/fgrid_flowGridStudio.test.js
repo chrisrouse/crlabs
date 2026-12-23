@@ -777,6 +777,35 @@ describe("sample records follow the Flow", () => {
         expect(getPreviewRecords).toHaveBeenCalledTimes(1);
     });
 
+    it("asks for only the records the Flow's typed conditions allow", async () => {
+        getPreviewRecords.mockClear();
+        getPreviewRecords.mockImplementation(() => Promise.resolve(RECORDS));
+        const element = createElement("c-fgrid_flow-grid-studio", { is: FgridFlowGridStudio });
+        element.sections = SECTIONS;
+        element.builderContext = {
+            recordLookups: [
+                {
+                    name: "Get_Accounts",
+                    filters: [
+                        { field: "Percent_Test__c", operator: "IsNull", value: { booleanValue: false } },
+                        { field: "OwnerId", operator: "EqualTo", value: { elementReference: "$User.Id" } }
+                    ]
+                }
+            ]
+        };
+        element.values = { ...BASE_VALUES, records: "{!Get_Accounts}" };
+        element.objectApiName = "Account";
+        document.body.appendChild(element);
+        await flushPromises();
+
+        const { conditionsJson } = getPreviewRecords.mock.calls[0][0];
+        expect(JSON.parse(conditionsJson)).toEqual([
+            { logic: "and", conditions: [{ field: "Percent_Test__c", operator: "IsNull", value: "false" }] }
+        ]);
+        // The condition on a variable could not be applied, so the banner says so.
+        expect(element.shadowRoot.querySelector(".preview__banner").textContent).toContain("variables");
+    });
+
     it("shows no banner over real records", async () => {
         getPreviewRecords.mockImplementation(() => Promise.resolve(RECORDS));
         const element = buildWithSample();

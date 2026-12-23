@@ -70,8 +70,9 @@
                     ondrop={handlePreviewDrop}
                 >
                     <div class="preview__chrome">
-                        <!-- Only for fabricated rows, which would otherwise pass for real data.
-                             Real records need no banner (decided by Chris 2026-12-23). -->
+                        <!-- For fabricated rows, which would otherwise pass for real data, and
+                             for real records the Flow's variable conditions could not narrow.
+                             Otherwise real records need no banner (decided by Chris 2026-12-23). -->
                         <template lwc:if={showPreviewBanner}>
                             <div class="preview__banner">
                                 <lightning-icon icon-name="utility:preview" size="x-small"></lightning-icon>

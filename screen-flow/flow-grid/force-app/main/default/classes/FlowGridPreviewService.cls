@@ -49,8 +49,7 @@ public with sharing class FlowGridPreviewService {
      *
      * The Studio reads the sort from the Get Records or Collection Sort element
      * behind the grid, so the preview shows the records the admin will actually
-     * see first. Filters are not applied; the sample can still include records
-     * the Flow would leave out.
+     * see first. See the overload below for the Flow's conditions.
      *
      * @param sortOrders entries like `Name ASC` or `CreatedDate DESC NULLS LAST`;
      *        untrusted, so each is validated by orderByClause and dropped if bad
@@ -65,6 +64,27 @@ public with sharing class FlowGridPreviewService {
         Integer recordLimit,
         List<String> sortOrders
     ) {
+        return queryPreviewRecords(objectApiName, fieldPaths, recordLimit, sortOrders, null);
+    }
+
+    /**
+     * Queries a sample of records the Flow would return, in its order.
+     *
+     * @param conditionsJson the Flow's literal record conditions, as
+     *        FlowGridPreviewConditions reads them; untrusted, validated there
+     *
+     * @example
+     * List<SObject> sample = FlowGridPreviewService.queryPreviewRecords('Account',
+     *     new List<String>{ 'Name' }, 6, null,
+     *     '[{"logic":"and","conditions":[{"field":"Industry","operator":"EqualTo","value":"Energy"}]}]');
+     */
+    public static List<SObject> queryPreviewRecords(
+        String objectApiName,
+        List<String> fieldPaths,
+        Integer recordLimit,
+        List<String> sortOrders,
+        String conditionsJson
+    ) {
         if (String.isBlank(objectApiName) || fieldPaths == null || fieldPaths.isEmpty()) {
             return new List<SObject>();
         }
@@ -77,19 +97,22 @@ public with sharing class FlowGridPreviewService {
         }
 
         Integer rowLimit = clampLimit(recordLimit);
+        Map<String, Object> binds = new Map<String, Object>();
         // objectApiName and every entry in safePaths have been validated against
-        // describe above, so neither can carry SOQL injected by the caller.
+        // describe above, so neither can carry SOQL injected by the caller; the
+        // WHERE clause is rebuilt from describe too, its values bound.
         String soql =
             'SELECT ' +
             String.join(safePaths, ', ') +
             ' FROM ' +
             objectApiName.trim() +
+            FlowGridPreviewConditions.whereClause(objectApiName.trim(), conditionsJson, binds) +
             orderByClause(objectApiName.trim(), sortOrders) +
             ' LIMIT ' +
             rowLimit;
 
         try {
-            return Database.query(soql, AccessLevel.USER_MODE);
+            return Database.queryWithBinds(soql, binds, AccessLevel.USER_MODE);
         } catch (Exception error) {
             // A preview is a convenience. If the query cannot run, the caller
             // falls back to fabricated rows rather than failing the editor.

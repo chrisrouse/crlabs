@@ -62,7 +62,7 @@ import {
 } from "c/fgrid_gridModel";
 import getGridMetadata from "@salesforce/apex/FlowGridController.getGridMetadata";
 import getPreviewRecords from "@salesforce/apex/FlowGridController.getPreviewRecords";
-import { sourceSortOrder } from "c/fgrid_recordSource";
+import { sourceConditions, sourceSortOrder } from "c/fgrid_recordSource";
 import { loadStyle } from "lightning/platformResourceLoader";
 import FGRID_FORMAT_STYLES from "@salesforce/resourceUrl/fgridFormatStyles";
 import { colorSlotsFor, colorVarsFor } from "c/fgrid_formatRules";
@@ -931,14 +931,33 @@ export default class FgridFlowGridStudio extends LightningModal {
     }
 
     /**
-     * The banner warns that the rows are made up. Real records need no banner,
-     * and during the first load the spinner already says what is happening.
+     * The record conditions of the Get Records and Collection Filters behind
+     * the Records setting, so the sample holds records the Flow would return.
+     */
+    get sampleConditions() {
+        return sourceConditions(this._values?.records, this._builderContext);
+    }
+
+    /**
+     * The banner warns that the rows are made up, or that some of the Flow's
+     * conditions could not be applied to real ones. Otherwise real records
+     * need no banner, and during the first load the spinner already says what
+     * is happening.
      */
     get showPreviewBanner() {
-        return !this.isRealSample && !this.isFirstSamplePending;
+        if (this.isFirstSamplePending) {
+            return false;
+        }
+        return !this.isRealSample || this.sampleConditions.skipped > 0;
     }
 
     get previewBannerText() {
+        if (this.isRealSample) {
+            return "Some of the Flow's conditions compare against variables, which have no value yet, so these records may include some the Flow leaves out.";
+        }
+        if (this.hasObject && this.hasColumns && this.sampleConditions.groups.length) {
+            return "No records match the Flow's conditions, so the rows below are fabricated. Column layout and formatting are real.";
+        }
         if (this.hasObject && this.hasColumns) {
             return "No records found for this object, so the rows below are fabricated. Column layout and formatting are real.";
         }
@@ -985,9 +1004,10 @@ export default class FgridFlowGridStudio extends LightningModal {
         const object = this._objectApiName;
         const paths = parseFieldList(this._values?.columnFields);
         const sortOrders = this.sampleSortOrders;
-        // The sort is part of the signature, so changing it in the Flow reloads
-        // the sample in the new order.
-        const signature = object ? `${object}|${paths.join(",")}|${sortOrders.join(",")}` : null;
+        const conditionsJson = JSON.stringify(this.sampleConditions.groups);
+        // The sort and conditions are part of the signature, so changing either
+        // in the Flow reloads the sample.
+        const signature = object ? `${object}|${paths.join(",")}|${sortOrders.join(",")}|${conditionsJson}` : null;
 
         if (signature === this._sampleSignature) {
             return;
@@ -999,7 +1019,7 @@ export default class FgridFlowGridStudio extends LightningModal {
         if (!object || !paths.length) {
             return;
         }
-        this.loadPreview(object, paths, signature, sortOrders);
+        this.loadPreview(object, paths, signature, sortOrders, conditionsJson);
     }
 
     /**
@@ -1009,7 +1029,7 @@ export default class FgridFlowGridStudio extends LightningModal {
      * guessing types from field names; no records means it keeps fabricating
      * rows. Neither should break the editor.
      */
-    async loadPreview(object, paths, signature, sortOrders = []) {
+    async loadPreview(object, paths, signature, sortOrders = [], conditionsJson = "[]") {
         this._isLoadingSample = true;
         try {
             const [metadata, records] = await Promise.all([
@@ -1018,7 +1038,8 @@ export default class FgridFlowGridStudio extends LightningModal {
                     objectApiName: object,
                     fieldPaths: paths,
                     recordLimit: PREVIEW_ROW_COUNT,
-                    sortOrders
+                    sortOrders,
+                    conditionsJson
                 }).catch(() => [])
             ]);
 

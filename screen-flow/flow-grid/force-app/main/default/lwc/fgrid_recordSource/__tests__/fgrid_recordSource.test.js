@@ -1,4 +1,4 @@
-import { referenceName, retrievedFields, sourceSortOrder } from "c/fgrid_recordSource";
+import { referenceName, retrievedFields, sourceConditions, sourceSortOrder } from "c/fgrid_recordSource";
 
 const CONTEXT = {
     recordLookups: [
@@ -119,5 +119,111 @@ describe("the order the grid's records arrive in", () => {
         expect(sourceSortOrder("{!someVariable}", SORTED).sort).toEqual([]);
         expect(sourceSortOrder("", SORTED).sort).toEqual([]);
         expect(sourceSortOrder("{!Get_Accounts}", null).sort).toEqual([]);
+    });
+});
+
+describe("sourceConditions", () => {
+    // Shapes as the Flow metadata stores them: unused value keys are null.
+    const value = (key, literal) => ({
+        stringValue: null,
+        numberValue: null,
+        booleanValue: null,
+        dateValue: null,
+        dateTimeValue: null,
+        elementReference: null,
+        [key]: literal
+    });
+    const FILTERED = {
+        recordLookups: [
+            {
+                name: "Get_Accounts",
+                filterLogic: "and",
+                filters: [
+                    { field: "Percent_Test__c", operator: "IsNull", value: value("booleanValue", false) },
+                    { field: "OwnerId", operator: "EqualTo", value: value("elementReference", "$User.Id") },
+                    { field: "NumberOfEmployees", operator: "GreaterThan", value: value("numberValue", 50) }
+                ]
+            },
+            {
+                name: "Get_Either",
+                filterLogic: "or",
+                filters: [
+                    { field: "Industry", operator: "EqualTo", value: value("stringValue", "Energy") },
+                    { field: "OwnerId", operator: "EqualTo", value: value("elementReference", "$User.Id") }
+                ]
+            },
+            {
+                name: "Get_Custom",
+                filterLogic: "1 OR (2 AND 3)",
+                filters: [
+                    { field: "Industry", operator: "EqualTo", value: value("stringValue", "Energy") },
+                    { field: "Industry", operator: "EqualTo", value: "Banking" },
+                    {
+                        field: "CreatedDate",
+                        operator: "GreaterThan",
+                        value: value("dateTimeValue", "2026-01-01T00:00:00.000Z")
+                    }
+                ]
+            }
+        ],
+        collectionProcessors: [
+            {
+                name: "energy",
+                collectionReference: "Get_Accounts",
+                conditionLogic: "and",
+                conditions: [
+                    {
+                        leftValueReference: "currentItem_energy.Industry",
+                        operator: "EqualTo",
+                        rightValue: value("stringValue", "Energy")
+                    }
+                ]
+            },
+            { name: "byFormula", collectionReference: "Get_Accounts", formula: "{!currentItem.Name} != ''" }
+        ]
+    };
+
+    it("sends a Get Records element's typed conditions and counts the variable one it leaves out", () => {
+        expect(sourceConditions("{!Get_Accounts}", FILTERED)).toEqual({
+            groups: [
+                {
+                    logic: "and",
+                    conditions: [
+                        { field: "Percent_Test__c", operator: "IsNull", value: "false" },
+                        { field: "NumberOfEmployees", operator: "GreaterThan", value: "50" }
+                    ]
+                }
+            ],
+            skipped: 1
+        });
+    });
+
+    it("leaves out a whole OR group with a variable, but keeps custom logic that is all typed", () => {
+        expect(sourceConditions("{!Get_Either}", FILTERED)).toEqual({ groups: [], skipped: 2 });
+        expect(sourceConditions("{!Get_Custom}", FILTERED).groups).toEqual([
+            {
+                logic: "1 or (2 and 3)",
+                conditions: [
+                    { field: "Industry", operator: "EqualTo", value: "Energy" },
+                    { field: "Industry", operator: "EqualTo", value: "Banking" },
+                    { field: "CreatedDate", operator: "GreaterThan", value: "2026-01-01T00:00:00.000Z" }
+                ]
+            }
+        ]);
+    });
+
+    it("adds a Collection Filter's conditions to the Get Records behind it", () => {
+        const { groups, skipped } = sourceConditions("{!energy}", FILTERED);
+        expect(groups.map((group) => group.conditions.map((condition) => condition.field))).toEqual([
+            ["Industry"],
+            ["Percent_Test__c", "NumberOfEmployees"]
+        ]);
+        expect(skipped).toBe(1);
+    });
+
+    it("counts a formula filter as left out, and finds nothing without a source", () => {
+        expect(sourceConditions("{!byFormula}", FILTERED).skipped).toBe(2);
+        expect(sourceConditions("{!someVariable}", FILTERED)).toEqual({ groups: [], skipped: 0 });
+        expect(sourceConditions("", null)).toEqual({ groups: [], skipped: 0 });
     });
 });
