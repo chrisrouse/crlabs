@@ -812,6 +812,18 @@ export function buildColumns(fields, config = {}, options = {}) {
             };
         }
 
+        // A URL field shows as a record page shows it: the stored value as
+        // written ("www.acme.com", where the datatable would print the address it
+        // corrected to, "https://www.acme.com"), opening in a new tab unless Open
+        // Links in the Same Tab is on. The link still goes to the corrected address.
+        if (column.type === "url" && !column.fgridLinkFor) {
+            column.typeAttributes = {
+                label: { fieldName: field },
+                target: openLinksInSameTab ? "_self" : "_blank",
+                ...(column.typeAttributes || {})
+            };
+        }
+
         // ALWAYS initialWidth, never fixedWidth. A width is a starting point that
         // still expands and contracts with the window or parent container; a
         // `fixedWidth` column is exact and refuses to reflow, which shows up as

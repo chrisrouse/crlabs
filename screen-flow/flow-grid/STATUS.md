@@ -1423,10 +1423,25 @@ picture and no link. Measured with anonymous Apex: the value is
   2026-12-23.** The datatable sets `slds-hyphenate` on wrapped cells, so a
   Website showed `www.burling-ton.com`. `fgridFormatStyles.css` now sets
   `hyphens: manual` on links, URL and email cells inside it; they still wrap.
-- **Not done, optional:** a scheme-less Website (`www.burlington.com`) shows as
-  `https://www.burlington.com`, where a record page shows the stored value.
-- **Still unchecked:** Turn URLs into Links in the text fields of the Flow Grid
-  Link Test Account (Text Area, Long Text, Rich Text bare URL, `acme.dev`).
+- **URL fields show as a record page shows them -- DECIDED by Chris
+  2026-12-23, DEPLOYED, NOT YET SEEN.** The stored value is the text
+  (`www.burlington.com`, not the corrected `https://www.burlington.com`), the
+  link still goes to the corrected address, and it opens in a new tab unless
+  Open Links in the Same Tab is on (the grid setting only Name links honored
+  before; the datatable's own default was the same tab).
+- **Link test data, Preview Org 2026-12-23.** The five Accounts with a Percent
+  Test (what the smoke flow's Get Accounts returns) had empty Website and Site,
+  now filled one case each: Abbott `https://www.salesforce.com/` / Site with a
+  full URL; Bahringer `http://example.com` / an email; Adams `www.example.org`
+  / bare `salesforce.com`; Abshire-Rosenbaum `example.net/path?q=1` /
+  `acme.dev` (should not link); Abernathy `javascript:alert(1)` (must not run)
+  / no link. Flow Grid Link Test got Percent Test 42 so it shows too. To undo,
+  clear Website and Site on the five and Percent Test on the test Account.
+- **Turn URLs into Links CONFIRMED BY CHRIS IN THE ORG 2026-12-23**, on the
+  text fields of the Flow Grid Link Test Account, Rich Text included. The
+  smoke flow's v59 was edited for it (Get Accounts filtered to Website not
+  blank, 19 records; Site, Text Area, Long Text and Rich Text columns, links
+  on for all but Rich Text). The repo's copy of that flow predates it.
 
 #### 4. Also still open
 

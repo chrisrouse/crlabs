@@ -2155,6 +2155,21 @@ describe("record-type and dependent picklists", () => {
     });
 });
 
+describe("URL field columns", () => {
+    const describeByPath = { Website: { label: "Website", dataType: "url", displayType: "URL", isEditable: true } };
+
+    it("shows the stored value and opens a new tab, as a record page does", () => {
+        const [column] = buildColumns(["Website"], {}, { describeByPath });
+        expect(column.fieldName).toBe("Website");
+        expect(column.typeAttributes).toEqual({ label: { fieldName: "Website" }, target: "_blank" });
+    });
+
+    it("opens in the same tab when the grid says so", () => {
+        const [column] = buildColumns(["Website"], {}, { describeByPath, openLinksInSameTab: true });
+        expect(column.typeAttributes.target).toBe("_self");
+    });
+});
+
 describe("HYPERLINK() formula columns", () => {
     const describeByPath = {
         Website_Link__c: {
