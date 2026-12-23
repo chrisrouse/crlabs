@@ -384,8 +384,32 @@ describe("conditional formatting reaches the rendered cell", () => {
 
         expect(classes("300,000,000")).toEqual(["fgridFormat fgridColor_0", ""]);
         expect(classes(" 300,000,000.50 ")).toEqual(["fgridFormat fgridColor_0", ""]);
+        // Currency symbols, typed as the cell shows the value.
+        expect(classes("$300,000,000")).toEqual(["fgridFormat fgridColor_0", ""]);
+        expect(classes("€ 300000000")).toEqual(["fgridFormat fgridColor_0", ""]);
+        expect(classes("-$5")).toEqual(["", ""]);
         // Not a thousands grouping: left unread rather than guessed at.
         expect(classes("3,00")).toEqual(["", ""]);
+    });
+
+    it("compares a percent rule against the percent, as the admin typed it", () => {
+        // A percent column's value becomes a fraction for the datatable (25 ->
+        // 0.25) before rules run; the rule's 50 means 50%, not 50 whole.
+        const columns = buildColumns(["Complete"], {
+            Complete: {
+                type: "percent",
+                colorMode: "conditional",
+                format: [{ color: "#ba0517", conditions: [{ field: "Complete", operator: "lessThan", value: "50%" }] }]
+            }
+        });
+        const rows = buildRows(
+            [
+                { Id: "1", Complete: 25 },
+                { Id: "2", Complete: 75 }
+            ],
+            columns
+        );
+        expect(rows.map((row) => row.Complete__fgridFormat)).toEqual(["fgridFormat fgridColor_0", ""]);
     });
 
     it("reads a checkbox condition's stored string as a boolean", () => {

@@ -1172,9 +1172,13 @@ export function buildRows(records, columns, keyField = "Id", picklistContext = n
             }
         });
 
+        // The stored percent (25 for 25%) is kept for the rules below: an
+        // admin's "less than 50" means 50%, and the fraction would be 0.25.
+        const storedPercents = {};
         percentColumns.forEach((column) => {
             const value = row[column.fieldName];
             if (value !== null && value !== undefined && value !== "") {
+                storedPercents[column.fieldName] = value;
                 row[column.fieldName] = percentToFraction(value);
             }
         });
@@ -1278,10 +1282,12 @@ export function buildRows(records, columns, keyField = "Id", picklistContext = n
         });
 
         // LAST, because a rule reads the row and everything above is still
-        // filling it -- a percent has to be converted and a lookup labelled
-        // before a condition can be asked about either.
+        // filling it -- a lookup has to be labelled before a condition can be
+        // asked about it. A percent is the exception: rules read the stored
+        // value saved above, not the fraction the datatable displays.
+        const ruleRow = Object.keys(storedPercents).length ? { ...row, ...storedPercents } : row;
         formatColumns.forEach((column) => {
-            const matched = matchFormatRule(column.fgridFormatRules, row, matchesFilter);
+            const matched = matchFormatRule(column.fgridFormatRules, ruleRow, matchesFilter);
             if (column.fgridGaugeRules) {
                 writeGaugeFill(row, column, matched?.color || column.fgridGaugeColor);
                 return;
@@ -1974,12 +1980,17 @@ function matchesDateFilter(raw, spec) {
 }
 
 /**
- * A typed number, allowing thousands separators: "300,000,000" and
- * "1,234.5" read as numbers. Only a well-formed grouping is unpacked, so
- * "1.234,5" (a decimal comma) stays NaN rather than becoming a wrong number.
+ * A typed number, written as an admin would write it: "$300,000,000",
+ * "€1,234.5", "-$5" and "50%" all read as numbers. Any currency symbol and a
+ * trailing % are dropped (a percent field holds 50 for 50%). Only a
+ * well-formed thousands grouping is unpacked, so "1.234,5" (a decimal comma)
+ * stays NaN rather than becoming a wrong number.
  */
 function numberFrom(value) {
-    const text = String(value ?? "").trim();
+    const text = String(value ?? "")
+        .replace(/\p{Sc}/gu, "")
+        .replace(/%\s*$/, "")
+        .trim();
     return /^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(text) ? Number(text.replace(/,/g, "")) : Number(text);
 }
 

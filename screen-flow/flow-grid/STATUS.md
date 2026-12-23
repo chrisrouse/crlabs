@@ -1282,7 +1282,14 @@ Preview Org. Most of it is now confirmed in the org; one item is left (below).
 box is text, so it stores what was typed, and `Number("300,000,000")` is NaN.
 Number conditions now read thousands separators (`numberFrom`): only a
 well-formed grouping such as `300,000,000` or `1,234.5`; `1.234,5` (decimal
-comma) is still not read. Confirmed by Chris in the org 2026-12-23. Kept the box as text rather
+comma) is still not read. Confirmed by Chris in the org 2026-12-23.
+Then `$300,000,000` failed the same way: any currency symbol (`\p{Sc}`) and
+a trailing `%` are now dropped too. **Found on the way, pre-existing:
+percent rules matched almost every row.** A percent column's value becomes
+a fraction for the datatable (25 -> 0.25) before rules run, so "less than
+50" compared 0.75 with 50. Rules now read the stored percent. Percent
+CONFIRMED BY CHRIS IN THE ORG 2026-12-23; currency symbols deployed, not
+separately confirmed. Kept the box as text rather
 than `type="number"` so already-saved values with commas keep showing.
 **Still unchecked:** date, picklist and checkbox conditions (2.3h).
 Formerly: rule conditions now compare by kind (2.3h). Number,
