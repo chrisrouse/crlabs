@@ -185,17 +185,29 @@ describe("row loading", () => {
         expect(datatable(element).enableInfiniteLoading).toBe(false);
     });
 
-    it("resets the window when the result set changes", async () => {
+    it("resets the window when a search narrows the results", async () => {
+        const element = build({ records: records(300), showSearchBar: true });
+        datatable(element).dispatchEvent(new CustomEvent("loadmore"));
+        await Promise.resolve();
+        expect(datatable(element).data).toHaveLength(100);
+
+        // Word mode: "1" matches every name containing a 1 -- well over one batch
+        // of the 300 -- so only a reset brings the window back to 50, not 100.
+        const search = element.shadowRoot.querySelector(".grid__search lightning-input");
+        search.value = "1";
+        search.dispatchEvent(new CustomEvent("change"));
+        await Promise.resolve();
+
+        expect(datatable(element).data).toHaveLength(50);
+        expect(datatable(element).data.every((row) => row.Name.includes("1"))).toBe(true);
+    });
+
+    it("resets the window when new records arrive", async () => {
         const element = build({ records: records(300) });
         datatable(element).dispatchEvent(new CustomEvent("loadmore"));
         await Promise.resolve();
         expect(datatable(element).data).toHaveLength(100);
 
-        // A search narrows the results; keeping a window sized for the old set would
-        // show more rows than the user asked to see.
-        element.shadowRoot
-            .querySelector("lightning-input[type='search']")
-            ?.dispatchEvent(new CustomEvent("change", { target: { value: "Account 1" } }));
         element.records = records(80);
         await Promise.resolve();
 
