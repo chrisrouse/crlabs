@@ -743,16 +743,22 @@ describe("sample records follow the Flow", () => {
         getPreviewRecords.mockImplementation(() => Promise.resolve([]));
     });
 
-    it("asks for the sample in the Get Records element's order, and says so", async () => {
+    it("asks for the sample in the Get Records element's order", async () => {
         getPreviewRecords.mockClear();
+        getPreviewRecords.mockImplementation(() => Promise.resolve(RECORDS));
+        buildWithSample();
+        await flushPromises();
+
+        expect(getPreviewRecords).toHaveBeenCalledWith(expect.objectContaining({ sortOrders: ["Name DESC"] }));
+    });
+
+    it("shows no banner over real records", async () => {
         getPreviewRecords.mockImplementation(() => Promise.resolve(RECORDS));
         const element = buildWithSample();
         await flushPromises();
 
-        expect(getPreviewRecords).toHaveBeenCalledWith(expect.objectContaining({ sortOrders: ["Name DESC"] }));
-        expect(element.shadowRoot.querySelector(".studio__preview").textContent).toContain(
-            "sorted by Name (descending), from Get Accounts"
-        );
+        expect(datatable(element).data).toHaveLength(3);
+        expect(element.shadowRoot.querySelector(".preview__banner")).toBeNull();
     });
 
     it("searches the sample rows as the runtime grid would", async () => {

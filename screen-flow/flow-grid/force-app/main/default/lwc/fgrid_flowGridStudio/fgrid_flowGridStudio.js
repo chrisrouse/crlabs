@@ -891,18 +891,6 @@ export default class FgridFlowGridStudio extends LightningModal {
         return (this.validationErrors || []).length > 0;
     }
 
-    /** The Flow's sort, as the banner states it: "sorted by Name (A to Z), from Get Accounts". */
-    get sampleSortText() {
-        const { sort, sourceLabel } = this.sampleSort;
-        if (!sort.length) {
-            return "";
-        }
-        const terms = sort.map(
-            (entry) => `${entry.field} (${entry.direction === "DESC" ? "descending" : "ascending"})`
-        );
-        return `sorted by ${terms.join(", then ")}${sourceLabel ? `, from ${sourceLabel}` : ""}`;
-    }
-
     /**
      * The order the grid's records arrive in, read from the Get Records or
      * Collection Sort behind the Records setting, so the sample shows the
@@ -920,24 +908,19 @@ export default class FgridFlowGridStudio extends LightningModal {
         });
     }
 
+    /**
+     * The banner warns that the rows are made up. Real records need no banner,
+     * and during the first load the spinner already says what is happening.
+     */
+    get showPreviewBanner() {
+        return !this.isRealSample && !this.isFirstSamplePending;
+    }
+
     get previewBannerText() {
-        if (this._isLoadingSample) {
-            return "Loading a sample of your records\u2026";
-        }
-        if (this.isRealSample) {
-            const order = this.sampleSortText;
-            return order
-                ? `Live preview using real records from this object, ${order}.`
-                : "Live preview using real records from this object.";
-        }
         if (this.hasObject && this.hasColumns) {
             return "No records found for this object, so the rows below are fabricated. Column layout and formatting are real.";
         }
         return "Preview with sample data. Values are fabricated; column layout and formatting are real.";
-    }
-
-    get previewBannerIcon() {
-        return this.isRealSample ? "utility:success" : "utility:preview";
     }
 
     /**
@@ -959,10 +942,6 @@ export default class FgridFlowGridStudio extends LightningModal {
      */
     get isFirstSamplePending() {
         return this._isLoadingSample && !this._hasLoadedSampleOnce;
-    }
-
-    get previewBannerClass() {
-        return this.isRealSample ? "preview__banner preview__banner_live" : "preview__banner";
     }
 
     /* ------------------------------------------------------------------ *

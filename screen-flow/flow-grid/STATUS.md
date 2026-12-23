@@ -1144,9 +1144,16 @@ Sort By field in that Get Records; that limit is Flow Builder's own panel, not
 ours. **Still unchecked:** a Collection Sort; a sort that visibly reorders the
 sample.
 
-**The banner shows the API name (`CreatedDate`) on purpose** -- DECIDED by
-Chris 2026-12-23: it matches how the Get Records element shows its Sort By.
-Do not switch it to the label.
+**No banner over real records -- DECIDED by Chris 2026-12-23, DEPLOYED, NOT
+YET SEEN IN THE ORG.** Setting Records to a Collection Filter's output kept
+"sorted by CreatedDate (ascending), from Get Accounts", which is correct (a
+filter keeps order), but the banner's "real records from this object" also
+suggested the Flow's filters were applied, and they never are. Its real-record
+and loading messages told the admin little, so it now appears only over
+fabricated rows (no object yet, or no records found), where made-up values
+would otherwise pass for data. The sort is still applied, just not described.
+Preview Size now sits right on its own (`margin-left: auto`). This supersedes
+the same day's decision to show the sort field's API name in the banner.
 
 - `sourceSortOrder` in `fgrid_recordSource` follows the same chain as
   `retrievedFields`. The sorting element closest to the grid decides: a
@@ -1157,8 +1164,7 @@ Do not switch it to the label.
   own field name (readable, sortable, direct fields only) and exact keywords,
   dropping anything else. The sort is part of the preview signature, so
   changing it in the Flow reloads the sample.
-- The banner says the order: "Live preview using real records from this
-  object, sorted by Name (descending), from Get Accounts."
+- The banner said the order until 2026-12-23; see below.
 - **Unmeasured:** how Flow Builder puts `sortField`/`sortOrder` and
   `sortOptions` into `builderContext` is a guess. Check in the org that a
   Get Records sort and a Collection Sort both show in the banner and reorder

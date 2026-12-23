@@ -120,8 +120,9 @@
 
 /* ---------------------------- preview ---------------------------- */
 
-/* Toggle, banner, then the size picker, on one row. The row owns the spacing
-   below it so the banner's own bottom margin does not offset it mid-row. */
+/* The banner (fabricated rows only), then the size picker, on one row. The row
+   owns the spacing below it so the banner's own bottom margin does not offset
+   it mid-row. */
 .preview__chrome {
     display: flex;
     align-items: center;
@@ -143,6 +144,8 @@
    Sized for the inline label plus the longest value. */
 .preview__size {
     flex: 0 0 16rem;
+    /* Stays right when there is no banner to fill the row. */
+    margin-left: auto;
 }
 
 /* Simulates the container the grid will run in. A max-width rather than a width,
@@ -289,13 +292,6 @@
     color: #706e6b;
     background-color: #f3f3f3;
     border-radius: 0.25rem;
-}
-
-/* Real records rather than fabricated ones: green rather than caution yellow. */
-.preview__banner_live {
-    color: #2e564a;
-    background-color: #ebf7ee;
-    border-color: #91db8b;
 }
 
 /* ------------------------ dropping a field ------------------------ */

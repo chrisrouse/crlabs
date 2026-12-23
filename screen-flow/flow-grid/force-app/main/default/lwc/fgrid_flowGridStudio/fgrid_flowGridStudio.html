@@ -70,10 +70,14 @@
                     ondrop={handlePreviewDrop}
                 >
                     <div class="preview__chrome">
-                        <div class={previewBannerClass}>
-                            <lightning-icon icon-name={previewBannerIcon} size="x-small"></lightning-icon>
-                            <span class="slds-m-left_xx-small">{previewBannerText}</span>
-                        </div>
+                        <!-- Only for fabricated rows, which would otherwise pass for real data.
+                             Real records need no banner (decided by Chris 2026-12-23). -->
+                        <template lwc:if={showPreviewBanner}>
+                            <div class="preview__banner">
+                                <lightning-icon icon-name="utility:preview" size="x-small"></lightning-icon>
+                                <span class="slds-m-left_xx-small">{previewBannerText}</span>
+                            </div>
+                        </template>
 
                         <lightning-combobox
                             class="preview__size"
