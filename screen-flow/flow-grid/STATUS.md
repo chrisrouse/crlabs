@@ -41,8 +41,9 @@ Open the smoke flow — now tracked at `force-app/main/default/flows/FlowGrid_Sm
 - [ ] The flow list has no `Screen —` / `Autolaunched —` prefixes, no template
       flows, and reasonable left padding (see §3.1)
 - [ ] Pick a flow, then type the variable names. Blank means "do not send".
-- [ ] Type a name the flow does not declare, run the action, and confirm the grid
+- [x] Type a name the flow does not declare, run the action, and confirm the grid
       reports the dropped name rather than failing the interview or going quiet
+      (confirmed by Chris 2026-12-26)
 
 ### 1.2 Design time — Grid Studio
 
@@ -126,15 +127,16 @@ Open the smoke flow — now tracked at `force-app/main/default/flows/FlowGrid_Sm
       discarding the edits).
 - [ ] `outputEditedRecords` / `editedCount` reflect it — not yet checked in the
       debug panel
-- [ ] Cancel the modal instead: confirm nothing changes and no edit is recorded
-- [ ] Finish without changing anything: confirm it does **not** appear in
+- [x] Cancel the modal instead: confirm nothing changes and no edit is recorded (Chris, 2026-12-26)
+- [x] Finish without changing anything: confirm it does **not** appear in (Chris, 2026-12-26)
       `outputEditedRecords` (the value-comparison path)
 - [x] **Point the row action at an autolaunched flow.** Verified 2026-08-27 against
       the new `FlowGrid_Set_Rating` sample: no modal, and the table updated. Both row
       action launch modes are now confirmed working. This also exposed §2.3b — the
       change was reported as a pending edit even when the flow had saved it itself.
-- [ ] **Deleted record:** have the launched flow delete the record, then confirm
-      the row leaves the grid and lands in `outputRemovedRecords`
+- [x] **Deleted record:** have the launched flow delete the record, then confirm
+      the row leaves the grid and lands in `outputRemovedRecords` (confirmed by
+      Chris 2026-12-26, with FlowGrid_Delete_Account)
 
 ### 1.4a Runtime — inline editing
 
@@ -382,15 +384,16 @@ Everything else in §1 has either been verified or closed by decision. These hav
       popover paints over Flow Builder canvas chrome that native dropdowns sit within —
       and its 440px height against native's seven-item cap.
 
-- [ ] **Flow variable mapping.** Blank means "do not send"; a name the flow does not
+- [x] **Flow variable mapping.** Blank means "do not send"; a name the flow does not
       declare should be reported rather than failing the interview or going quiet.
+      Confirmed by Chris 2026-12-26.
 - [x] ~~**Preview banner** reads "Live preview using real records" and is green.~~
       OBSOLETE, see 1.2.
 
 **Runtime — the row action**
 
-- [ ] **Cancel the modal**: nothing changes and no edit is recorded.
-- [ ] **Finish without changing anything**: the record does NOT appear in
+- [x] **Cancel the modal**: nothing changes and no edit is recorded. (Chris, 2026-12-26)
+- [x] **Finish without changing anything**: the record does NOT appear in
       `outputEditedRecords`. This is the value-comparison path, shared with inline
       editing where it is now verified.
 - [x] **A launched flow that DELETES its record — VERIFIED 2026-09-06.** The row
