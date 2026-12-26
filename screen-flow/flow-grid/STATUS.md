@@ -431,7 +431,7 @@ Everything else in §1 has either been verified or closed by decision. These hav
 
 **From the Avonni Data Table comparison, 2026-12-26 — built and deployed, NOT YET CONFIRMED**
 
-- [ ] **Selected Record Ids** (`outputSelectedRecordIds`, Text collection) and
+- [x] (confirmed 2026-12-26) **Selected Record Ids** (`outputSelectedRecordIds`, Text collection) and
       **Selected Record Ids (SOQL List)** (`selectedRecordIdsForQuery`, `'a','b'`,
       quotes and backslashes escaped, blank when nothing is selected). Published
       with the other selection outputs. **Check:** select two rows, show both on
@@ -447,7 +447,7 @@ Everything else in §1 has either been verified or closed by decision. These hav
       show `{!FlowGrid.outputRemainingRecords}` on the next screen without removing
       anything — it holds every row. Not covered: a change to Records JSON does not
       republish it (that input has no setter, and never reset edits either).
-- [ ] **Go to Next Screen row action** (`rowActionType` = `Next`, forward icon,
+- [x] (confirmed 2026-12-26) **Go to Next Screen row action** (`rowActionType` = `Next`, forward icon,
       "Next"). The click goes to Actioned Record, then the screen advances; on a
       last screen it finishes the flow instead. A Required selection still blocks
       it, as Next would. **Check:** pick it in Row Action, click a row's action, and
