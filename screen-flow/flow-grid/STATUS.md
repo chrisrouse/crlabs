@@ -1182,8 +1182,9 @@ shows "sorted by CreatedDate (ascending), from Get Accounts" in the banner, so
 the builderContext guess holds for Get Records. The row order proves nothing:
 all six sample Accounts share one CreatedDate. Chris could not pick another
 Sort By field in that Get Records; that limit is Flow Builder's own panel, not
-ours. A Collection Sort was confirmed 2026-12-26 (see below). **Still unchecked:** a
-sort that visibly reorders the sample.
+ours. A Collection Sort was confirmed 2026-12-26 (see below). **A sort that
+visibly reorders the sample: CONFIRMED BY CHRIS 2026-12-26** ("sorting works
+in the studio").
 
 **No banner over real records -- DECIDED by Chris 2026-12-23, DEPLOYED, NOT
 YET SEEN IN THE ORG.** Setting Records to a Collection Filter's output kept
