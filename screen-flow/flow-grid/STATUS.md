@@ -875,6 +875,9 @@ the user acted on regardless of what the action then did: a cancelled flow, a fl
 that changed nothing, and a removal refused by the cap all still report. Previously it
 waited for an outcome, which made it a second, weaker "edited" — and left the
 genuinely useful case (the user clicked, then backed out) reporting nothing at all.
+**Reaffirmed by Chris 2026-12-26:** asked whether opening an action and
+changing nothing should still count, and chose to keep it. "Did anything
+change" is Edited Records / Edited Count.
 
 The distinction that matters: **Edited Records is what changed. Actioned Record is
 what the user clicked.** They answer different questions and neither substitutes for
