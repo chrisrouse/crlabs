@@ -20,8 +20,25 @@
             </rightValue>
         </conditions>
         <connector>
+            <targetReference>sort</targetReference>
+        </connector>
+    </collectionProcessors>
+    <collectionProcessors>
+        <name>sort</name>
+        <elementSubtype>SortCollectionProcessor</elementSubtype>
+        <label>sort</label>
+        <locationX>0</locationX>
+        <locationY>0</locationY>
+        <collectionProcessorType>SortCollectionProcessor</collectionProcessorType>
+        <collectionReference>Get_Accounts</collectionReference>
+        <connector>
             <targetReference>Show_Grid</targetReference>
         </connector>
+        <sortOptions>
+            <doesPutEmptyStringAndNullFirst>true</doesPutEmptyStringAndNullFirst>
+            <sortField>Industry</sortField>
+            <sortOrder>Desc</sortOrder>
+        </sortOptions>
     </collectionProcessors>
     <description>Draft screen flow that exercises the Flow Grid property contract. Deploying it validates the property names, types, and generic type mapping against the platform. Not intended for end users.</description>
     <environments>Default</environments>
@@ -40,13 +57,6 @@
         </value>
     </processMetadataValues>
     <processType>Flow</processType>
-    <recordDeletes>
-        <name>delete_removed_rows</name>
-        <label>delete removed rows</label>
-        <locationX>0</locationX>
-        <locationY>0</locationY>
-        <inputReference>FlowGrid.outputRemovedRecords</inputReference>
-    </recordDeletes>
     <recordLookups>
         <name>Get_Accounts</name>
         <label>Get Accounts</label>
@@ -62,6 +72,13 @@
         <sortOrder>Desc</sortOrder>
         <storeOutputAutomatically>true</storeOutputAutomatically>
     </recordLookups>
+    <recordUpdates>
+        <name>save</name>
+        <label>save</label>
+        <locationX>0</locationX>
+        <locationY>0</locationY>
+        <inputReference>FlowGrid.outputEditedRecords</inputReference>
+    </recordUpdates>
     <screens>
         <name>Show_Grid</name>
         <label>Show Grid</label>
@@ -71,7 +88,7 @@
         <allowFinish>true</allowFinish>
         <allowPause>false</allowPause>
         <connector>
-            <targetReference>delete_removed_rows</targetReference>
+            <targetReference>save</targetReference>
         </connector>
         <fields>
             <name>Show_Grid_Section1</name>
@@ -133,13 +150,13 @@
                     <inputParameters>
                         <name>rowActionType</name>
                         <value>
-                            <stringValue>Remove</stringValue>
+                            <stringValue>Flow</stringValue>
                         </value>
                     </inputParameters>
                     <inputParameters>
                         <name>rowActionFlowApiName</name>
                         <value>
-                            <stringValue>account_rating</stringValue>
+                            <stringValue>FlowGrid_Set_Rating</stringValue>
                         </value>
                     </inputParameters>
                     <inputParameters>
@@ -197,12 +214,6 @@
                         </value>
                     </inputParameters>
                     <inputParameters>
-                        <name>rowActionFlowIdVariable</name>
-                        <value>
-                            <stringValue>recordId</stringValue>
-                        </value>
-                    </inputParameters>
-                    <inputParameters>
                         <name>showReadOnlyIcon</name>
                         <value>
                             <booleanValue>true</booleanValue>
@@ -221,24 +232,6 @@
                         </value>
                     </inputParameters>
                     <inputParameters>
-                        <name>objectApiName</name>
-                        <value>
-                            <stringValue>Account</stringValue>
-                        </value>
-                    </inputParameters>
-                    <inputParameters>
-                        <name>records</name>
-                        <value>
-                            <elementReference>Get_Accounts</elementReference>
-                        </value>
-                    </inputParameters>
-                    <inputParameters>
-                        <name>columnFields</name>
-                        <value>
-                            <stringValue>[&quot;Name&quot;,&quot;Industry&quot;,&quot;Description&quot;,&quot;Type&quot;,&quot;SLA__c&quot;,&quot;Image_URL__c&quot;,&quot;PhotoUrl&quot;,&quot;Search_URL_Formula__c&quot;,&quot;Website&quot;,&quot;Record_Link__c&quot;,&quot;Website_Link__c&quot;]</stringValue>
-                        </value>
-                    </inputParameters>
-                    <inputParameters>
                         <name>maxSelection</name>
                         <value>
                             <numberValue>4.0</numberValue>
@@ -254,18 +247,6 @@
                         <name>wrapTextMaxLines</name>
                         <value>
                             <numberValue>6.0</numberValue>
-                        </value>
-                    </inputParameters>
-                    <inputParameters>
-                        <name>navigateNextOnSave</name>
-                        <value>
-                            <booleanValue>true</booleanValue>
-                        </value>
-                    </inputParameters>
-                    <inputParameters>
-                        <name>columnConfig</name>
-                        <value>
-                            <stringValue>{&quot;Industry&quot;:{&quot;edit&quot;:true},&quot;SLA__c&quot;:{&quot;edit&quot;:true},&quot;Type&quot;:{&quot;edit&quot;:true},&quot;Description&quot;:{&quot;linkify&quot;:true}}</stringValue>
                         </value>
                     </inputParameters>
                     <inputParameters>
@@ -290,6 +271,72 @@
                         <name>openLinkInSameTab</name>
                         <value>
                             <booleanValue>true</booleanValue>
+                        </value>
+                    </inputParameters>
+                    <inputParameters>
+                        <name>keyField</name>
+                        <value>
+                            <stringValue>Id</stringValue>
+                        </value>
+                    </inputParameters>
+                    <inputParameters>
+                        <name>records</name>
+                        <value>
+                            <elementReference>Get_Accounts</elementReference>
+                        </value>
+                    </inputParameters>
+                    <inputParameters>
+                        <name>objectApiName</name>
+                        <value>
+                            <stringValue>Account</stringValue>
+                        </value>
+                    </inputParameters>
+                    <inputParameters>
+                        <name>columnFields</name>
+                        <value>
+                            <stringValue>[&quot;Name&quot;,&quot;Industry&quot;,&quot;Website&quot;,&quot;Rating&quot;,&quot;Percent_Test__c&quot;]</stringValue>
+                        </value>
+                    </inputParameters>
+                    <inputParameters>
+                        <name>columnConfig</name>
+                        <value>
+                            <stringValue>{&quot;Name&quot;:{&quot;edit&quot;:true},&quot;Industry&quot;:{&quot;edit&quot;:true},&quot;Website&quot;:{&quot;edit&quot;:true},&quot;Percent_Test__c&quot;:{&quot;edit&quot;:true,&quot;type&quot;:&quot;percent&quot;,&quot;progressRingSize&quot;:&quot;large&quot;,&quot;progressDirection&quot;:&quot;fill&quot;,&quot;progressRingVariant&quot;:&quot;base&quot;,&quot;progressCircleSize&quot;:&quot;x-large&quot;,&quot;progressCircleThickness&quot;:&quot;x-small&quot;,&quot;colorMode&quot;:&quot;conditional&quot;,&quot;format&quot;:[{&quot;color&quot;:&quot;#ba0517&quot;,&quot;logic&quot;:&quot;all&quot;,&quot;conditions&quot;:[{&quot;field&quot;:&quot;Percent_Test__c&quot;,&quot;operator&quot;:&quot;isNotBlank&quot;,&quot;value&quot;:&quot;25&quot;}]}]}}</stringValue>
+                        </value>
+                    </inputParameters>
+                    <inputParameters>
+                        <name>rowActionDisplay</name>
+                        <value>
+                            <stringValue>Icon</stringValue>
+                        </value>
+                    </inputParameters>
+                    <inputParameters>
+                        <name>rowActionButtonLabel</name>
+                        <value>
+                            <stringValue>Edit</stringValue>
+                        </value>
+                    </inputParameters>
+                    <inputParameters>
+                        <name>rowActionFlowRecordVariable</name>
+                        <value>
+                            <stringValue>record</stringValue>
+                        </value>
+                    </inputParameters>
+                    <inputParameters>
+                        <name>rowActionIcon</name>
+                        <value>
+                            <stringValue>utility:priority</stringValue>
+                        </value>
+                    </inputParameters>
+                    <inputParameters>
+                        <name>rowActionColor</name>
+                        <value>
+                            <stringValue>Green</stringValue>
+                        </value>
+                    </inputParameters>
+                    <inputParameters>
+                        <name>singleSelectControl</name>
+                        <value>
+                            <stringValue>Radio</stringValue>
                         </value>
                     </inputParameters>
                     <inputsOnNextNavToAssocScrn>UseStoredValues</inputsOnNextNavToAssocScrn>
@@ -349,8 +396,8 @@
             </styleProperties>
         </fields>
         <fields>
-            <name>edits</name>
-            <fieldText>&lt;p&gt;REMAINING&lt;/p&gt;&lt;p&gt;{!FlowGrid.outputRemainingRecords}&lt;/p&gt;&lt;p&gt;&lt;br&gt;&lt;/p&gt;&lt;p&gt;----&lt;/p&gt;&lt;p&gt;REMOVED&lt;/p&gt;&lt;p&gt;&lt;br&gt;&lt;/p&gt;&lt;p&gt;{!FlowGrid.removedCount}&lt;/p&gt;&lt;p&gt;&lt;br&gt;&lt;/p&gt;&lt;p&gt;{!FlowGrid.outputRemovedRecords}&lt;/p&gt;&lt;p&gt;&lt;br&gt;&lt;/p&gt;</fieldText>
+            <name>outputs</name>
+            <fieldText>&lt;p&gt;Actioned: {!FlowGrid.outputActionedRecord}&lt;/p&gt;&lt;p&gt;Edited: {!FlowGrid.outputEditedRecords}&lt;/p&gt;&lt;p&gt;Removed: {!FlowGrid.outputRemovedRecords}&lt;/p&gt;&lt;p&gt;Remaining: {!FlowGrid.outputRemainingRecords}&lt;/p&gt;</fieldText>
             <fieldType>DisplayText</fieldType>
             <styleProperties>
                 <verticalAlignment>
@@ -371,7 +418,7 @@
             <targetReference>Get_Accounts</targetReference>
         </connector>
     </start>
-    <status>Active</status>
+    <status>Draft</status>
     <variables>
         <name>currentItem_Disable_Energy_Accounts</name>
         <dataType>SObject</dataType>
