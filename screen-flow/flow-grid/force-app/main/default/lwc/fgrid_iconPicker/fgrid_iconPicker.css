@@ -45,6 +45,6 @@
 
 .picker__cell:hover,
 .picker__cell:focus {
-    border-color: #0176d3;
+    border-color: var(--slds-g-color-border-accent-1, #0176d3);
     outline: none;
 }

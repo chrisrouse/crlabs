@@ -12,7 +12,7 @@
 .summary__detail {
     display: block;
     font-size: var(--slds-g-font-scale-neg-1, 0.75rem);
-    color: #706e6b;
+    color: var(--slds-g-color-on-surface-1, #706e6b);
 }
 
 /* ---------- full (Grid Studio inspector) ---------- */
@@ -39,7 +39,7 @@
     width: 100%;
     padding: var(--slds-g-spacing-2, 0.5rem) var(--slds-g-spacing-1, 0.25rem);
     border: 0;
-    border-bottom: 1px solid #e5e5e5;
+    border-bottom: 1px solid var(--slds-g-color-border-1, #e5e5e5);
     background: none;
     text-align: left;
     cursor: pointer;
@@ -54,16 +54,16 @@
 
 /* Where a dragged column will land: a line on that side of the row. */
 .colrow_drop-before {
-    box-shadow: inset 0 3px 0 #066afe;
+    box-shadow: inset 0 3px 0 var(--slds-g-color-border-accent-1, #066afe);
 }
 
 .colrow_drop-after {
-    box-shadow: inset 0 -3px 0 #066afe;
+    box-shadow: inset 0 -3px 0 var(--slds-g-color-border-accent-1, #066afe);
 }
 
 /* Hidden columns stay in the list, muted, so they can still be found. */
 .colrow_hidden .colrow__label {
-    color: #5c5c5c;
+    color: var(--slds-g-color-on-surface-1, #5c5c5c);
     font-style: italic;
 }
 
@@ -74,7 +74,7 @@
 .colrow__num {
     font-size: var(--slds-g-font-scale-neg-1, 0.75rem);
     text-align: right;
-    color: #5c5c5c;
+    color: var(--slds-g-color-on-surface-1, #5c5c5c);
 }
 
 .colrow__name {
@@ -91,7 +91,7 @@
 .colrow__meta {
     display: block;
     font-size: var(--slds-g-font-scale-neg-1, 0.75rem);
-    color: #5c5c5c;
+    color: var(--slds-g-color-on-surface-1, #5c5c5c);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -114,15 +114,15 @@
     font-size: 0.5625rem;
     font-weight: var(--slds-g-font-weight-7, 700);
     background: var(--slds-g-color-surface-container-2, #f3f3f3);
-    color: #5c5c5c;
+    color: var(--slds-g-color-on-surface-1, #5c5c5c);
 }
 
 /* A container and its own on- color, the pair SLDS 2 guarantees contrast
    for. accent-container-2 with accent-2 text was the same blue in SLDS 2,
    which drew solid squares with the letters gone. */
 .chip_on {
-    background: #066afe;
-    color: #ffffff;
+    background: var(--slds-g-color-accent-1, #066afe);
+    color: var(--slds-g-color-on-accent-1, #ffffff);
 }
 
 /* ---------- All Columns ---------- */
@@ -180,11 +180,11 @@
 .bulk__count {
     flex: none;
     font-size: var(--slds-g-font-scale-neg-1, 0.75rem);
-    color: #5c5c5c;
+    color: var(--slds-g-color-on-surface-1, #5c5c5c);
 }
 
 .bulk__count_all {
-    color: #0250d9;
+    color: var(--slds-g-color-accent-2, #0250d9);
     font-weight: var(--slds-g-font-weight-7, 700);
 }
 
@@ -195,7 +195,7 @@
     align-items: center;
     justify-content: space-between;
     padding-bottom: var(--slds-g-spacing-2, 0.5rem);
-    border-bottom: 1px solid #e5e5e5;
+    border-bottom: 1px solid var(--slds-g-color-border-1, #e5e5e5);
 }
 
 .detail__step {
@@ -209,13 +209,13 @@
 
 .detail__field {
     font-size: var(--slds-g-font-scale-neg-1, 0.75rem);
-    color: #5c5c5c;
+    color: var(--slds-g-color-on-surface-1, #5c5c5c);
     background: none;
 }
 
 .detail__group {
     padding-bottom: var(--slds-g-spacing-3, 0.75rem);
-    border-bottom: 1px solid #e5e5e5;
+    border-bottom: 1px solid var(--slds-g-color-border-1, #e5e5e5);
 }
 
 .detail__flags {
@@ -243,7 +243,7 @@
     font-weight: var(--slds-g-font-weight-7, 700);
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: #5c5c5c;
+    color: var(--slds-g-color-on-surface-1, #5c5c5c);
     margin-bottom: var(--slds-g-spacing-1, 0.25rem);
 }
 
@@ -266,7 +266,7 @@
 
 .drawer__indent {
     padding-left: var(--slds-g-spacing-3, 0.75rem);
-    border-left: 1px solid #e5e5e5;
+    border-left: 1px solid var(--slds-g-color-border-1, #e5e5e5);
     margin-top: var(--slds-g-spacing-2, 0.5rem);
 }
 
@@ -282,23 +282,23 @@
 .drawer__typed-why {
     font-size: 0.7rem;
     font-weight: var(--slds-g-font-weight-7, 700);
-    color: #0250d9;
+    color: var(--slds-g-color-accent-2, #0250d9);
     margin-bottom: var(--slds-g-spacing-1, 0.25rem);
 }
 
 .drawer__hint {
     font-size: var(--slds-g-font-scale-neg-1, 0.75rem);
-    color: #5c5c5c;
+    color: var(--slds-g-color-on-surface-1, #5c5c5c);
     margin-top: var(--slds-g-spacing-1, 0.25rem);
 }
 
 /* ----------------------------- rules ----------------------------- */
 
 .rule {
-    border: var(--slds-g-sizing-border-1, 1px) solid #e5e5e5;
+    border: var(--slds-g-sizing-border-1, 1px) solid var(--slds-g-color-border-1, #e5e5e5);
     border-radius: var(--slds-g-radius-border-1, 0.25rem);
     margin-bottom: var(--slds-g-spacing-2, 0.5rem);
-    background: #fff;
+    background: var(--slds-g-color-surface-1, #fff);
 }
 
 .rule__head {
@@ -306,12 +306,12 @@
     align-items: center;
     gap: 0.5rem;
     padding: var(--slds-g-spacing-1, 0.25rem) var(--slds-g-spacing-2, 0.5rem);
-    border-bottom: 1px solid #e5e5e5;
+    border-bottom: 1px solid var(--slds-g-color-border-1, #e5e5e5);
 }
 
 .rule__num {
     font-size: 0.7rem;
-    color: #5c5c5c;
+    color: var(--slds-g-color-on-surface-1, #5c5c5c);
 }
 
 .rule__summary {
@@ -349,7 +349,7 @@
 
 .condition__num {
     font-size: 0.7rem;
-    color: #5c5c5c;
+    color: var(--slds-g-color-on-surface-1, #5c5c5c);
 }
 
 .condition__field {

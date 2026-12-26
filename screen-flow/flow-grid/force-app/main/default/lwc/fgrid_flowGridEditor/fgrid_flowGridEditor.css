@@ -14,6 +14,6 @@
 }
 
 .editor__placeholder {
-    border-left: 3px solid #c9c7c5;
+    border-left: 3px solid var(--slds-g-color-border-1, #c9c7c5);
     padding: var(--slds-g-spacing-1, 0.25rem) var(--slds-g-spacing-2, 0.5rem);
 }

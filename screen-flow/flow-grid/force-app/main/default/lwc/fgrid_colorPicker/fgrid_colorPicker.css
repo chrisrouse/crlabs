@@ -19,8 +19,8 @@
         linear-gradient(
             to top right,
             transparent calc(50% - 1px),
-            #b60554 calc(50% - 1px),
-            #b60554 calc(50% + 1px),
+            var(--slds-g-color-error-1, #b60554) calc(50% - 1px),
+            var(--slds-g-color-error-1, #b60554) calc(50% + 1px),
             transparent calc(50% + 1px)
         ),
         var(--slds-g-color-surface-1, #fff);
@@ -67,8 +67,8 @@
    one, in the focus blue the blueprint uses for its focus shadow. */
 .fgridColorPicker__selected .slds-swatch {
     box-shadow:
-        0 0 0 2px #ffffff,
-        0 0 0 4px #0176d3;
+        0 0 0 2px var(--slds-g-color-surface-1, #ffffff),
+        0 0 0 4px var(--slds-g-color-border-accent-1, #0176d3);
 }
 
 /* The range takes a drag; without this a touch drag scrolls the page. */

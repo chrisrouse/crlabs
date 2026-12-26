@@ -6,15 +6,17 @@ the `screen-flow/flow-grid` branch. Everything below is deployed to the **Previe
 repo and now sit under `screen-flow/flow-grid/`.
 
 Local checks: **727 Jest tests** (2026-12-26), 69 Flow Grid Apex tests passing in the org, ESLint and Prettier clean, full-package deploy
-succeeds. The SLDS linter (2.0.0) reports **0 errors and 129 warnings** (2026-12-26),
-down from 227 on the same linter version. 98 were auto-fixed where the hook resolves to
-exactly the value it replaced (spacing, sizing, font, radius, and four colors). The
-auto-fix's other 66 color substitutions were reverted: each changed the color under
-SLDS 2 (the accent blue #066afe would have become navy surface-inverse-1, the tinted
-#eef4ff/#fef1ee backgrounds plain gray, the error red pink). What remains: about 50
-layout values with no hook at all (100%, fixed rem widths, 1px offsets), about 65
-colors that need a semantic choice, 10 overrides of SLDS classes (mostly the color
-picker blueprint we render ourselves) and one `--slds-c-` custom property.
+succeeds. The SLDS linter (2.0.0) reports **0 errors and 66 warnings** (2026-12-26),
+down from 227. Every hardcoded color now goes through a hook, with the old value as
+the fallback (the filter dialog's #080707 backdrop has no hook and stays). Choices,
+picked by Chris from the side-by-side preview (`docs/flowgrid-color-preview.html`,
+local only): semantic hooks for text, dividers (`border-1`, a bit darker than the old
+#e5e5e5) and error text (`error-1`, the SLDS 2 pink-red); `info-base-*` for the filter
+pills so they stay pale blue; `warning-base-90` for the preview banner border so it
+stays soft. **Colors deployed 2026-12-26, CONFIRMED BY CHRIS IN THE ORG 2026-12-26.** What remains: 55
+layout values with no hook (100%, fixed rem widths, 1px offsets), 10 overrides of SLDS
+classes (mostly the color picker blueprint we render ourselves) and one `--slds-c-`
+custom property.
 
 ---
 

@@ -10,9 +10,9 @@
     justify-content: center;
     min-width: var(--slds-g-sizing-8, 1.75rem);
     padding: 0 var(--slds-g-spacing-1, 0.25rem);
-    border: var(--slds-g-sizing-border-1, 1px) solid #c9c9c9;
+    border: var(--slds-g-sizing-border-1, 1px) solid var(--slds-g-color-border-1, #c9c9c9);
     border-radius: var(--slds-g-radius-border-2, 0.25rem);
-    color: #2e2e2e;
+    color: var(--slds-g-color-on-surface-2, #2e2e2e);
     font-size: var(--slds-g-font-scale-neg-1, 0.75rem);
     font-weight: var(--slds-g-font-weight-bold, 700);
     line-height: var(--slds-g-sizing-7, 1.5rem);
@@ -20,7 +20,7 @@
 }
 
 .badge:focus-visible {
-    outline: var(--slds-g-sizing-border-2, 2px) solid #0176d3;
+    outline: var(--slds-g-sizing-border-2, 2px) solid var(--slds-g-color-border-accent-1, #0176d3);
     outline-offset: 2px;
 }
 

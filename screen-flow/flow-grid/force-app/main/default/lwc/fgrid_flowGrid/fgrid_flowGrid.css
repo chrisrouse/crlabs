@@ -31,7 +31,7 @@
 .grid__empty {
     padding: var(--slds-g-spacing-5, 1.5rem) var(--slds-g-spacing-4, 1rem);
     text-align: center;
-    color: #706e6b;
+    color: var(--slds-g-color-on-surface-1, #706e6b);
     background-color: var(--slds-g-color-surface-container-2, #f3f3f3);
     border-radius: var(--slds-g-radius-border-1, 0.25rem);
 }
@@ -45,7 +45,7 @@
 .grid__validation {
     margin-top: var(--slds-g-spacing-1, 0.25rem);
     font-size: var(--slds-g-font-scale-neg-1, 0.75rem);
-    color: #ea001e;
+    color: var(--slds-g-color-error-1, #ea001e);
 }
 
 /* Pushed right whether or not a title is present, so the search lines up with the
@@ -79,7 +79,7 @@
 .grid__filter-pills-label {
     font-size: var(--slds-g-font-scale-neg-1, 0.75rem);
     font-weight: var(--slds-g-font-weight-7, 700);
-    color: #444;
+    color: var(--slds-g-color-on-surface-1, #444);
     text-transform: uppercase;
     letter-spacing: 0.0625rem;
 }
@@ -90,8 +90,8 @@
     gap: 0.125rem;
     max-width: 100%;
     padding: 0.125rem var(--slds-g-spacing-1, 0.25rem) 0.125rem var(--slds-g-spacing-2, 0.5rem);
-    background-color: #eef4ff;
-    border: var(--slds-g-sizing-border-1, 1px) solid #c9d8f0;
+    background-color: var(--slds-g-color-info-base-95, #eef4ff);
+    border: var(--slds-g-sizing-border-1, 1px) solid var(--slds-g-color-info-base-90, #c9d8f0);
     border-radius: 1rem;
 }
 
@@ -107,7 +107,7 @@
     background: none;
     font: inherit;
     font-size: var(--slds-g-font-scale-neg-1, 0.75rem);
-    color: #032d60;
+    color: var(--slds-g-color-info-base-20, #032d60);
     cursor: pointer;
 }
 

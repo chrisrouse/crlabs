@@ -6,7 +6,7 @@
 
 .flowconfig__summary {
     font-size: var(--slds-g-font-scale-neg-1, 0.75rem);
-    color: #706e6b;
+    color: var(--slds-g-color-on-surface-1, #706e6b);
     margin: 0 0 var(--slds-g-spacing-2, 0.5rem);
 }
 
