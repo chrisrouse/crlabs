@@ -20,7 +20,7 @@
                     <lightning-helptext content={fieldLevelHelp}></lightning-helptext>
                 </template>
             </div>
-            <div class="slds-form-element__control">
+            <div class="slds-form-element__control fgridColorPicker__control">
                 <button
                     type="button"
                     class="slds-button slds-color-picker__summary-button slds-button_icon slds-button_icon-more"
@@ -37,11 +37,11 @@
                     ></lightning-icon>
                     <span class="slds-assistive-text">{summaryAssistiveText}</span>
                 </button>
-                <div class="slds-color-picker__summary-input">
+                <div class="slds-color-picker__summary-input fgridColorPicker__summaryInput">
                     <input
                         type="text"
                         id="summary-input"
-                        class="slds-input"
+                        class="slds-input fgridColorPicker__summaryField"
                         maxlength="7"
                         placeholder="None"
                         value={summaryText}
@@ -59,7 +59,7 @@
 
         <template lwc:if={isOpen}>
             <section
-                class="slds-popover slds-color-picker__selector fgridColorPicker__inline"
+                class="slds-popover slds-color-picker__selector fgridColorPicker__selector fgridColorPicker__inline"
                 role="dialog"
                 aria-label="Choose a color"
                 onkeydown={handlePopoverKeydown}
@@ -69,7 +69,7 @@
                         <ul class="slds-tabs_default__nav" role="tablist" onkeydown={handleTabKeydown}>
                             <li class={defaultTabItemClass} title="Default" role="presentation">
                                 <a
-                                    class="slds-tabs_default__link"
+                                    class="slds-tabs_default__link fgridColorPicker__tab"
                                     role="tab"
                                     data-tab="default"
                                     tabindex={defaultTabIndex}
@@ -82,7 +82,7 @@
                             </li>
                             <li class={customTabItemClass} title="Custom" role="presentation">
                                 <a
-                                    class="slds-tabs_default__link"
+                                    class="slds-tabs_default__link fgridColorPicker__tab"
                                     role="tab"
                                     data-tab="custom"
                                     tabindex={customTabIndex}
@@ -109,7 +109,11 @@
                                     onkeydown={handleSwatchKeydown}
                                 >
                                     <template for:each={swatches} for:item="swatch">
-                                        <li key={swatch.key} class="slds-color-picker__swatch" role="presentation">
+                                        <li
+                                            key={swatch.key}
+                                            class="slds-color-picker__swatch fgridColorPicker__swatch"
+                                            role="presentation"
+                                        >
                                             <a
                                                 class={swatch.className}
                                                 role="option"
@@ -118,7 +122,7 @@
                                                 data-index={swatch.index}
                                                 onclick={handleSwatchClick}
                                             >
-                                                <span class="slds-swatch" style={swatch.style}>
+                                                <span class="slds-swatch fgridColorPicker__chip" style={swatch.style}>
                                                     <span class="slds-assistive-text">{swatch.color}</span>
                                                 </span>
                                             </a>
@@ -140,13 +144,13 @@
                                         Use arrow keys to select a saturation and brightness, on an x and y axis.
                                     </p>
                                     <div
-                                        class="slds-color-picker__custom-range"
+                                        class="slds-color-picker__custom-range fgridColorPicker__range"
                                         style={rangeStyle}
                                         onpointerdown={handleRangePointerDown}
                                     >
                                         <button
                                             type="button"
-                                            class="slds-color-picker__range-indicator"
+                                            class="slds-color-picker__range-indicator fgridColorPicker__indicator"
                                             style={indicatorStyle}
                                             aria-live="assertive"
                                             aria-atomic="true"

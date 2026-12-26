@@ -295,8 +295,8 @@ export default class FgridColorPicker extends LightningElement {
             selected: index === selected ? "true" : "false",
             className:
                 index === selected
-                    ? "slds-color-picker__swatch-trigger fgridColorPicker__selected"
-                    : "slds-color-picker__swatch-trigger",
+                    ? "slds-color-picker__swatch-trigger fgridColorPicker__swatchTrigger fgridColorPicker__selected"
+                    : "slds-color-picker__swatch-trigger fgridColorPicker__swatchTrigger",
             tabIndex: index === focus ? "0" : "-1"
         }));
     }

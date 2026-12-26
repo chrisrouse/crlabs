@@ -6,7 +6,7 @@ the `screen-flow/flow-grid` branch. Everything below is deployed to the **Previe
 repo and now sit under `screen-flow/flow-grid/`.
 
 Local checks: **727 Jest tests** (2026-12-26), 69 Flow Grid Apex tests passing in the org, ESLint and Prettier clean, full-package deploy
-succeeds. The SLDS linter (2.0.0) reports **0 errors and 66 warnings** (2026-12-26),
+succeeds. The SLDS linter (2.0.0) reports **0 errors and 55 warnings** (2026-12-26),
 down from 227. Every hardcoded color now goes through a hook, with the old value as
 the fallback (the filter dialog's #080707 backdrop has no hook and stays). Choices,
 picked by Chris from the side-by-side preview (`docs/flowgrid-color-preview.html`,
@@ -14,9 +14,13 @@ local only): semantic hooks for text, dividers (`border-1`, a bit darker than th
 #e5e5e5) and error text (`error-1`, the SLDS 2 pink-red); `info-base-*` for the filter
 pills so they stay pale blue; `warning-base-90` for the preview banner border so it
 stays soft. **Colors deployed 2026-12-26, CONFIRMED BY CHRIS IN THE ORG 2026-12-26.** What remains: 55
-layout values with no hook (100%, fixed rem widths, 1px offsets), 10 overrides of SLDS
-classes (mostly the color picker blueprint we render ourselves) and one `--slds-c-`
-custom property.
+layout values with no hook (100%, fixed rem widths, 1px offsets), left by decision.
+**The 10 SLDS class overrides are gone (deployed 2026-12-26, color picker
+CONFIRMED UNCHANGED BY CHRIS 2026-12-26):** the color picker keeps every blueprint class and carries a `fgridColorPicker__*`
+class beside each one it styles, and its CSS targets only ours. The one `--slds-c-`
+custom property, `--slds-c-listbox-option-spacing-inline-start`, was removed: it exists
+in neither the SLDS stylesheet nor the base component source, so it never did
+anything (see 3.1).
 
 ---
 
@@ -3190,9 +3194,10 @@ inline editing builds.
 
 The flow picker's dropdown has a left gutter that `lightning-combobox` reserves
 for its selected-check icon, inside its shadow DOM. A styling hook
-(`--slds-c-listbox-option-spacing-inline-start`) is set but base components do not
-guarantee honouring it. If it still looks indented, the fix is a custom listbox
-rather than `lightning-combobox`.
+(`--slds-c-listbox-option-spacing-inline-start`) was set but does not exist, and was
+removed 2026-12-26. Chris passed the padding as reasonable in the first-pass check.
+If it ever needs to change, the fix is a custom listbox rather than
+`lightning-combobox`.
 
 ### 3.2 Grid Studio modal — canvas bleed-through — FIXED 2026-09-05
 

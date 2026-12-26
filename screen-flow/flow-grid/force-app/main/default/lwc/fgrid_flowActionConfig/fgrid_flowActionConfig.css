@@ -10,11 +10,6 @@
     margin: 0 0 var(--slds-g-spacing-2, 0.5rem);
 }
 
-/* Reclaims the option gutter lightning-combobox reserves for its check icon. */
-.flowconfig__list {
-    --slds-c-listbox-option-spacing-inline-start: 0.5rem;
-}
-
 /* The link sits under the flow picker, its icon in the link's color. */
 .flowconfig__open {
     display: inline-flex;

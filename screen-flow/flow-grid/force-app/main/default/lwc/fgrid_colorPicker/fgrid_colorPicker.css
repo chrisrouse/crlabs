@@ -8,7 +8,7 @@
     align-items: center;
 }
 
-.slds-color-picker__summary .slds-form-element__control {
+.fgridColorPicker__control {
     display: flex;
     align-items: center;
 }
@@ -26,17 +26,17 @@
         var(--slds-g-color-surface-1, #fff);
 }
 
-.slds-color-picker__summary-input {
+.fgridColorPicker__summaryInput {
     margin-left: var(--slds-g-spacing-1, 0.25rem);
 }
 
-.slds-color-picker__summary-input .slds-input {
+.fgridColorPicker__summaryField {
     width: 6rem;
 }
 
 /* The blueprint's own popover width, but in the page flow: it opens under
    the swatch and pushes what follows down, rather than floating. */
-.slds-color-picker__selector {
+.fgridColorPicker__selector {
     width: 14rem;
     max-width: 100%;
 }
@@ -54,25 +54,25 @@
     padding: var(--slds-g-spacing-1, 0.25rem);
 }
 
-.fgridColorPicker__swatches .slds-color-picker__swatch {
+.fgridColorPicker__swatch {
     margin: 0;
 }
 
-.slds-color-picker__swatch-trigger,
-.slds-tabs_default__link {
+.fgridColorPicker__swatchTrigger,
+.fgridColorPicker__tab {
     cursor: pointer;
 }
 
 /* SLDS has no selected state for a swatch; this ring marks the current
    one, in the focus blue the blueprint uses for its focus shadow. */
-.fgridColorPicker__selected .slds-swatch {
+.fgridColorPicker__selected .fgridColorPicker__chip {
     box-shadow:
         0 0 0 2px var(--slds-g-color-surface-1, #ffffff),
         0 0 0 4px var(--slds-g-color-border-accent-1, #0176d3);
 }
 
 /* The range takes a drag; without this a touch drag scrolls the page. */
-.slds-color-picker__custom-range {
+.fgridColorPicker__range {
     touch-action: none;
     cursor: crosshair;
 }
@@ -80,7 +80,7 @@
 /* The blueprint's indicator is a ring. As a <button> it also gets the
    browser's button background and padding, which the blueprint's CSS does
    not reset, and draws as a filled oval. */
-.slds-color-picker__range-indicator {
+.fgridColorPicker__indicator {
     background: transparent;
     padding: 0;
 }
