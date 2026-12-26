@@ -125,8 +125,8 @@ Open the smoke flow — now tracked at `force-app/main/default/flows/FlowGrid_Sm
       **Verified 2026-08-25**, after fixing `event.detail.status` (the handler was
       reading `flowStatus`, so it never closed and the interview restarted,
       discarding the edits).
-- [ ] `outputEditedRecords` / `editedCount` reflect it — not yet checked in the
-      debug panel
+- [x] `outputEditedRecords` / `editedCount` reflect it in the debug panel —
+      CONFIRMED BY CHRIS 2026-12-26
 - [x] Cancel the modal instead: confirm nothing changes and no edit is recorded (Chris, 2026-12-26)
 - [x] Finish without changing anything: confirm it does **not** appear in (Chris, 2026-12-26)
       `outputEditedRecords` (the value-comparison path)
@@ -424,9 +424,9 @@ Everything else in §1 has either been verified or closed by decision. These hav
       blank operator is kept in the config but ignored by the match. **Check:**
       pick "is blank" on a text, number and date condition; the value greys out
       and switching back re-enables it.
-- [ ] **Percent fields**, display and edit. §2.5 gap 6. **Rebuilt 2026-12-26,
-      deployed to the Preview Org; EDITING AND SAVING CONFIRMED BY CHRIS
-      2026-12-26** (blank, filter and alignment not yet reported). Chris: a record page
+- [x] **Percent fields**, display and edit. §2.5 gap 6. **Rebuilt 2026-12-26,
+      deployed to the Preview Org; CONFIRMED BY CHRIS 2026-12-26** (editing and
+      saving, then "percent is right" for the rest of the check list). Chris: a record page
       edits 67% as 67, the grid's editor showed 0.67. Percent columns now render
       as our own `fgridPercent` type (`percent-fixed` in both the display and the
       `lightning-input` editor), so the row holds the stored 67 and nothing is
