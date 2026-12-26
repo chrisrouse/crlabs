@@ -1474,7 +1474,9 @@ picture and no link. Measured with anonymous Apex: the value is
   text fields of the Flow Grid Link Test Account, Rich Text included. The
   smoke flow's v59 was edited for it (Get Accounts filtered to Website not
   blank, 19 records; Site, Text Area, Long Text and Rich Text columns, links
-  on for all but Rich Text). The repo's copy of that flow predates it.
+  on for all but Rich Text). The repo's copy was synced from the org's v60
+  (Chris's draft, Open Links in the Same Tab on) 2026-12-26, with its status
+  kept Active so a deploy still gives a runnable smoke test.
 
 #### 4. Also still open
 

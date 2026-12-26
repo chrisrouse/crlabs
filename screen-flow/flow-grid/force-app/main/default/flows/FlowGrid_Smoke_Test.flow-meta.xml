@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Flow xmlns="http://soap.sforce.com/2006/04/metadata">
     <apiVersion>67.0</apiVersion>
+    <areMetricsLoggedToDataCloud>false</areMetricsLoggedToDataCloud>
     <collectionProcessors>
         <name>energy</name>
         <elementSubtype>FilterCollectionProcessor</elementSubtype>
@@ -85,6 +86,7 @@
                         <typeValue>Account</typeValue>
                     </dataTypeMappings>
                     <extensionName>c:fgrid_flowGrid</extensionName>
+                    <fieldText>FlowGrid</fieldText>
                     <fieldType>ComponentInstance</fieldType>
                     <inputParameters>
                         <name>selectionMode</name>
@@ -233,7 +235,7 @@
                     <inputParameters>
                         <name>columnFields</name>
                         <value>
-                            <stringValue>[&quot;Name&quot;,&quot;Industry&quot;,&quot;Description&quot;,&quot;Type&quot;,&quot;SLA__c&quot;]</stringValue>
+                            <stringValue>[&quot;Name&quot;,&quot;Industry&quot;,&quot;Description&quot;,&quot;Type&quot;,&quot;SLA__c&quot;,&quot;Image_URL__c&quot;,&quot;PhotoUrl&quot;,&quot;Search_URL_Formula__c&quot;,&quot;Website&quot;,&quot;Record_Link__c&quot;,&quot;Website_Link__c&quot;]</stringValue>
                         </value>
                     </inputParameters>
                     <inputParameters>
@@ -263,7 +265,7 @@
                     <inputParameters>
                         <name>columnConfig</name>
                         <value>
-                            <stringValue>{&quot;Industry&quot;:{&quot;edit&quot;:true},&quot;SLA__c&quot;:{&quot;edit&quot;:true},&quot;Type&quot;:{&quot;edit&quot;:true}}</stringValue>
+                            <stringValue>{&quot;Industry&quot;:{&quot;edit&quot;:true},&quot;SLA__c&quot;:{&quot;edit&quot;:true},&quot;Type&quot;:{&quot;edit&quot;:true},&quot;Description&quot;:{&quot;linkify&quot;:true}}</stringValue>
                         </value>
                     </inputParameters>
                     <inputParameters>
@@ -278,9 +280,29 @@
                             <stringValue>PerRow</stringValue>
                         </value>
                     </inputParameters>
+                    <inputParameters>
+                        <name>hideNameFieldLink</name>
+                        <value>
+                            <booleanValue>true</booleanValue>
+                        </value>
+                    </inputParameters>
+                    <inputParameters>
+                        <name>openLinkInSameTab</name>
+                        <value>
+                            <booleanValue>true</booleanValue>
+                        </value>
+                    </inputParameters>
                     <inputsOnNextNavToAssocScrn>UseStoredValues</inputsOnNextNavToAssocScrn>
                     <isRequired>true</isRequired>
                     <storeOutputAutomatically>true</storeOutputAutomatically>
+                    <styleProperties>
+                        <verticalAlignment>
+                            <stringValue>top</stringValue>
+                        </verticalAlignment>
+                        <width>
+                            <stringValue>12</stringValue>
+                        </width>
+                    </styleProperties>
                 </fields>
                 <inputParameters>
                     <name>width</name>
@@ -292,6 +314,14 @@
             </fields>
             <isRequired>false</isRequired>
             <regionContainerType>SectionWithoutHeader</regionContainerType>
+            <styleProperties>
+                <verticalAlignment>
+                    <stringValue>top</stringValue>
+                </verticalAlignment>
+                <width>
+                    <stringValue>12</stringValue>
+                </width>
+            </styleProperties>
         </fields>
         <fields>
             <name>Show_Grid_Section2</name>
@@ -309,11 +339,27 @@
             </fields>
             <isRequired>false</isRequired>
             <regionContainerType>SectionWithoutHeader</regionContainerType>
+            <styleProperties>
+                <verticalAlignment>
+                    <stringValue>top</stringValue>
+                </verticalAlignment>
+                <width>
+                    <stringValue>12</stringValue>
+                </width>
+            </styleProperties>
         </fields>
         <fields>
             <name>edits</name>
             <fieldText>&lt;p&gt;REMAINING&lt;/p&gt;&lt;p&gt;{!FlowGrid.outputRemainingRecords}&lt;/p&gt;&lt;p&gt;&lt;br&gt;&lt;/p&gt;&lt;p&gt;----&lt;/p&gt;&lt;p&gt;REMOVED&lt;/p&gt;&lt;p&gt;&lt;br&gt;&lt;/p&gt;&lt;p&gt;{!FlowGrid.removedCount}&lt;/p&gt;&lt;p&gt;&lt;br&gt;&lt;/p&gt;&lt;p&gt;{!FlowGrid.outputRemovedRecords}&lt;/p&gt;&lt;p&gt;&lt;br&gt;&lt;/p&gt;</fieldText>
             <fieldType>DisplayText</fieldType>
+            <styleProperties>
+                <verticalAlignment>
+                    <stringValue>top</stringValue>
+                </verticalAlignment>
+                <width>
+                    <stringValue>12</stringValue>
+                </width>
+            </styleProperties>
         </fields>
         <showFooter>true</showFooter>
         <showHeader>true</showHeader>
