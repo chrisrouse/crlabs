@@ -50,6 +50,8 @@ import richTextDisplay from "./richTextDisplay.html";
 import imageDisplay from "./imageDisplay.html";
 import timeDisplay from "./timeDisplay.html";
 import timeEdit from "./timeEdit.html";
+import percentDisplay from "./percentDisplay.html";
+import percentEdit from "./percentEdit.html";
 import progressRingDisplay from "./progressRingDisplay.html";
 import { LONG_TEXT_COMMIT_EVENT, openLongTextEditor } from "c/fgrid_longTextEditors";
 
@@ -280,6 +282,14 @@ export default class FgridCustomDatatable extends LightningDatatable {
                 "headY",
                 "fillStyle"
             ]
+        },
+        // A Percent field edited as the number it stores (67 for 67%). See
+        // percentDisplay.html for why the standard `percent` type is not used.
+        fgridPercent: {
+            template: percentDisplay,
+            editTemplate: percentEdit,
+            standardCellLayout: true,
+            typeAttributes: ["minimumIntegerDigits", "minimumFractionDigits", "maximumFractionDigits", "step"]
         },
         fgridTime: {
             template: timeDisplay,

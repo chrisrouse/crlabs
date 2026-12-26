@@ -5,7 +5,7 @@ the `screen-flow/flow-grid` branch. Everything below is deployed to the **Previe
 (`chris-b4pw@force.com`). Paths written `flowgrid/...` further down are from the old
 repo and now sit under `screen-flow/flow-grid/`.
 
-Local checks: **717 Jest tests** (2026-12-26), 69 Flow Grid Apex tests passing in the org, ESLint and Prettier clean, full-package deploy
+Local checks: **719 Jest tests** (2026-12-26), 69 Flow Grid Apex tests passing in the org, ESLint and Prettier clean, full-package deploy
 succeeds. The SLDS linter reports **0 errors and 127 warnings**, all of them
 pre-existing hardcoded colours and spacing — 55 in `fgrid_flowGridStudio.css`, 34 in
 `fgrid_flowGrid.css`, and 70 auto-fixable with `--fix`. Nothing added since
@@ -415,7 +415,21 @@ Everything else in §1 has either been verified or closed by decision. These hav
 - [ ] **Recalculate the incoming collection mid-edit** and confirm unsaved edits are
       discarded — the §2.6 rule. Now narrowed to the columns in use, so a change to an
       unshown field should NOT discard them.
-- [ ] **Percent fields**, display and edit. §2.5 gap 6.
+- [ ] **Percent fields**, display and edit. §2.5 gap 6. **Rebuilt 2026-12-26,
+      deployed to the Preview Org; SAVING CONFIRMED BY CHRIS 2026-12-26** (the
+      rest of the Check list below is not yet reported). Chris: a record page
+      edits 67% as 67, the grid's editor showed 0.67. Percent columns now render
+      as our own `fgridPercent` type (`percent-fixed` in both the display and the
+      `lightning-input` editor), so the row holds the stored 67 and nothing is
+      divided on the way in or multiplied on the way out. `percentToFraction` /
+      `fractionToPercent` are gone. Right-aligned unless an alignment is set;
+      editor step 0.01 unless one is set. **Found on the way, pre-existing:** a
+      runtime column filter compared the fraction, so "Percent greater than 50"
+      missed a 75% row; it now sees 75. Studio sample rows
+      are whole percents (11, 22, ...). **Check:** Percent Test shows 42% on Flow
+      Grid Link Test, edits as 42, saving 67 stores 67%, a blank stays blank, a
+      filter of greater than 50 keeps the right rows, and the column is
+      right-aligned.
 
 **Row numbers cannot be turned off on an editable grid — settled 2026-09-10**
 
@@ -1103,10 +1117,10 @@ since the alternative was an admin maintaining a Total that has to stay in step
 with the data.
 
 The value is therefore taken as-is and only clamped to 0-100. Note this is NOT
-the same as the datatable's own `percent` type, which wants a fraction and gets
-one through `percentToFraction`; the conversion is keyed on the type, so a gauge
-skips it. A Salesforce Percent field stores 25 for 25%, which is already what a
-gauge wants. There is a test saying so.
+the same as the datatable's own `percent` type, which wants a fraction. (Since
+2026-12-26 a Percent column does not use that type either; see §1.6.) A
+Salesforce Percent field stores 25 for 25%, which is already what a gauge wants.
+There is a test saying so.
 
 > **Design mockups deleted 2026-09-27.** Everything that was in `flowgrid/design/`
 > (the column-attributes, pagination, progress and Studio layout mockups) was

@@ -23,8 +23,6 @@ import {
     buildRows,
     imageOf,
     linkOf,
-    percentToFraction,
-    fractionToPercent,
     sortRows,
     BLANKS_FIRST_ACTION_NAME,
     PICKLIST_SELECTED_SUFFIX,
@@ -36,7 +34,8 @@ import {
     parseFieldList,
     ringArc,
     visibleColumns,
-    parseColumnConfig
+    parseColumnConfig,
+    PERCENT_TYPE
 } from "c/fgrid_gridModel";
 
 describe("a Hidden column", () => {
@@ -398,8 +397,7 @@ describe("conditional formatting reaches the rendered cell", () => {
     });
 
     it("compares a percent rule against the percent, as the admin typed it", () => {
-        // A percent column's value becomes a fraction for the datatable (25 ->
-        // 0.25) before rules run; the rule's 50 means 50%, not 50 whole.
+        // The rule's 50 means 50%, and the row holds the stored 25 for 25%.
         const columns = buildColumns(["Complete"], {
             Complete: {
                 type: "percent",
@@ -1655,19 +1653,43 @@ describe("rich text columns", () => {
     });
 });
 
-describe("percent scaling", () => {
+describe("percent columns", () => {
     const columns = buildColumns(["Margin"], { Margin: { type: "percent" } });
 
-    it("divides a stored percent for display", () => {
-        // Salesforce stores 25 for 25%; the datatable's percent type multiplies by
-        // 100 to render, so an unconverted 25 would show as 2500%.
-        const [row] = buildRows([{ Id: "a", Margin: 25 }], columns, "Id");
-        expect(row.Margin).toBe(0.25);
+    it("keeps the stored percent, so the editor shows 67 for 67% as a record page does", () => {
+        // The standard `percent` type needs 0.67, and its editor then shows 0.67.
+        const [row] = buildRows([{ Id: "a", Margin: 67 }], columns, "Id");
+        expect(row.Margin).toBe(67);
     });
 
-    it("round-trips through the display and back", () => {
-        expect(fractionToPercent(percentToFraction(25))).toBe(25);
-        expect(fractionToPercent(0.075)).toBeCloseTo(7.5);
+    it("renders through our percent cell, right-aligned like the other numbers", () => {
+        const [column] = columns;
+        expect(column.type).toBe(PERCENT_TYPE);
+        expect(column.cellAttributes.alignment).toBe("right");
+        // The standard editor's step; without one a decimal percent is invalid.
+        expect(column.typeAttributes.step).toBe(0.01);
+    });
+
+    it("keeps an alignment and step the admin set", () => {
+        const [column] = buildColumns(["Margin"], { Margin: { type: "percent", align: "center", step: 0.1 } });
+        expect(column.cellAttributes.alignment).toBe("center");
+        expect(column.typeAttributes.step).toBe(0.1);
+    });
+
+    it("filters as a number against the percent the user typed", () => {
+        const rows = buildRows(
+            [
+                { Id: "a", Margin: 25 },
+                { Id: "b", Margin: 75 }
+            ],
+            columns,
+            "Id"
+        );
+        expect(filterKindFor(columns[0])).toBe(FILTER_KIND.NUMBER);
+        const found = filterRows(rows, {
+            Margin: { kind: FILTER_KIND.NUMBER, operator: FILTER_OPERATOR.GREATER, value: 50 }
+        });
+        expect(found.map((row) => row.Id)).toEqual(["b"]);
     });
 
     it("leaves a blank percent alone rather than turning it into zero", () => {
@@ -1675,15 +1697,9 @@ describe("percent scaling", () => {
         expect(row.Margin).toBeNull();
     });
 
-    it("passes a non-numeric value through untouched", () => {
-        expect(percentToFraction("n/a")).toBe("n/a");
-        expect(fractionToPercent(undefined)).toBe(undefined);
-    });
-
-    it("does not touch a currency or number column", () => {
-        const money = buildColumns(["Amount"], { Amount: { type: "currency" } });
-        const [row] = buildRows([{ Id: "a", Amount: 25 }], money, "Id");
-        expect(row.Amount).toBe(25);
+    it("samples whole percents for the preview", () => {
+        const [row] = buildSampleRows(["Margin"], { Margin: { type: "percent" } }, 1);
+        expect(row.Margin).toBe(11);
     });
 });
 

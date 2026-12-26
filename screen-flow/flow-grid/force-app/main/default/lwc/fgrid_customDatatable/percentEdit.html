@@ -1,0 +1,18 @@
+<!-- Edits the whole percent, as a record page does: 67, not 0.67. Same inputs as
+     the datatable's own percent editor, except `percent-fixed` in place of
+     `percent`, and the same 0.01 step it defaults to.
+
+     data-inputable="true" is how the inline-edit machinery reads the committed
+     value. Load-bearing; see fgrid_customDatatable. -->
+<template>
+    <lightning-input
+        type="number"
+        formatter="percent-fixed"
+        label={columnLabel}
+        variant="label-hidden"
+        value={editedValue}
+        step={typeAttributes.step}
+        required={required}
+        data-inputable="true"
+    ></lightning-input>
+</template>

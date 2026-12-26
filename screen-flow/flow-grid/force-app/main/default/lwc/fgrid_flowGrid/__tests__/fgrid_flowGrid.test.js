@@ -1236,6 +1236,31 @@ describe("auto-saving edits", () => {
     });
 });
 
+describe("editing a percent", () => {
+    it("saves the whole percent the user typed, as a record page does", async () => {
+        // The editor shows 67 for 67%, so the draft is 67 and must not be scaled.
+        const element = build({
+            records: [{ Id: "001x000000000000", Name: "Acme", Margin__c: 25 }],
+            columnFields: '["Name","Margin__c"]',
+            columnConfig: '{"Margin__c":{"type":"percent","editable":true}}',
+            autoSaveEdits: true
+        });
+        await Promise.resolve();
+        const table = element.shadowRoot.querySelector("c-fgrid_custom-datatable");
+        const column = table.columns.find((candidate) => candidate.fieldName === "Margin__c");
+        expect(table.data[0].Margin__c).toBe(25);
+
+        table.dispatchEvent(
+            new CustomEvent("cellchange", {
+                detail: { draftValues: [{ Id: "001x000000000000", [column.columnKey]: "67" }] }
+            })
+        );
+        await Promise.resolve();
+
+        expect(element.outputEditedRecords[0].Margin__c).toBe("67");
+    });
+});
+
 describe("sort state is keyed by columnKey", () => {
     // The datatable identifies a column by columnKey once one exists, and echoes it
     // back on the sort event. Feeding `sorted-by` the fieldName instead meant it never

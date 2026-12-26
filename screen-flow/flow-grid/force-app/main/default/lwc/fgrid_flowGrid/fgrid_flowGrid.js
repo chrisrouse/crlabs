@@ -47,7 +47,6 @@ import {
     parseFieldList,
     parseColumnConfig,
     joinMultiPicklist,
-    fractionToPercent,
     filterKindFor,
     isFilterActive,
     describeFilter,
@@ -2788,11 +2787,6 @@ export default class FgridFlowGrid extends LightningElement {
         const multiFields = new Set(
             this.columns.filter((column) => column.fgridIsMultiPicklist).map((column) => column.fieldName)
         );
-        // A percent cell is edited as the fraction the datatable displays, so the
-        // draft comes back as 0.25 for 25%. Stored unconverted it would be 100x out.
-        const percentFields = new Set(
-            this.columns.filter((column) => column.type === "percent").map((column) => column.fieldName)
-        );
         const normalized = {};
         Object.keys(draft).forEach((key) => {
             // The key field and anything without a columnKey pass through unchanged.
@@ -2802,8 +2796,6 @@ export default class FgridFlowGrid extends LightningElement {
             }
             if (multiFields.has(field)) {
                 normalized[field] = joinMultiPicklist(draft[key]);
-            } else if (percentFields.has(field)) {
-                normalized[field] = fractionToPercent(draft[key]);
             } else {
                 normalized[field] = draft[key];
             }

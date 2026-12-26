@@ -1,0 +1,16 @@
+<!-- Shows the value as Salesforce stores a Percent field: 67 means 67%.
+
+     The standard `percent` type multiplies by 100, so the grid used to divide
+     every value first, and its editor then showed the fraction (0.67) where a
+     record page shows 67. `percent-fixed` reads the whole number instead, and
+     the edit cell uses the same formatter, so display, editor and saved value
+     are all one scale. -->
+<template>
+    <lightning-formatted-number
+        value={value}
+        format-style="percent-fixed"
+        minimum-integer-digits={typeAttributes.minimumIntegerDigits}
+        minimum-fraction-digits={typeAttributes.minimumFractionDigits}
+        maximum-fraction-digits={typeAttributes.maximumFractionDigits}
+    ></lightning-formatted-number>
+</template>

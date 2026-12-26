@@ -178,6 +178,9 @@ export const PROGRESS_SUFFIX = "__fgridProgress";
 /** The displays that draw a gauge, whose color goes on the fill. */
 const GAUGE_TYPES = ["fgridProgressBar", "fgridProgressRing", "fgridProgressCircle"];
 
+/** The datatable type a Percent column renders as; see buildColumns. */
+export const PERCENT_TYPE = "fgridPercent";
+
 /** 100% as a path rather than a <circle>, so the template has no branch. Two
  *  half-arcs, because an arc whose ends meet is not drawn at all. */
 const FULL_RING_PATH = "M 1 0 A 1 1 0 1 1 -1 0 A 1 1 0 1 1 1 0 Z";
@@ -279,29 +282,6 @@ export function picklistValuesFor(fieldValues, controllerField, controllingValue
     return fieldValues.values
         .filter((entry) => Array.isArray(entry.validFor) && entry.validFor.includes(index))
         .map((entry) => ({ label: entry.label, value: entry.value }));
-}
-
-/**
- * Salesforce stores a Percent field as whole percent — 25 means 25% — while the
- * datatable's `percent` type multiplies by 100 to display. Left alone, a stored 25
- * renders as "2500%".
- *
- * So the value is divided on the way in and multiplied on the way back out, which is
- * what the component this replaces does. Exported so the runtime can reverse it when
- * an edit is saved.
- */
-export const PERCENT_DISPLAY_DIVISOR = 100;
-
-/** Converts a stored percent to the fraction the datatable renders. */
-export function percentToFraction(value) {
-    const number = Number(value);
-    return Number.isFinite(number) ? number / PERCENT_DISPLAY_DIVISOR : value;
-}
-
-/** Converts an edited fraction back to the whole percent the field stores. */
-export function fractionToPercent(value) {
-    const number = Number(value);
-    return Number.isFinite(number) ? number * PERCENT_DISPLAY_DIVISOR : value;
 }
 
 /** Separator Salesforce uses inside a multi-select picklist value. */
@@ -1029,11 +1009,8 @@ export function buildColumns(fields, config = {}, options = {}) {
         // resolved once here; only the value, its label and the fill width
         // change per row, and those are carried as row fields below.
         //
-        // The value is NOT converted to a fraction the way the datatable's
-        // `percent` type needs. A Salesforce Percent field stores 25 for 25%,
-        // which is already what a progress bar wants -- and the conversion in
-        // buildRows is keyed on `type === "percent"`, so this display skips it
-        // by construction. Worth knowing before renaming either type.
+        // The value is the whole percent a Salesforce Percent field stores (25
+        // for 25%), which is already what a progress bar wants.
         if (column.type === "fgridProgressBar") {
             const thickness = attributes.progressThickness || "medium";
             const rounded = attributes.progressShape === "circular" ? " slds-progress-bar_circular" : "";
@@ -1125,6 +1102,17 @@ export function buildColumns(fields, config = {}, options = {}) {
                 column.type = "fgridLongText";
             }
         }
+        // PERCENT. Salesforce stores 67 for 67%, and the standard `percent` type
+        // wants 0.67: it multiplies to display, and its editor shows the fraction.
+        // Our type reads the stored number as is (percent-fixed), so nothing is
+        // converted on the way in or out, and rules, filters and search all see
+        // the 67 an admin or user would type. Right-aligned, as the standard
+        // number types are; the editor keeps the standard 0.01 step.
+        if (column.type === "percent") {
+            column.type = PERCENT_TYPE;
+            typeAttributes.step = typeAttributes.step ?? 0.01;
+            column.cellAttributes = { alignment: "right", ...(column.cellAttributes || {}) };
+        }
         if (Object.keys(typeAttributes).length) {
             column.typeAttributes = typeAttributes;
         }
@@ -1203,7 +1191,6 @@ export function buildRows(records, columns, keyField = "Id", picklistContext = n
     // treating each row as changed on re-render.
     const optionCache = new Map();
     const lookupColumns = (columns || []).filter((column) => column.type === "fgridLookup");
-    const percentColumns = (columns || []).filter((column) => column.type === "percent");
     const richTextColumns = (columns || []).filter((column) => column.type === "fgridRichText");
 
     return records.map((record, index) => {
@@ -1230,17 +1217,6 @@ export function buildRows(records, columns, keyField = "Id", picklistContext = n
                 row[column.fgridTextField] = link.label;
             } else if (column.fgridLinkFor && row.Id) {
                 row[column.fgridLinkFor + LINK_SUFFIX] = `/${row.Id}`;
-            }
-        });
-
-        // The stored percent (25 for 25%) is kept for the rules below: an
-        // admin's "less than 50" means 50%, and the fraction would be 0.25.
-        const storedPercents = {};
-        percentColumns.forEach((column) => {
-            const value = row[column.fieldName];
-            if (value !== null && value !== undefined && value !== "") {
-                storedPercents[column.fieldName] = value;
-                row[column.fieldName] = percentToFraction(value);
             }
         });
 
@@ -1349,11 +1325,9 @@ export function buildRows(records, columns, keyField = "Id", picklistContext = n
 
         // LAST, because a rule reads the row and everything above is still
         // filling it -- a lookup has to be labelled before a condition can be
-        // asked about it. A percent is the exception: rules read the stored
-        // value saved above, not the fraction the datatable displays.
-        const ruleRow = Object.keys(storedPercents).length ? { ...row, ...storedPercents } : row;
+        // asked about it.
         formatColumns.forEach((column) => {
-            const matched = matchFormatRule(column.fgridFormatRules, ruleRow, matchesFilter);
+            const matched = matchFormatRule(column.fgridFormatRules, row, matchesFilter);
             if (column.fgridGaugeRules) {
                 writeGaugeFill(row, column, matched?.color || column.fgridGaugeColor);
                 return;
@@ -1616,7 +1590,8 @@ function sampleValue(type, field, index) {
         case "number":
             return (index + 1) * 7;
         case "percent":
-            return ((index + 1) * 11) / 100;
+            // Whole percent, as the field stores it: 11 is 11%.
+            return (index + 1) * 11;
         case "boolean":
             return index % 2 === 0;
         case "date":
@@ -1837,7 +1812,7 @@ export function filterKindFor(column) {
     if (type === "date" || type === "date-local") {
         return FILTER_KIND.DATE;
     }
-    if (type === "currency" || type === "number" || type === "percent") {
+    if (type === "currency" || type === "number" || type === "percent" || type === PERCENT_TYPE) {
         return FILTER_KIND.NUMBER;
     }
     if (type === "boolean") {
