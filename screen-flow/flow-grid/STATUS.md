@@ -416,8 +416,8 @@ Everything else in §1 has either been verified or closed by decision. These hav
       discarded — the §2.6 rule. Now narrowed to the columns in use, so a change to an
       unshown field should NOT discard them.
 - [ ] **Percent fields**, display and edit. §2.5 gap 6. **Rebuilt 2026-12-26,
-      deployed to the Preview Org; SAVING CONFIRMED BY CHRIS 2026-12-26** (the
-      rest of the Check list below is not yet reported). Chris: a record page
+      deployed to the Preview Org; EDITING AND SAVING CONFIRMED BY CHRIS
+      2026-12-26** (blank, filter and alignment not yet reported). Chris: a record page
       edits 67% as 67, the grid's editor showed 0.67. Percent columns now render
       as our own `fgridPercent` type (`percent-fixed` in both the display and the
       `lightning-input` editor), so the row holds the stored 67 and nothing is
