@@ -5,7 +5,7 @@ the `screen-flow/flow-grid` branch. Everything below is deployed to the **Previe
 (`chris-b4pw@force.com`). Paths written `flowgrid/...` further down are from the old
 repo and now sit under `screen-flow/flow-grid/`.
 
-Local checks: **707 Jest tests** (2026-12-26), 69 Flow Grid Apex tests passing in the org, ESLint and Prettier clean, full-package deploy
+Local checks: **714 Jest tests** (2026-12-26), 69 Flow Grid Apex tests passing in the org, ESLint and Prettier clean, full-package deploy
 succeeds. The SLDS linter reports **0 errors and 127 warnings**, all of them
 pre-existing hardcoded colours and spacing — 55 in `fgrid_flowGridStudio.css`, 34 in
 `fgrid_flowGrid.css`, and 70 auto-fixable with `--fix`. Nothing added since
@@ -1323,6 +1323,28 @@ signature.
   filter. Match Case changes only text filters (matchesTextFilter), so the
   note now hides on picklist, date, number and checkbox columns
   (`showMatchCaseNote`).
+
+- **Undo for removed rows -- DECIDED and CONFIRMED BY CHRIS 2026-12-26.** Remove took a row out at once with no way back short of restarting
+  the flow. Chris chose Undo over a confirmation prompt (which would cost a
+  click every time, and lightning/confirm is not documented for LWR). A line
+  reads "N rows removed." with Undo (the last one) and, from two rows,
+  Restore All. It sits directly under the table, where the datatable's
+  Cancel/Save bar appears, so everything a user might take back is in one
+  place (Chris's choice over the header count or above the table; Undo cannot
+  go inside that bar, which the datatable draws). Pagination moved out of the
+  rows branch with it, so the line stays when every row is removed. A restored row comes back with its edits, unselected,
+  and still actioned. Restoring clears the cap warning. A record a row action
+  flow deleted is never offered: it is gone from Salesforce
+  (`_undoableRemovedKeys` holds only the Remove action's rows).
+  **Found on the way, pre-existing -- FIXED, CONFIRMED BY CHRIS 2026-12-26:** removing an edited row did not republish `outputEditedRecords`, so
+  it stayed reported as edited until the next edit, though `editedRecords`
+  itself leaves removed rows out. Chris then hit the unsaved half: edit a
+  row, remove it, and the Save bar still held the edit for a row no longer in
+  the grid. Now Remove sets a row's unsaved edit aside (`_parkedDrafts`) and
+  republishes the edited output; Undo puts both back. Cancel and a
+  recalculated collection discard the set-aside edits too, so Undo cannot
+  bring back an edit already thrown away. A record a launched flow deleted
+  has its unsaved edit dropped for good.
 
 - **Edit pencil reads on a filled cell -- FIXED, CONFIRMED BY CHRIS
   2026-12-26.** Chris saw the datatable's blue pencil on a red "Hot" cell and

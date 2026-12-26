@@ -768,6 +768,21 @@ describe("row-action outcomes are toasts, not banners", () => {
         expect(seen[0].label).toBe("The selected record was deleted.");
     });
 
+    it("offers no Undo for a record the flow deleted", async () => {
+        // It is gone from Salesforce; putting it back would show a row that does not exist.
+        getRecordsByIds.mockResolvedValueOnce([{ ...target }]).mockResolvedValue([]);
+        stubFlowModal({ status: "FINISHED", outputVariables: [] });
+        const element = build_();
+
+        clickAction(element);
+        await settle();
+        await settle();
+
+        expect(element.removedCount).toBe(1);
+        const labels = [...element.shadowRoot.querySelectorAll("lightning-button")].map((button) => button.label);
+        expect(labels).not.toContain("Undo");
+    });
+
     it("marks the failing row for every failure, not just the stale one", async () => {
         // `_flowRecord` was nulled as soon as `open()` resolved, and the row error
         // keys off it, so a flow ERROR marked no row at all. Still worth asserting
@@ -1979,6 +1994,135 @@ describe("the removal cap explains itself", () => {
         await removeRow(element, all[2]);
         expect(element.shadowRoot.textContent).toContain("You can only remove 2 rows at once.");
         expect(element.removedCount).toBe(2);
+    });
+
+    function buttonLabeled(element, label) {
+        return [...element.shadowRoot.querySelectorAll("lightning-button")].find((button) => button.label === label);
+    }
+
+    it("puts the last removed row back with Undo, and all of them with Restore All", async () => {
+        const all = records(4);
+        const element = build({ records: all, rowActionType: "Remove" });
+        await Promise.resolve();
+        const table = () => element.shadowRoot.querySelector("c-fgrid_custom-datatable");
+        expect(buttonLabeled(element, "Undo")).toBeUndefined();
+
+        await removeRow(element, all[0]);
+        expect(element.shadowRoot.textContent).toContain("1 row removed.");
+        expect(buttonLabeled(element, "Restore All")).toBeUndefined();
+        await removeRow(element, all[1]);
+        await removeRow(element, all[2]);
+        expect(element.shadowRoot.textContent).toContain("3 rows removed.");
+
+        buttonLabeled(element, "Undo").click();
+        await Promise.resolve();
+        expect(element.removedCount).toBe(2);
+        expect(element.outputRemovedRecords.map((r) => r.Id)).toEqual([all[0].Id, all[1].Id]);
+        expect(table().data.map((r) => r.Id)).toContain(all[2].Id);
+
+        buttonLabeled(element, "Restore All").click();
+        await Promise.resolve();
+        expect(element.removedCount).toBe(0);
+        expect(element.outputRemainingRecords).toHaveLength(4);
+        expect(table().data).toHaveLength(4);
+        expect(buttonLabeled(element, "Undo")).toBeUndefined();
+    });
+
+    it("sets a removed row's unsaved edit aside, and brings it back with Undo", async () => {
+        const all = records(3);
+        const element = build({ records: all, rowActionType: "Remove" });
+        await Promise.resolve();
+        const table = () => element.shadowRoot.querySelector("c-fgrid_custom-datatable");
+        const cellChange = (draftValues) => {
+            table().dispatchEvent(new CustomEvent("cellchange", { detail: { draftValues } }));
+            return Promise.resolve();
+        };
+
+        await cellChange([{ Id: all[0].Id, Name: "Edited" }]);
+        await cellChange([{ Id: all[1].Id, Name: "Kept" }]);
+        await removeRow(element, all[0]);
+        // The Save bar holds only the row still in the grid.
+        expect(table().draftValues).toEqual([{ Id: all[1].Id, Name: "Kept" }]);
+
+        buttonLabeled(element, "Undo").click();
+        await Promise.resolve();
+        expect(table().draftValues).toEqual([
+            { Id: all[1].Id, Name: "Kept" },
+            { Id: all[0].Id, Name: "Edited" }
+        ]);
+    });
+
+    it("does not bring back an edit Cancel discarded", async () => {
+        const all = records(2);
+        const element = build({ records: all, rowActionType: "Remove" });
+        await Promise.resolve();
+        const table = () => element.shadowRoot.querySelector("c-fgrid_custom-datatable");
+
+        table().dispatchEvent(
+            new CustomEvent("cellchange", { detail: { draftValues: [{ Id: all[0].Id, Name: "Edited" }] } })
+        );
+        await removeRow(element, all[0]);
+        table().dispatchEvent(new CustomEvent("cancel"));
+        buttonLabeled(element, "Undo").click();
+        await Promise.resolve();
+
+        expect(table().draftValues).toEqual([]);
+    });
+
+    it("stops reporting a saved edit once its row is removed, and reports it again after Undo", async () => {
+        const all = records(2);
+        const element = build({ records: all, rowActionType: "Remove" });
+        await Promise.resolve();
+        const table = () => element.shadowRoot.querySelector("c-fgrid_custom-datatable");
+
+        table().dispatchEvent(
+            new CustomEvent("save", { detail: { draftValues: [{ Id: all[0].Id, Name: "Edited" }] } })
+        );
+        await Promise.resolve();
+        expect(element.editedCount).toBe(1);
+
+        await removeRow(element, all[0]);
+        expect(element.editedCount).toBe(0);
+        expect(element.outputEditedRecords).toEqual([]);
+
+        buttonLabeled(element, "Undo").click();
+        await Promise.resolve();
+        expect(element.editedCount).toBe(1);
+        expect(element.outputEditedRecords[0].Name).toBe("Edited");
+    });
+
+    it("keeps Undo under the table, and keeps it when every row is gone", async () => {
+        const all = records(2);
+        const element = build({ records: all, rowActionType: "Remove" });
+        await Promise.resolve();
+
+        await removeRow(element, all[0]);
+        const wrapper = element.shadowRoot.querySelector(".grid__wrapper");
+        const undo = buttonLabeled(element, "Undo");
+        // After the table in document order, where the Cancel/Save bar appears.
+        expect(wrapper.compareDocumentPosition(undo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+        await removeRow(element, all[1]);
+        expect(element.shadowRoot.textContent).toContain("No records to display.");
+        buttonLabeled(element, "Restore All").click();
+        await Promise.resolve();
+        expect(element.shadowRoot.querySelector("c-fgrid_custom-datatable").data).toHaveLength(2);
+    });
+
+    it("clears the cap warning when Undo makes room", async () => {
+        const all = records(3);
+        const element = build({ records: all, rowActionType: "Remove", maxRemovedRows: 1 });
+        await Promise.resolve();
+
+        await removeRow(element, all[0]);
+        await removeRow(element, all[1]);
+        expect(element.shadowRoot.textContent).toContain("You can only remove 1 row at once.");
+
+        buttonLabeled(element, "Undo").click();
+        await Promise.resolve();
+        expect(element.shadowRoot.textContent).not.toContain("You can only remove");
+        await removeRow(element, all[1]);
+        expect(element.outputRemovedRecords.map((r) => r.Id)).toEqual([all[1].Id]);
     });
 
     it("uses the singular for a cap of one", async () => {

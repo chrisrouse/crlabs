@@ -422,6 +422,18 @@ export default class FgridFlowGrid extends LightningElement {
     _page = 1;
     /** Keys of rows the user removed with the Remove row action. */
     _removedKeys = [];
+    /**
+     * The rows Undo can put back, in the order they were removed. Only the
+     * Remove action's: a record a row action flow deleted is in _removedKeys
+     * too, and is gone from Salesforce, so restoring it would offer a row
+     * that no longer exists.
+     */
+    _undoableRemovedKeys = [];
+    /**
+     * Unsaved edits of removed rows, by key, set aside so the Save bar never
+     * holds an edit to a row that is not in the grid. Undo puts them back.
+     */
+    _parkedDrafts = {};
     _removalBlockedMessage = null;
 
     /** Field patches applied by the row-action flow, keyed by keyField. */
@@ -1726,6 +1738,55 @@ export default class FgridFlowGrid extends LightningElement {
         return Boolean(this._removalBlockedMessage);
     }
 
+    get hasUndoableRemovals() {
+        return this._undoableRemovedKeys.length > 0;
+    }
+
+    get removedRowsMessage() {
+        const count = this._undoableRemovedKeys.length;
+        return `${count} ${count === 1 ? "row" : "rows"} removed.`;
+    }
+
+    get canRestoreAllRemoved() {
+        return this._undoableRemovedKeys.length > 1;
+    }
+
+    /** Puts back the row removed last. */
+    handleUndoRemove() {
+        this.restoreRemoved(this._undoableRemovedKeys.slice(-1));
+    }
+
+    handleRestoreAllRemoved() {
+        this.restoreRemoved(this._undoableRemovedKeys);
+    }
+
+    /**
+     * Returns removed rows to the grid and the remaining collection. A row
+     * comes back with any edits it had, unselected, and it was still actioned:
+     * the click happened.
+     */
+    restoreRemoved(keys) {
+        const restored = new Set(keys);
+        this._undoableRemovedKeys = this._undoableRemovedKeys.filter((key) => !restored.has(key));
+        this._removedKeys = this._removedKeys.filter((key) => !restored.has(key));
+        const parked = { ...this._parkedDrafts };
+        const drafts = [];
+        keys.forEach((key) => {
+            if (parked[key]) {
+                drafts.push(parked[key]);
+                delete parked[key];
+            }
+        });
+        this._parkedDrafts = parked;
+        if (drafts.length) {
+            this._draftValues = [...this._draftValues, ...drafts];
+        }
+        // Restoring frees room under the cap, so its warning no longer applies.
+        this._removalBlockedMessage = null;
+        this.publishRemoval();
+        this.publishEdits();
+    }
+
     /**
      * Announced as soon as the maximum is reached, not only when a click is refused.
      *
@@ -2165,11 +2226,28 @@ export default class FgridFlowGrid extends LightningElement {
         }
         this._removalBlockedMessage = null;
         this._removedKeys = [...this._removedKeys, key];
+        this._undoableRemovedKeys = [...this._undoableRemovedKeys, key];
+        const draft = this.takeDraft(key);
+        if (draft) {
+            this._parkedDrafts = { ...this._parkedDrafts, [key]: draft };
+        }
         // A removed row cannot stay selected, and the current page may no longer
         // exist once the result set shrinks.
         this._selectedKeys = this._selectedKeys.filter((selected) => selected !== key);
         this.publishRemoval();
+        // A removed row is not reported as edited (editedRecords), so the edited
+        // output changes too; without this it kept the row until the next edit.
+        this.publishEdits();
         this.publishSelection();
+    }
+
+    /** Takes a row's unsaved edit out of the Save bar and returns it, if any. */
+    takeDraft(key) {
+        const draft = this._draftValues.find((candidate) => String(candidate?.[this.keyField]) === String(key));
+        if (draft) {
+            this._draftValues = this._draftValues.filter((candidate) => candidate !== draft);
+        }
+        return draft || null;
     }
 
     get isHeadlessFlowAction() {
@@ -2404,7 +2482,10 @@ export default class FgridFlowGrid extends LightningElement {
         this._removedKeys = [...this._removedKeys, key];
         this._selectedKeys = this._selectedKeys.filter((selected) => String(selected) !== String(key));
         this._flowDeletedRecord = true;
+        // Deleted in Salesforce, so an unsaved edit to it can never be saved.
+        this.takeDraft(key);
         this.publishRemoval();
+        this.publishEdits();
         this.publishSelection();
     }
 
@@ -2625,6 +2706,8 @@ export default class FgridFlowGrid extends LightningElement {
     /** Discards pending edits without touching the working collection. */
     handleInlineCancel() {
         this._draftValues = [];
+        // Including a removed row's, so Undo cannot bring back an edit canceled here.
+        this._parkedDrafts = {};
     }
 
     /**
@@ -2843,6 +2926,7 @@ export default class FgridFlowGrid extends LightningElement {
     discardUnsavedEdits() {
         const hadEdits = Object.keys(this._editsByKey).length > 0;
         this._draftValues = [];
+        this._parkedDrafts = {};
         if (!hadEdits) {
             return;
         }

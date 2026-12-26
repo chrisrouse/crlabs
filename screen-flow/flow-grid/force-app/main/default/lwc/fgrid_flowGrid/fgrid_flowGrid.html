@@ -158,20 +158,6 @@
                         onresize={handleColumnResize}
                     ></c-fgrid_custom-datatable>
                 </div>
-                <template lwc:if={showPaginationBar}>
-                    <c-fgrid_pagination
-                        page={currentPage}
-                        total-pages={totalPages}
-                        total-rows={totalRows}
-                        first-row={firstRow}
-                        last-row={lastRow}
-                        records-per-page={effectiveRecordsPerPage}
-                        max-number-of-rows={maxNumberOfRows}
-                        show-rows-per-page={showRowsPerPage}
-                        onpagechange={handlePageChange}
-                        onrowsperpagechange={handleRowsPerPageChange}
-                    ></c-fgrid_pagination>
-                </template>
             </template>
 
             <template lwc:else>
@@ -192,6 +178,47 @@
                         <p class="slds-m-top_x-small">No records to display.</p>
                     </template>
                 </div>
+            </template>
+
+            <!-- Remove takes a row out at once, so a mis-click needs a way back.
+                 Shown while any removed row can be restored, directly under the
+                 table where the datatable's own Cancel/Save bar appears, so
+                 everything a user might take back is in one place (Chris,
+                 2026-12-26). Outside the hasRows branch: removing every row swaps
+                 the table for the empty state, and Undo must still be there. -->
+            <template lwc:if={hasUndoableRemovals}>
+                <div class="slds-grid slds-grid_vertical-align-center slds-m-top_x-small" role="status">
+                    <span class="slds-text-body_small">{removedRowsMessage}</span>
+                    <lightning-button
+                        class="slds-m-left_x-small"
+                        variant="base"
+                        label="Undo"
+                        onclick={handleUndoRemove}
+                    ></lightning-button>
+                    <template lwc:if={canRestoreAllRemoved}>
+                        <lightning-button
+                            class="slds-m-left_small"
+                            variant="base"
+                            label="Restore All"
+                            onclick={handleRestoreAllRemoved}
+                        ></lightning-button>
+                    </template>
+                </div>
+            </template>
+
+            <template lwc:if={showPaginationBar}>
+                <c-fgrid_pagination
+                    page={currentPage}
+                    total-pages={totalPages}
+                    total-rows={totalRows}
+                    first-row={firstRow}
+                    last-row={lastRow}
+                    records-per-page={effectiveRecordsPerPage}
+                    max-number-of-rows={maxNumberOfRows}
+                    show-rows-per-page={showRowsPerPage}
+                    onpagechange={handlePageChange}
+                    onrowsperpagechange={handleRowsPerPageChange}
+                ></c-fgrid_pagination>
             </template>
         </template>
 
