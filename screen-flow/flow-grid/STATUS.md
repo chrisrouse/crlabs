@@ -1348,6 +1348,16 @@ signature.
   (`_addedRecords`) was not found at all, so its action did nothing. It now
   reads `allKnownRecords`, the working copy with saved and pending edits.
 
+- **A row action's result is not a pending edit -- DECIDED by Chris
+  2026-12-26.** Asked whether a flow's changes should go through the
+  Save/Cancel bar like an inline edit: no, they stay as they are, applied at
+  once like a saved inline edit. Finish is the confirmation and closing the
+  modal is the cancel; with Launched Flow Saves Changes the record is already
+  saved, so Cancel could not undo it; a flow can change fields that are not
+  columns, which the datatable's drafts cannot show; auto-save already skips
+  the bar. Undo for headless results (as for Remove) was offered and not
+  taken.
+
 - **Headless row action (FlowGrid_Set_Rating) CONFIRMED BY CHRIS
   2026-12-26.** First run did nothing: Record Input Variable was blank,
   because choosing a different flow clears both variable fields
