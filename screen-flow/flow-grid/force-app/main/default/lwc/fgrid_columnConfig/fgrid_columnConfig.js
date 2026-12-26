@@ -42,7 +42,8 @@ import {
     defaultOperatorFor,
     normalizeFilter,
     dateValueLabel,
-    FILTER_KIND
+    FILTER_KIND,
+    NO_VALUE_OPERATORS
 } from "c/fgrid_gridModel";
 import {
     typeOptionsFor,
@@ -378,6 +379,9 @@ export default class FgridColumnConfig extends LightningElement {
                         operator: condition.operator ?? "",
                         value: condition.value ?? "",
                         isDate: this.kindFor(condition.field) === FILTER_KIND.DATE,
+                        // "is blank" and "is not blank" take no value. The box
+                        // stays, disabled, so the row keeps its shape.
+                        valueDisabled: NO_VALUE_OPERATORS.has(condition.operator),
                         operatorOptions: operatorsFor(this.kindFor(condition.field))
                     };
                 })

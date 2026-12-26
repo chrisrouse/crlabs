@@ -29,6 +29,14 @@ afterEach(() => {
 });
 
 describe("c-fgrid_date-value", () => {
+    it("disables both controls when disabled", async () => {
+        const { element } = build("2026-11-11");
+        element.disabled = true;
+        await Promise.resolve();
+        expect(choice(element).disabled).toBe(true);
+        expect(detail(element).disabled).toBe(true);
+    });
+
     it("starts on a specific date, with a date box", async () => {
         const { element, emitted } = build("2026-11-11");
         await Promise.resolve();

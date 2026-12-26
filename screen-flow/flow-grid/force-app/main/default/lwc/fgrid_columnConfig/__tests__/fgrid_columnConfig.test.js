@@ -522,6 +522,52 @@ describe("color mode and rules", () => {
         expect(saved).toEqual(expect.objectContaining({ operator: "equals", value: "LAST_N_DAYS:90" }));
     });
 
+    it("disables, but keeps, the value box for is blank and is not blank", async () => {
+        const element = buildRules(
+            JSON.stringify({
+                Amount: {
+                    colorMode: "conditional",
+                    format: [
+                        {
+                            color: "#ba0517",
+                            conditions: [
+                                { field: "Amount", operator: "isBlank" },
+                                { field: "Amount", operator: "isNotBlank" },
+                                { field: "Amount", operator: "greaterThan", value: "5" }
+                            ]
+                        }
+                    ]
+                }
+            })
+        );
+        await Promise.resolve();
+        await openDrawer(element, "Amount");
+        await openRule(element);
+
+        const values = [...element.shadowRoot.querySelectorAll('[data-attribute="value"]')];
+        expect(values.map((input) => input.disabled)).toEqual([true, true, false]);
+    });
+
+    it("disables a date condition's value for is blank", async () => {
+        const element = build({
+            columnFields: '["Due"]',
+            columnConfig: JSON.stringify({
+                Due: {
+                    colorMode: "conditional",
+                    format: [{ color: "#ba0517", conditions: [{ field: "Due", operator: "isBlank" }] }]
+                }
+            })
+        });
+        element.describeByPath = { Due: { dataType: "date", displayType: "DATE", label: "Due" } };
+        await Promise.resolve();
+        await openDrawer(element, "Due");
+        await openRule(element);
+
+        const value = cell(element, "Due", "value");
+        expect(value.tagName.toLowerCase()).toBe("c-fgrid_date-value");
+        expect(value.disabled).toBe(true);
+    });
+
     it("drops the rules when the mode leaves Conditional", async () => {
         // The two modes are exclusive, so leaving both stored would invite
         // "which one won".

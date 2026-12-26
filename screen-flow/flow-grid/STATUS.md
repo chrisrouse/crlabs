@@ -5,7 +5,7 @@ the `screen-flow/flow-grid` branch. Everything below is deployed to the **Previe
 (`chris-b4pw@force.com`). Paths written `flowgrid/...` further down are from the old
 repo and now sit under `screen-flow/flow-grid/`.
 
-Local checks: **719 Jest tests** (2026-12-26), 69 Flow Grid Apex tests passing in the org, ESLint and Prettier clean, full-package deploy
+Local checks: **722 Jest tests** (2026-12-26), 69 Flow Grid Apex tests passing in the org, ESLint and Prettier clean, full-package deploy
 succeeds. The SLDS linter reports **0 errors and 127 warnings**, all of them
 pre-existing hardcoded colours and spacing — 55 in `fgrid_flowGridStudio.css`, 34 in
 `fgrid_flowGrid.css`, and 70 auto-fixable with `--fix`. Nothing added since
@@ -415,6 +415,13 @@ Everything else in §1 has either been verified or closed by decision. These hav
 - [ ] **Recalculate the incoming collection mid-edit** and confirm unsaved edits are
       discarded — the §2.6 rule. Now narrowed to the columns in use, so a change to an
       unshown field should NOT discard them.
+- [x] **Rule value box disabled for "is blank" / "is not blank"** — built and
+      deployed 2026-12-26, CONFIRMED BY CHRIS 2026-12-26. Chris asked for it disabled, not
+      hidden, so the condition row keeps its shape. Covers the text box and the
+      date value (both of its controls). A value typed before switching to a
+      blank operator is kept in the config but ignored by the match. **Check:**
+      pick "is blank" on a text, number and date condition; the value greys out
+      and switching back re-enables it.
 - [ ] **Percent fields**, display and edit. §2.5 gap 6. **Rebuilt 2026-12-26,
       deployed to the Preview Org; EDITING AND SAVING CONFIRMED BY CHRIS
       2026-12-26** (blank, filter and alignment not yet reported). Chris: a record page

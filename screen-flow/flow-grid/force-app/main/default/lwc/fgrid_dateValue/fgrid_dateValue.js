@@ -23,6 +23,9 @@ export default class FgridDateValue extends LightningElement {
     /** Passed to the first control, e.g. "label-hidden" in a compact row. */
     @api variant = "standard";
 
+    /** Disables every control, e.g. for an operator that takes no value. */
+    @api disabled = false;
+
     @api
     get value() {
         return this._value;
