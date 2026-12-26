@@ -265,11 +265,11 @@ describe("row action visibility", () => {
 });
 
 describe("disabled state", () => {
-    it("grays same-tab links when the name field is not linked", () => {
-        // Stored negatively: hideNameFieldLink true IS "not linked".
+    it("keeps same-tab links enabled when the name field is not linked", () => {
+        // It once applied to the Name link alone; URL fields and lookups use it too.
         const [, sameTab] = resolveSection(section("formatting"), { hideNameFieldLink: true });
         expect(sameTab.property).toBe("openLinkInSameTab");
-        expect(sameTab.disabled).toBe(true);
+        expect(sameTab.disabled).toBe(false);
     });
 
     it("leaves controls enabled by default", () => {

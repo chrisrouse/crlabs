@@ -22,6 +22,7 @@ import {
     normalizeHex
 } from "c/fgrid_formatRules";
 import { DEFAULT_IMAGE_SIZE } from "c/fgrid_columnTypes";
+import { linkTargetFor, retargetRichText } from "c/fgrid_links";
 import USER_TIME_ZONE from "@salesforce/i18n/timeZone";
 import USER_FIRST_DAY_OF_WEEK from "@salesforce/i18n/firstDayOfWeek";
 
@@ -313,14 +314,16 @@ export const LOOKUP_LABEL_SUFFIX = "__fgridLookupLabel";
 /** Row field holding a rich text cell's words without its markup, for search,
  *  filters, sort and the cell's hover text. */
 export const RICH_TEXT_SUFFIX = "__fgridRichText";
+/** Row field holding the rich text the cell shows: the value with its links
+ *  opening where Open Links in the Same Tab says (fgrid_links). */
+export const RICH_HTML_SUFFIX = "__fgridRichHtml";
 
 /** Row fields an Image cell reads: the picture's address (also what search,
  *  filters and sort use) and its alt text. Filled by buildRows via imageOf. */
 export const IMAGE_URL_SUFFIX = "__fgridImageUrl";
 export const IMAGE_ALT_SUFFIX = "__fgridImageAlt";
-/** Row fields holding a HYPERLINK() formula's label and target, filled by buildRows via linkOf. */
+/** Row field holding a HYPERLINK() formula's label, filled by buildRows via linkOf. */
 export const LINK_LABEL_SUFFIX = "__fgridLinkLabel";
-export const LINK_TARGET_SUFFIX = "__fgridLinkTarget";
 
 /**
  * Datatable types that cannot wrap, per the component reference: wrapping is not
@@ -703,13 +706,17 @@ export function buildColumns(fields, config = {}, options = {}) {
             column.fgridTextField = field + RICH_TEXT_SUFFIX;
             // The hover text, as for long text: with wrapped text limited to three
             // lines it is the only way to read the whole value.
+            // The cell shows a copy whose links open where Open Links in the
+            // Same Tab says, with bare addresses linked only when Turn URLs into
+            // Links is on, as everywhere else; links the author made are kept
+            // either way. buildRows makes the copy.
+            column.fgridRichHtmlField = field + RICH_HTML_SUFFIX;
+            column.fgridRichLinkify = attributes.linkify === true;
+            column.fgridLinkTarget = linkTargetFor(openLinksInSameTab);
             column.typeAttributes = {
                 ...(column.typeAttributes || {}),
-                plainText: { fieldName: column.fgridTextField },
-                // The formatted cell links bare URLs on its own. Turn URLs into
-                // Links is opt-in everywhere, so it follows the setting here too;
-                // links the author made are kept either way.
-                disableLinkify: attributes.linkify !== true
+                html: { fieldName: column.fgridRichHtmlField },
+                plainText: { fieldName: column.fgridTextField }
             };
         }
 
@@ -723,7 +730,9 @@ export function buildColumns(fields, config = {}, options = {}) {
 
         // A HYPERLINK() formula's value is an <a> tag, which as text prints the
         // markup and as an image finds no picture. It becomes a standard link
-        // cell: the formula's label, linking to its address in its own target.
+        // cell: the formula's label, linking to its address. It opens where Open
+        // Links in the Same Tab says, not where the formula's third argument
+        // does, so every link in the grid behaves alike (decided 2026-12-26).
         // The cell's fieldName is the synthetic address field, so fgridLinkFor
         // keeps sort, search, settings and refresh on the real field, as for a
         // linked Name. lightning-formatted-url puts https:// before an address
@@ -738,7 +747,7 @@ export function buildColumns(fields, config = {}, options = {}) {
             column.fgridTextField = field + LINK_LABEL_SUFFIX;
             column.typeAttributes = {
                 label: { fieldName: field + LINK_LABEL_SUFFIX },
-                target: { fieldName: field + LINK_TARGET_SUFFIX }
+                target: linkTargetFor(openLinksInSameTab)
             };
         }
         if (column.type === "fgridImage") {
@@ -774,6 +783,7 @@ export function buildColumns(fields, config = {}, options = {}) {
                 label: { fieldName: field + LOOKUP_LABEL_SUFFIX },
                 url: { fieldName: field + LINK_SUFFIX },
                 link: linkToRecord,
+                target: linkTargetFor(openLinksInSameTab),
                 objectApiName: describe.referenceTo || null
             };
             // A record picker searches one object. Without a single target there is
@@ -808,7 +818,7 @@ export function buildColumns(fields, config = {}, options = {}) {
             column.fgridLinkFor = field;
             column.typeAttributes = {
                 label: { fieldName: field },
-                target: openLinksInSameTab ? "_self" : "_blank"
+                target: linkTargetFor(openLinksInSameTab)
             };
         }
 
@@ -819,7 +829,7 @@ export function buildColumns(fields, config = {}, options = {}) {
         if (column.type === "url" && !column.fgridLinkFor) {
             column.typeAttributes = {
                 label: { fieldName: field },
-                target: openLinksInSameTab ? "_self" : "_blank",
+                target: linkTargetFor(openLinksInSameTab),
                 ...(column.typeAttributes || {})
             };
         }
@@ -1101,10 +1111,19 @@ export function buildColumns(fields, config = {}, options = {}) {
             typeAttributes.badge = true;
             typeAttributes.badgeClass = column.fgridBadgeFormat ? { fieldName: column.fgridFormatKey } : "slds-badge";
         }
-        // Auto-links URLs found inside a text cell: the standard `text` type and our
-        // long text cell both hand it to lightning-formatted-text.
+        // Auto-links URLs found inside a text cell, opening where Open Links in
+        // the Same Tab says. Our text cell draws the links itself (fgrid_links);
+        // the standard `text` type would hand them to lightning-formatted-text,
+        // which always opens a new tab, so a read-only text column takes our cell
+        // too. Only read-only: an editable one would need the row and column
+        // keys the in-place editor is found by, and editable Text and Text Area
+        // fields already have our cell. (Rich text links are set in buildRows.)
         if (attributes.linkify) {
             typeAttributes.linkify = true;
+            typeAttributes.linkTarget = linkTargetFor(openLinksInSameTab);
+            if (column.type === "text" && !column.editable) {
+                column.type = "fgridLongText";
+            }
         }
         if (Object.keys(typeAttributes).length) {
             column.typeAttributes = typeAttributes;
@@ -1209,7 +1228,6 @@ export function buildRows(records, columns, keyField = "Id", picklistContext = n
                 const link = linkOf(row[column.fgridLinkFor]);
                 row[column.fieldName] = link.url;
                 row[column.fgridTextField] = link.label;
-                row[column.fgridLinkFor + LINK_TARGET_SUFFIX] = link.target;
             } else if (column.fgridLinkFor && row.Id) {
                 row[column.fgridLinkFor + LINK_SUFFIX] = `/${row.Id}`;
             }
@@ -1241,6 +1259,11 @@ export function buildRows(records, columns, keyField = "Id", picklistContext = n
 
         richTextColumns.forEach((column) => {
             row[column.fgridTextField] = plainTextOf(row[column.fieldName]);
+            row[column.fgridRichHtmlField] = retargetRichText(
+                row[column.fieldName],
+                column.fgridRichLinkify,
+                column.fgridLinkTarget
+            );
         });
 
         imageColumns.forEach((column) => {
@@ -1409,27 +1432,23 @@ export function imageOf(value) {
 }
 
 /**
- * The link in a HYPERLINK() formula's value: `{ url, label, target }`.
+ * The link in a HYPERLINK() formula's value: `{ url, label }`.
  *
  * The value is `<a href="…" target="_blank">Label</a>`, measured in the
  * Preview Org 2026-12-23. The label is the text between the tags, without
  * markup (a picture link keeps nothing but its words) and falling back to the
- * address; a target other than `_self` opens a new tab, as Salesforce's own
- * default does. A value that is not a tag yields no link.
+ * address. The formula's target is ignored: the link opens where Open Links in
+ * the Same Tab says. A value that is not a tag yields no link.
  */
 export function linkOf(value) {
     const text = typeof value === "string" ? value.trim() : "";
     const match = /^<a\b([^>]*)>([\s\S]*?)<\/a>$/i.exec(text);
     const url = match ? imgAttribute(match[1], "href").trim() : "";
     if (!url) {
-        return { url: null, label: null, target: null };
+        return { url: null, label: null };
     }
     const label = (plainTextOf(match[2]) || "").trim();
-    return {
-        url,
-        label: label || url,
-        target: imgAttribute(match[1], "target").trim() === "_self" ? "_self" : "_blank"
-    };
+    return { url, label: label || url };
 }
 
 /**

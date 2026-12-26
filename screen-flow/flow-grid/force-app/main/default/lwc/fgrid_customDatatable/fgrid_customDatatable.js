@@ -205,26 +205,26 @@ export default class FgridCustomDatatable extends LightningDatatable {
             template: lookupDisplay,
             editTemplate: lookupEdit,
             standardCellLayout: true,
-            typeAttributes: ["label", "url", "link", "objectApiName"]
+            typeAttributes: ["label", "url", "link", "target", "objectApiName"]
         },
         fgridText: {
             template: textDisplay,
             editTemplate: textEdit,
             standardCellLayout: true,
-            typeAttributes: ["maxLength", "linkify", "rowKey", "columnKey", "label", "singleLine"]
+            typeAttributes: ["maxLength", "linkify", "linkTarget", "rowKey", "columnKey", "label", "singleLine"]
         },
         fgridLongText: {
             template: longTextDisplay,
             editTemplate: longTextEdit,
             standardCellLayout: true,
-            typeAttributes: ["maxLength", "linkify", "rowKey", "columnKey", "label"]
+            typeAttributes: ["maxLength", "linkify", "linkTarget", "rowKey", "columnKey", "label"]
         },
         // No editTemplate: rich text stays read-only until there is a rich text
         // editor, and Apex already reports the field non-editable.
         fgridRichText: {
             template: richTextDisplay,
             standardCellLayout: true,
-            typeAttributes: ["plainText", "disableLinkify"]
+            typeAttributes: ["html", "plainText"]
         },
         // No editTemplate: an Image column is always read-only (buildColumns).
         fgridImage: {

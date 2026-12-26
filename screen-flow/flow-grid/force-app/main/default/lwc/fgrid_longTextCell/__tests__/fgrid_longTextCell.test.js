@@ -49,11 +49,28 @@ describe("c-fgrid-long-text-cell", () => {
         }
     });
 
-    it("shows the value as formatted text until edited", () => {
+    it("shows the value with its line breaks until edited", () => {
         const element = mount();
-        const text = element.shadowRoot.querySelector("lightning-formatted-text");
-        expect(text.value).toBe("First\nSecond");
+        const span = element.shadowRoot.querySelector("span[title]");
+        expect(span.textContent).toBe("FirstSecond");
+        expect(span.querySelectorAll("br")).toHaveLength(1);
+        expect(span.querySelector("a")).toBeNull();
         expect(element.shadowRoot.querySelector("textarea")).toBeNull();
+    });
+
+    it("links addresses in the text where the grid's links open", async () => {
+        const element = mount({ value: "See www.acme.com or ask a@acme.com.", linkify: true, linkTarget: "_self" });
+        await Promise.resolve();
+        const [web, email] = element.shadowRoot.querySelectorAll("a");
+        expect(web.textContent).toBe("www.acme.com");
+        expect(web.getAttribute("href")).toBe("http://www.acme.com");
+        expect(web.getAttribute("target")).toBe("_self");
+        expect(email.getAttribute("href")).toBe("mailto:a@acme.com");
+        expect(email.hasAttribute("target")).toBe(false);
+
+        element.linkTarget = "_blank";
+        await Promise.resolve();
+        expect(element.shadowRoot.querySelector("a").getAttribute("target")).toBe("_blank");
     });
 
     it("opens a text box holding the value when the datatable asks", async () => {

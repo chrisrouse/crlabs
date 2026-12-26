@@ -5,12 +5,14 @@
 
      The title is the value without markup, one line per paragraph or list item,
      as long text's title is its value: with wrapped text limited to three lines
-     it is the only way to read the rest. -->
+     it is the only way to read the rest.
+
+     The value shown is a copy with every web link set to open where the grid's
+     Open Links in the Same Tab says, and with addresses already linked when
+     Turn URLs into Links is on (fgrid_links), so the component's own linking,
+     which always opens a new tab, stays off. -->
 <template>
     <div class="fgridRichText" title={typeAttributes.plainText}>
-        <lightning-formatted-rich-text
-            value={value}
-            disable-linkify={typeAttributes.disableLinkify}
-        ></lightning-formatted-rich-text>
+        <lightning-formatted-rich-text value={typeAttributes.html} disable-linkify></lightning-formatted-rich-text>
     </div>
 </template>

@@ -5,7 +5,7 @@ the `screen-flow/flow-grid` branch. Everything below is deployed to the **Previe
 (`chris-b4pw@force.com`). Paths written `flowgrid/...` further down are from the old
 repo and now sit under `screen-flow/flow-grid/`.
 
-Local checks: **695 Jest tests** (2026-12-23), 69 Flow Grid Apex tests passing in the org, ESLint and Prettier clean, full-package deploy
+Local checks: **706 Jest tests** (2026-12-26), 69 Flow Grid Apex tests passing in the org, ESLint and Prettier clean, full-package deploy
 succeeds. The SLDS linter reports **0 errors and 127 warnings**, all of them
 pre-existing hardcoded colours and spacing — 55 in `fgrid_flowGridStudio.css`, 34 in
 `fgrid_flowGrid.css`, and 70 auto-fixable with `--fix`. Nothing added since
@@ -1429,6 +1429,39 @@ picture and no link. Measured with anonymous Apex: the value is
   link still goes to the corrected address, and it opens in a new tab unless
   Open Links in the Same Tab is on (the grid setting only Name links honored
   before; the datatable's own default was the same tab).
+- **Open Links in the Same Tab covers every link the grid makes -- DECIDED
+  by Chris 2026-12-23, CONFIRMED BY CHRIS 2026-12-26.** It is one grid-level
+  setting (Links & Formatting), off by default, so links open a new tab. Name,
+  URL and now lookup links follow it (`fgridLookup` took `_blank` hardcoded;
+  it now takes a `target` type attribute). It is no longer grayed out when
+  Do Not Link the Name Field is on, which made sense only while it covered the
+  Name link alone; the `nameFieldNotLinked` predicate went with it.
+- **...and every other link too -- DECIDED by Chris 2026-12-26 ("all links
+  to behave consistently"), CONFIRMED BY CHRIS 2026-12-26** ("link settings
+  all seem to work properly now"). Chris clicked a link in
+  Account Description with the setting on and got a new tab: Salesforce's
+  lightning-formatted-text and lightning-formatted-rich-text write
+  `target="_blank"` into every link they find, with no option to change it
+  (formattedText.html, utils/linkTextNodes.js in lightning-base-components).
+  Now:
+  - Text: `fgrid_longTextCell` draws the parts itself through the new
+    `c/fgrid_links` `textParts`, using Salesforce's URL and email patterns
+    copied verbatim (lightning/utils is not importable). A read-only text
+    column with Turn URLs into Links on takes that cell (`fgridLongText`)
+    instead of the standard `text` type. An editable text column with no
+    describe (a user-defined object) still uses the standard type, so its
+    links still open a new tab.
+  - Rich Text: buildRows makes a copy (`__fgridRichHtml`) through
+    `retargetRichText` (DOMParser): bare addresses linked when the setting is
+    on, every web link's target set, and the component's own linking off.
+    Its sanitizer keeps `target`.
+  - HYPERLINK(): the formula's third argument is ignored; the setting decides
+    (Record Link's `_self` no longer matters). `linkOf` no longer returns a
+    target, and `LINK_TARGET_SUFFIX` is gone.
+  - Emails get no target: they open the mail app.
+  The datatable's `url` cells (Name, URL, HYPERLINK) honor the target too,
+  though their click goes through Salesforce's navigation service. Help text
+  now reads "Applies to every link in the grid: …".
 - **Link test data, Preview Org 2026-12-23.** The five Accounts with a Percent
   Test (what the smoke flow's Get Accounts returns) had empty Website and Site,
   now filled one case each: Abbott `https://www.salesforce.com/` / Site with a

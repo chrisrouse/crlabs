@@ -272,8 +272,7 @@ export const VISIBILITY = {
 /** Named predicates that gray a control out instead of hiding it. */
 export const DISABLED = {
     headerActionsHidden: (v) => Boolean(v.hideHeaderActions),
-    editsAutoSave: (v) => Boolean(v.autoSaveEdits),
-    nameFieldNotLinked: (v) => Boolean(v.hideNameFieldLink)
+    editsAutoSave: (v) => Boolean(v.autoSaveEdits)
 };
 
 /**
@@ -729,7 +728,7 @@ export const SECTIONS = [
                 property: "openLinkInSameTab",
                 type: CONTROL.CHECKBOX,
                 label: "Open Links in the Same Tab",
-                disabledWhen: ["nameFieldNotLinked"]
+                help: "Applies to every link in the grid: the Name field, URL fields, lookups, HYPERLINK() formulas and links inside text."
             },
             {
                 property: "suppressCurrencyConversion",

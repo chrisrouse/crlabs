@@ -740,6 +740,17 @@ describe("buildColumns", () => {
         expect(notes.typeAttributes.linkify).toBe(true);
     });
 
+    it("draws linked text in its own cell, so the links open where the grid says", () => {
+        const notes = (options, config = { linkify: true }) => buildColumns(["Notes"], { Notes: config }, options)[0];
+        // lightning-formatted-text, behind the standard text type, always opens a new tab.
+        expect(notes({}).type).toBe("fgridLongText");
+        expect(notes({}).typeAttributes.linkTarget).toBe("_blank");
+        expect(notes({ openLinksInSameTab: true }).typeAttributes.linkTarget).toBe("_self");
+        expect(notes({}, {}).type).toBe("text");
+        // An editable column keeps its own editor; the in-place cell needs row keys.
+        expect(notes({}, { linkify: true, edit: true }).type).toBe("text");
+    });
+
     it("shows the read-only lock only when asked, and only on read-only columns", () => {
         const [plain] = buildColumns(["Name"], {}, { readOnlyIcon: true });
         expect(plain.displayReadOnlyIcon).toBe(true);
@@ -1618,11 +1629,23 @@ describe("rich text columns", () => {
         expect(rows[0][columns[0].fgridTextField]).toBe("Acme renewal");
     });
 
-    it("links bare URLs only when Turn URLs into Links is on", () => {
-        const [plain] = buildColumns(["Body"], {}, { describeByPath });
-        const [linked] = buildColumns(["Body"], { Body: { linkify: true } }, { describeByPath });
-        expect(plain.typeAttributes.disableLinkify).toBe(true);
-        expect(linked.typeAttributes.disableLinkify).toBe(false);
+    it("links bare URLs only when Turn URLs into Links is on, opening where the grid says", () => {
+        const html = (config, options = {}) => {
+            const columns = buildColumns(["Body"], { Body: config }, { describeByPath, ...options });
+            const [row] = buildRows(
+                [{ Id: "1", Body: '<p>See www.acme.com and <a href="https://x.test" target="_blank">X</a></p>' }],
+                columns
+            );
+            expect(columns[0].typeAttributes.html).toEqual({ fieldName: columns[0].fgridRichHtmlField });
+            return row[columns[0].fgridRichHtmlField];
+        };
+        expect(html({})).toBe(
+            '<p>See www.acme.com and <a href="https://x.test" target="_blank" rel="noopener">X</a></p>'
+        );
+        expect(html({ linkify: true }, { openLinksInSameTab: true })).toBe(
+            '<p>See <a href="http://www.acme.com" target="_self" rel="noopener">www.acme.com</a> and ' +
+                '<a href="https://x.test" target="_self" rel="noopener">X</a></p>'
+        );
     });
 
     it("strips tags without running words together", () => {
@@ -2168,6 +2191,16 @@ describe("URL field columns", () => {
         const [column] = buildColumns(["Website"], {}, { describeByPath, openLinksInSameTab: true });
         expect(column.typeAttributes.target).toBe("_self");
     });
+
+    it("opens lookups where the grid's links open", () => {
+        const lookup = {
+            ParentId: { label: "Parent", dataType: "text", displayType: "REFERENCE", referenceTo: "Account" }
+        };
+        const target = (openLinksInSameTab) =>
+            buildColumns(["ParentId"], {}, { describeByPath: lookup, openLinksInSameTab })[0].typeAttributes.target;
+        expect(target(false)).toBe("_blank");
+        expect(target(true)).toBe("_self");
+    });
 });
 
 describe("HYPERLINK() formula columns", () => {
@@ -2182,16 +2215,14 @@ describe("HYPERLINK() formula columns", () => {
         }
     };
 
-    it("reads the address, label and target of the formula's tag, as measured in the org", () => {
+    it("reads the address and label of the formula's tag, as measured in the org", () => {
         expect(linkOf('<a href="https://www.salesforce.com" target="_blank">Flow Grid Link Test</a>')).toEqual({
             url: "https://www.salesforce.com",
-            label: "Flow Grid Link Test",
-            target: "_blank"
+            label: "Flow Grid Link Test"
         });
         expect(linkOf('<a href="/001Ws00006FctxX" target="_self">Open Acme &amp; Co</a>')).toEqual({
             url: "/001Ws00006FctxX",
-            label: "Open Acme & Co",
-            target: "_self"
+            label: "Open Acme & Co"
         });
     });
 
@@ -2199,7 +2230,7 @@ describe("HYPERLINK() formula columns", () => {
         expect(linkOf('<a href="https://x.test"><img src="/a.png"/></a>').label).toBe("https://x.test");
         expect(linkOf('<a href="" target="_blank">Blank</a>').url).toBeNull();
         expect(linkOf("https://x.test").url).toBeNull();
-        expect(linkOf(null)).toEqual({ url: null, label: null, target: null });
+        expect(linkOf(null)).toEqual({ url: null, label: null });
     });
 
     it("makes the column a read-only link cell on its own, and fills each row", () => {
@@ -2214,7 +2245,7 @@ describe("HYPERLINK() formula columns", () => {
                 fgridTextField: "Website_Link__c__fgridLinkLabel",
                 typeAttributes: {
                     label: { fieldName: "Website_Link__c__fgridLinkLabel" },
-                    target: { fieldName: "Website_Link__c__fgridLinkTarget" }
+                    target: "_blank"
                 }
             })
         );
@@ -2225,7 +2256,13 @@ describe("HYPERLINK() formula columns", () => {
         );
         expect(row.Website_Link__c__fgridUrl).toBe("www.burlington.com");
         expect(row.Website_Link__c__fgridLinkLabel).toBe("Burlington");
-        expect(row.Website_Link__c__fgridLinkTarget).toBe("_blank");
+    });
+
+    it("opens where the grid's links open, whatever the formula's target says", () => {
+        const target = (openLinksInSameTab) =>
+            buildColumns(["Website_Link__c"], {}, { describeByPath, openLinksInSameTab })[0].typeAttributes.target;
+        expect(target(false)).toBe("_blank");
+        expect(target(true)).toBe("_self");
     });
 
     it("stays a link when URL is chosen, and shows the markup only when Text is", () => {

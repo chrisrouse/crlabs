@@ -1,4 +1,5 @@
 import { LightningElement, api } from "lwc";
+import { textParts } from "c/fgrid_links";
 import { LONG_TEXT_COMMIT_EVENT, registerLongTextEditor, unregisterLongTextEditor } from "c/fgrid_longTextEditors";
 
 /**
@@ -18,11 +19,16 @@ import { LONG_TEXT_COMMIT_EVENT, registerLongTextEditor, unregisterLongTextEdito
  *
  * Keys: Escape cancels, Ctrl/Cmd+Enter commits; Enter is a new line in Long
  * Text and commits in single-line Text. Clicking away or tabbing out commits.
+ *
+ * Also the display for a read-only text column with Turn URLs into Links on,
+ * so its links open where the grid's setting says (buildColumns).
  */
 export default class FgridLongTextCell extends LightningElement {
     @api columnKey;
     @api label;
     @api linkify = false;
+    /** Where a link found in the text opens: the grid's Open Links in the Same Tab. */
+    @api linkTarget = "_blank";
     @api maxLength;
     @api rowKey;
     @api singleLine = false;
@@ -33,6 +39,11 @@ export default class FgridLongTextCell extends LightningElement {
 
     _focusPending = false;
     _registered = null;
+
+    /** The value as text, line breaks and links, for the template to draw. */
+    get parts() {
+        return textParts(this.value, this.linkify, this.linkTarget);
+    }
 
     get maxLengthAttribute() {
         return this.maxLength || null;

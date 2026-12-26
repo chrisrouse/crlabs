@@ -41,8 +41,21 @@
         </div>
     </template>
     <template lwc:else>
+        <!-- Drawn here rather than by lightning-formatted-text, which opens
+             every link it finds in a new tab; these follow the grid's Open
+             Links in the Same Tab setting (fgrid_links). -->
         <span title={value}>
-            <lightning-formatted-text value={value} linkify={linkify}></lightning-formatted-text>
+            <template for:each={parts} for:item="part">
+                <template lwc:if={part.isLink}>
+                    <a key={part.key} href={part.href} target={part.target} rel="noopener">{part.value}</a>
+                </template>
+                <template lwc:elseif={part.isNewline}>
+                    <br key={part.key} />
+                </template>
+                <template lwc:else>
+                    <span key={part.key}>{part.value}</span>
+                </template>
+            </template>
         </span>
     </template>
 </template>
