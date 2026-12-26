@@ -1301,7 +1301,7 @@ signature.
   shows only Accounts with a Percent Test, and setting Records to the `energy`
   Collection Filter shows only Energy Accounts.
 
-#### Dates filter as a list view does — DECIDED by Chris 2026-12-23, DEPLOYED, NOT YET SEEN IN THE ORG
+#### Dates filter as a list view does — DECIDED by Chris 2026-12-23, CONFIRMED BY CHRIS IN THE ORG 2026-12-26 ("date filters seem to be working")
 
 Chris: date conditions should work the way Salesforce's own date filters do.
 A list view's Date field offers just the six comparison operators, and reports
