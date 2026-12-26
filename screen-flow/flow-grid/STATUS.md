@@ -1375,8 +1375,8 @@ a trailing `%` are now dropped too. **Found on the way, pre-existing:
 percent rules matched almost every row.** A percent column's value becomes
 a fraction for the datatable (25 -> 0.25) before rules run, so "less than
 50" compared 0.75 with 50. Rules now read the stored percent. Percent
-CONFIRMED BY CHRIS IN THE ORG 2026-12-23; currency symbols deployed, not
-separately confirmed. Kept the box as text rather
+CONFIRMED BY CHRIS IN THE ORG 2026-12-23; currency symbols and names
+CONFIRMED BY CHRIS 2026-12-26 (checked earlier, reported then). Kept the box as text rather
 than `type="number"` so already-saved values with commas keep showing.
 **Still unchecked:** date, picklist and checkbox conditions (2.3h).
 Formerly: rule conditions now compare by kind (2.3h). Number,
