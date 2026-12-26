@@ -1404,7 +1404,7 @@ a fraction for the datatable (25 -> 0.25) before rules run, so "less than
 CONFIRMED BY CHRIS IN THE ORG 2026-12-23; currency symbols and names
 CONFIRMED BY CHRIS 2026-12-26 (checked earlier, reported then). Kept the box as text rather
 than `type="number"` so already-saved values with commas keep showing.
-**Still unchecked:** date and picklist conditions (2.3h); checkbox confirmed by Chris 2026-12-26.
+**Still unchecked:** date conditions (2.3h); checkbox and picklist confirmed by Chris 2026-12-26.
 Formerly: rule conditions now compare by kind (2.3h). Number,
 date, picklist and checkbox rules that silently never matched before should
 now match. Existing flows may change behavior -- intended, but worth seeing.
