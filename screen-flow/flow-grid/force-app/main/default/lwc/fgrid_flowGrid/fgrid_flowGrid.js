@@ -591,7 +591,6 @@ export default class FgridFlowGrid extends LightningElement {
             }
         }
         this.applyPreSelection();
-        this.publishRecordCount();
     }
 
     /** Ordered field paths. Also the reactive key for the Apex describe call. */
@@ -2972,14 +2971,12 @@ export default class FgridFlowGrid extends LightningElement {
     }
 
     /**
-     * Rows in the grid, removed ones excluded. Published only when it changes,
-     * because the records setter calls this on every reassignment.
+     * Rows in the grid, removed ones excluded. Sent with the removal outputs,
+     * never from the records setter: that runs before the component is
+     * connected, and Flow does not hear an event dispatched then.
      */
     publishRecordCount() {
-        const count = this.remainingRecords.length;
-        if (count !== this.recordCount) {
-            this.publish("recordCount", count);
-        }
+        this.publish("recordCount", this.remainingRecords.length);
     }
 
     /**

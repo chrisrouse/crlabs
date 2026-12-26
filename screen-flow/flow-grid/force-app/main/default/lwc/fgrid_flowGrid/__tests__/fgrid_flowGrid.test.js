@@ -1528,6 +1528,22 @@ describe("selection Id outputs and the record count", () => {
         expect(JSON.parse(element.outputRemainingRecordsJson)).toHaveLength(2);
     });
 
+    it("sends Number of Records to Flow once it is on the page", async () => {
+        // Flow only hears events dispatched after the component is connected;
+        // anything the records setter sends before that is lost. Listening only
+        // from connection on is what makes this test able to fail.
+        const element = createElement("c-fgrid_flow-grid", { is: FgridFlowGrid });
+        Object.assign(element, { objectApiName: "Account", columnFields: '["Name"]', records: records(3) });
+        const sent = [];
+        element.addEventListener("lightning__flowattributechange", (event) => {
+            if (event.detail?.attributeName === "recordCount") sent.push(event.detail.value);
+        });
+        document.body.appendChild(element);
+        await Promise.resolve();
+
+        expect(sent).toEqual([3]);
+    });
+
     it("counts the rows on load, and again after a removal and its undo", async () => {
         const element = build({ records: records(3), rowActionType: "Remove" });
         await Promise.resolve();
