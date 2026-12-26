@@ -1345,6 +1345,16 @@ signature.
   (`_addedRecords`) was not found at all, so its action did nothing. It now
   reads `allKnownRecords`, the working copy with saved and pending edits.
 
+- **Headless row action (FlowGrid_Set_Rating) CONFIRMED BY CHRIS
+  2026-12-26.** First run did nothing: Record Input Variable was blank,
+  because choosing a different flow clears both variable fields
+  (fgrid_flowActionConfig), so the flow got no record and its output was
+  ignored. Setting `record` fixed it (Rating Cold -> Hot). **Open:** that
+  failed silently, and likely with the success toast. Offered: a hint in the
+  settings panel when the chosen flow has an input/output record variable of
+  the grid's object, and/or a message when a flow finishes with nothing
+  usable returned. Not yet decided.
+
 - **Row action test flows, Preview Org 2026-12-26.** FlowGrid_Edit_Account
   (screen; Name and Industry, returns `record`, no DML) and
   FlowGrid_Set_Rating (autolaunched; Rating = Hot) ship in the package as
