@@ -75,14 +75,18 @@ describe("the order the grid's records arrive in", () => {
     const SORTED = {
         recordLookups: [
             { name: "Get_Accounts", label: "Get Accounts", sortField: "Name", sortOrder: "Desc" },
-            { name: "Get_Unsorted", label: "Get Unsorted" }
+            { name: "Get_Unsorted", label: "Get Unsorted" },
+            { name: "Get_Contacts", label: "Get Contacts", sortField: "LastName", sortOrder: "Asc" }
         ],
         collectionProcessors: [
             { name: "Only_Big", collectionReference: "{!Get_Accounts}" },
+            { name: "Only_Recent", collectionReference: "{!Get_Contacts}" },
+            // A Sort has no output: it re-orders Only_Recent in place.
             {
                 name: "By_Revenue",
                 label: "By Revenue",
-                collectionReference: "{!Only_Big}",
+                elementSubtype: "SortCollectionProcessor",
+                collectionReference: "Only_Recent",
                 sortOptions: [
                     { sortField: "AnnualRevenue", sortOrder: "Desc", doesPutEmptyStringAndNullFirst: false },
                     { sortField: "Name", sortOrder: "Asc" }
@@ -104,8 +108,9 @@ describe("the order the grid's records arrive in", () => {
         ]);
     });
 
-    it("lets a Collection Sort closer to the grid win, with every option and null placement", () => {
-        expect(sourceSortOrder("{!By_Revenue}", SORTED)).toEqual({
+    it("applies a Collection Sort that re-orders the grid's collection in place, over the Get Records", () => {
+        // As in the smoke flow: the grid is given the collection, never the Sort.
+        expect(sourceSortOrder("{!Only_Recent}", SORTED)).toEqual({
             sourceLabel: "By Revenue",
             sort: [
                 { field: "AnnualRevenue", direction: "DESC", nullsFirst: false },
@@ -116,6 +121,10 @@ describe("the order the grid's records arrive in", () => {
 
     it("finds nothing for an unsorted Get Records, a plain variable, or no reference", () => {
         expect(sourceSortOrder("{!Get_Unsorted}", SORTED).sort).toEqual([]);
+        // Sorting Only_Recent says nothing about the Get Contacts behind it.
+        expect(sourceSortOrder("{!Get_Contacts}", SORTED).sort).toEqual([
+            { field: "LastName", direction: "ASC", nullsFirst: null }
+        ]);
         expect(sourceSortOrder("{!someVariable}", SORTED).sort).toEqual([]);
         expect(sourceSortOrder("", SORTED).sort).toEqual([]);
         expect(sourceSortOrder("{!Get_Accounts}", null).sort).toEqual([]);

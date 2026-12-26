@@ -1,3 +1,8 @@
+/*
+ * MODIFIED by Chris Rouse (CRLabs) from upstream RebbePod/flow-config-editor-kit
+ * at commit 1377405 (Apache License 2.0, Copyright 2026 Fast Track Digital).
+ * Change: Collection Sort elements are not offered as resources. Apache-2.0 section 4(b).
+ */
 const DIRECT_RESOURCE_GROUPS = [
   ["variables", "Variable", {}],
   ["constants", "Constant", { category: "Constants" }],
@@ -460,9 +465,17 @@ export function collectFlowResources(builderContext = {}, apiVersion) {
     );
   });
 
-  // Collection Filter and Collection Sort. Flow stores both as CollectionProcessor
-  // elements, each producing a collection of the same object as its input.
-  const collectionProcessors = asArray(builderContext.collectionProcessors);
+  // Collection Filter. Flow stores Filter and Sort both as CollectionProcessor
+  // elements, but only a Filter has an output: a Sort reorders the collection it
+  // was given in place, and Flow rejects a reference to the Sort element itself
+  // ("can accept multiple values, so the assigned value must be a flow variable
+  // with the isCollection property set to true"; seen by CRLabs 2026-12-26).
+  // A Sort is therefore not a resource; the collection it sorts already is.
+  const collectionProcessors = asArray(
+    builderContext.collectionProcessors
+  ).filter(
+    (processor) => collectionProcessorSource(processor) !== "Collection Sort"
+  );
   const processorsByName = new Map(
     collectionProcessors
       .filter((processor) => processor?.name || processor?.apiName)

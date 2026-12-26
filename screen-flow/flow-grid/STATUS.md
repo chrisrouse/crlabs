@@ -1153,8 +1153,8 @@ shows "sorted by CreatedDate (ascending), from Get Accounts" in the banner, so
 the builderContext guess holds for Get Records. The row order proves nothing:
 all six sample Accounts share one CreatedDate. Chris could not pick another
 Sort By field in that Get Records; that limit is Flow Builder's own panel, not
-ours. **Still unchecked:** a Collection Sort; a sort that visibly reorders the
-sample.
+ours. A Collection Sort was confirmed 2026-12-26 (see below). **Still unchecked:** a
+sort that visibly reorders the sample.
 
 **No banner over real records -- DECIDED by Chris 2026-12-23, DEPLOYED, NOT
 YET SEEN IN THE ORG.** Setting Records to a Collection Filter's output kept
@@ -1171,6 +1171,23 @@ the same day's decision to show the sort field's API name in the banner.
   `retrievedFields`. The sorting element closest to the grid decides: a
   Collection Sort beats the Get Records before it, and a Collection Filter
   passes the order through.
+- **A Collection Sort is not a resource -- FIXED, CONFIRMED BY CHRIS
+  2026-12-26.** Chris set Records to the smoke flow's Sort Accounts and Flow
+  refused to activate: "The input parameter "Records" can accept multiple
+  values, so the assigned value must be a flow variable with the
+  isCollection property set to true" and "The type ... doesn't match". The
+  retrieved metadata shows why: a Sort has no output variable, only
+  `collectionReference` (Get_Accounts), which it re-orders in place. The kit
+  picker offered it anyway (`collectFlowResources` treated Filter and Sort
+  alike); it now offers only Filters (fork patch, see the kit's VENDOR.md).
+  `sourceSortOrder` used to read a Sort only when the grid pointed at it,
+  which Flow forbids; it now applies a Sort whose `collectionReference` is a
+  collection on the chain, so Records = Get Accounts with Sort Accounts
+  sorting it previews in the Sort's order. Not done: the Sort's `limit` (3
+  in the smoke flow), so the preview still shows more rows than the runtime
+  would; and where in the flow the Sort runs is not checked. To check: in
+  the smoke flow, set Records back to Get Accounts; Sort Accounts should be
+  gone from the picker, and the Studio preview should sort by Industry.
 - The Studio sends it as `Name DESC NULLS LAST` to `getPreviewRecords`.
   `FlowGridPreviewService.orderByClause` rebuilds each entry from describe's
   own field name (readable, sortable, direct fields only) and exact keywords,

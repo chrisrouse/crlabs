@@ -74,9 +74,12 @@ export function retrievedFields(recordsValue, builderContext) {
  * `sort` is empty when nothing sorts the records.
  *
  * Follows the same chain as retrievedFields. The element CLOSEST to the grid
- * that sorts decides: a Collection Sort after a Get Records re-orders what the
- * Get Records returned, so its options win. A Collection Filter keeps order and
- * is passed through.
+ * that sorts decides. A Collection Sort has no output: it re-orders the
+ * collection it is given in place, and Flow refuses the Sort element itself
+ * as a value (seen 2026-12-26). So a Sort counts wherever its
+ * `collectionReference` is a collection on the chain, and wins over the Get
+ * Records it re-orders. A Collection Filter keeps order and is passed
+ * through. Where in the flow the Sort runs is not checked.
  *
  * Read defensively, as queriedFields is: a Get Records carries `sortField` and
  * `sortOrder` ("Asc"/"Desc"); a Collection Sort carries `sortOptions`, each
@@ -89,24 +92,22 @@ export function sourceSortOrder(recordsValue, builderContext) {
     let name = referenceName(recordsValue);
 
     for (let hop = 0; name && hop < MAX_HOPS; hop++) {
+        const sorter = findSortOf(context, name);
+        const sort = asArray(sorter?.sortOptions)
+            .map((option) =>
+                sortEntry(option?.sortField, option?.sortOrder, option?.doesPutEmptyStringAndNullFirst ?? null)
+            )
+            .filter(Boolean);
+        if (sort.length) {
+            return { sourceLabel: sorter.label || sorter.name || name, sort };
+        }
         const lookup = findLookup(context, name);
         if (lookup) {
             const entry = sortEntry(lookup.sortField, lookup.sortOrder, null);
             return { sourceLabel: lookup.label || lookup.name || name, sort: entry ? [entry] : [] };
         }
         const processor = findProcessor(context, name);
-        if (!processor) {
-            break;
-        }
-        const sort = asArray(processor.sortOptions)
-            .map((option) =>
-                sortEntry(option?.sortField, option?.sortOrder, option?.doesPutEmptyStringAndNullFirst ?? null)
-            )
-            .filter(Boolean);
-        if (sort.length) {
-            return { sourceLabel: processor.label || processor.name || name, sort };
-        }
-        if (!processor.collectionReference) {
+        if (!processor?.collectionReference) {
             break;
         }
         name = referenceName(processor.collectionReference);
@@ -249,6 +250,13 @@ function findLookup(context, name) {
 /** A Collection Filter or Sort element by name. */
 function findProcessor(context, name) {
     return asArray(context.collectionProcessors).find((candidate) => (candidate?.name || candidate?.apiName) === name);
+}
+
+/** The Collection Sort that re-orders this collection in place, if any. */
+function findSortOf(context, name) {
+    return asArray(context.collectionProcessors).find(
+        (candidate) => candidate?.sortOptions && referenceName(candidate.collectionReference) === name
+    );
 }
 
 function queriedFieldNames(lookup) {

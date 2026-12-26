@@ -60,8 +60,8 @@ either, but the permission set is part of the kit's supported install.
 
 ## Fork patches
 
-**One, awaiting merge upstream.** A clean tree is diffable against upstream and costs
-nothing to re-pin, so this should return to none.
+**Two.** The popover patch awaits merge upstream; the Collection Sort patch is CRLabs'
+own, since this is a maintained fork.
 
 ### Popover anchoring while an ancestor scrolls — contributed as PR #25, OPEN
 
@@ -77,6 +77,17 @@ history below.
 This matters beyond tidiness now that the kit is packaged: Apache-2.0 §4(b) requires
 modified files to carry notices stating they were changed, so shipping a package built
 from this tree means shipping a declared fork. Waiting for the merge avoids that.
+
+### Collection Sort elements are not resources -- CRLabs fork patch, 2026-12-26
+
+`collectFlowResources` offered every CollectionProcessor as a record collection, Sorts
+included. A Collection Sort has no output: it re-orders its `collectionReference` in
+place, and Flow refuses the Sort element as a value ("can accept multiple values, so
+the assigned value must be a flow variable with the isCollection property set to
+true"). Found when Flow Grid's Records was set to one. Sorts are now left out; the
+collection they sort is already a resource. `flowConfigEditorUtils.js` and its test
+carry the modification notice. (#23 below added the Sort outputs; Filter outputs were
+the half that was right.)
 
 ### History: the Collection Filter gap, contributed and merged
 

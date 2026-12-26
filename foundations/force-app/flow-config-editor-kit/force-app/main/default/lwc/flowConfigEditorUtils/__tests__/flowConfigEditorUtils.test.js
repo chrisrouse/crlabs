@@ -1,3 +1,8 @@
+/*
+ * MODIFIED by Chris Rouse (CRLabs) from upstream RebbePod/flow-config-editor-kit
+ * at commit 1377405 (Apache License 2.0, Copyright 2026 Fast Track Digital).
+ * Change: Collection Sort elements are not offered as resources (tests). Apache-2.0 section 4(b).
+ */
 import {
   collectFlowResources,
   filterFlowResources,
@@ -166,7 +171,7 @@ describe("flowConfigEditorUtils", () => {
     expect(getInputValue(variables, "missing", "fallback")).toBe("fallback");
   });
 
-  it("offers Collection Filter and Collection Sort outputs", () => {
+  it("offers Collection Filter outputs, but not Collection Sort elements, which have none", () => {
     const resources = collectFlowResources({
       recordLookups: [
         { name: "Get_Accounts", object: "Account", getFirstRecordOnly: false }
@@ -194,10 +199,13 @@ describe("flowConfigEditorUtils", () => {
     expect(filtered.objectType).toBe("Account");
     expect(filtered.isCollection).toBe(true);
     expect(filtered.category).toBe("Collection Filter");
+    // A Sort reorders Get_Accounts in place; Flow rejects the element as a value.
     expect(
       resources.find((resource) => resource.reference === "{!Sorted_Accounts}")
-        .category
-    ).toBe("Collection Sort");
+    ).toBeUndefined();
+    expect(
+      resources.find((resource) => resource.reference === "{!Get_Accounts}")
+    ).toBeDefined();
   });
 
   it("infers a collection processor's object from its input collection", () => {
@@ -228,8 +236,8 @@ describe("flowConfigEditorUtils", () => {
       ],
       collectionProcessors: [
         {
-          name: "Sorted_Accounts",
-          elementSubtype: "SortCollectionProcessor",
+          name: "Big_Accounts",
+          elementSubtype: "FilterCollectionProcessor",
           collectionReference: "{!Filtered_Accounts}"
         },
         {
@@ -241,7 +249,7 @@ describe("flowConfigEditorUtils", () => {
     });
 
     expect(
-      resources.find((resource) => resource.reference === "{!Sorted_Accounts}")
+      resources.find((resource) => resource.reference === "{!Big_Accounts}")
         .objectType
     ).toBe("Account");
     expect(
@@ -261,7 +269,7 @@ describe("flowConfigEditorUtils", () => {
         },
         {
           name: "Second_Processor",
-          elementSubtype: "SortCollectionProcessor",
+          elementSubtype: "FilterCollectionProcessor",
           collectionReference: "{!First_Processor}"
         }
       ]
