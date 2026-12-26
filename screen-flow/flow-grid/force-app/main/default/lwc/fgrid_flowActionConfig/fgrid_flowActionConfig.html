@@ -20,6 +20,19 @@
                 onchange={handleFlowChange}
             ></lightning-combobox>
 
+            <!-- A quick way to the flow to edit it, like a native screen action's
+                 Open Referenced Flow. A new tab, so the screen being configured stays open. -->
+            <template lwc:if={flowBuilderUrl}>
+                <a class="flowconfig__open" href={flowBuilderUrl} target="_blank" rel="noopener">
+                    <lightning-icon
+                        icon-name="utility:new_window"
+                        size="xx-small"
+                        class="slds-m-right_xx-small"
+                        alternative-text=""
+                    ></lightning-icon>
+                    Open Referenced Flow
+                </a>
+            </template>
             <template lwc:if={hasLaunchModeNote}>
                 <p class="flowconfig__summary">{launchModeNote}</p>
             </template>

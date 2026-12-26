@@ -606,6 +606,35 @@ describe("row-action outcomes are toasts, not banners", () => {
         expect(element.shadowRoot.querySelector("c-fgrid_custom-datatable").data).toHaveLength(2);
     });
 
+    it("hands the launched flow the row as edited, so finishing unchanged keeps the edit", async () => {
+        getRecordsByIds.mockResolvedValue([{ ...target }]);
+        const element = build_();
+        await Promise.resolve();
+        const table = () => element.shadowRoot.querySelector("c-fgrid_custom-datatable");
+        table().dispatchEvent(
+            new CustomEvent("save", { detail: { draftValues: [{ Id: target.Id, Name: "Edited" }] } })
+        );
+        await Promise.resolve();
+
+        // The flow returns what it was given, as FlowGrid_Edit_Account does on Finish.
+        const opened = [];
+        FgridFlowActionModal.open = jest.fn((props) => {
+            opened.push(props);
+            const record = props.flowInputVariables.find((variable) => variable.name === "record").value;
+            return Promise.resolve({
+                status: "FINISHED",
+                outputVariables: [{ name: "record", objectType: "Account", value: { ...record } }]
+            });
+        });
+        clickAction(element);
+        await settle();
+        await settle();
+
+        expect(opened[0].flowInputVariables.find((variable) => variable.name === "record").value.Name).toBe("Edited");
+        expect(table().data.find((row) => row.Id === target.Id).Name).toBe("Edited");
+        expect(element.outputEditedRecords.map((record) => record.Name)).toEqual(["Edited"]);
+    });
+
     it("launches when the record is still there", async () => {
         getRecordsByIds.mockResolvedValue([{ ...target }]);
         const opened = stubFlowModal(undefined);

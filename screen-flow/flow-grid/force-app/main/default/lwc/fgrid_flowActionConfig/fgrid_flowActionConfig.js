@@ -69,6 +69,18 @@ export default class FgridFlowActionConfig extends LightningElement {
         return Boolean(this.flowApiName);
     }
 
+    /**
+     * Flow Builder on the chosen flow's latest version, as a native screen
+     * action's Open Referenced Flow opens it. Relative, so it works in any org;
+     * null until the flow list has loaded the version Id.
+     */
+    get flowBuilderUrl() {
+        const versionId = this.selectedFlow?.latestVersionId;
+        return versionId
+            ? `/builder_platform_interaction/flowBuilder.app?flowId=${encodeURIComponent(versionId)}`
+            : null;
+    }
+
     get isHeadlessFlow() {
         return this.selectedFlow?.launchMode === "Headless";
     }

@@ -14,3 +14,12 @@
 .flowconfig__list {
     --slds-c-listbox-option-spacing-inline-start: 0.5rem;
 }
+
+/* The link sits under the flow picker, its icon in the link's color. */
+.flowconfig__open {
+    display: inline-flex;
+    align-items: center;
+    margin-bottom: var(--slds-g-spacing-2, 0.5rem);
+    font-size: var(--slds-g-font-scale-neg-1, 0.75rem);
+    --slds-c-icon-color-foreground-default: currentColor;
+}

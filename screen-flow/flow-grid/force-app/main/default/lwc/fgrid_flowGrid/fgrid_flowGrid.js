@@ -2197,7 +2197,12 @@ export default class FgridFlowGrid extends LightningElement {
             return;
         }
         const key = event.detail.row?.[this.keyField];
-        const record = this.sourceRecords.find((candidate) => candidate?.[this.keyField] === key);
+        // The grid's working copy, not the records the flow passed in: a launched
+        // flow must see the row as the grid shows it. From the source it got the
+        // pre-edit values, and finishing without a change handed those back,
+        // which reverted the edit (seen by Chris 2026-12-26). A row a flow added
+        // is only here, too.
+        const record = this.allKnownRecords.find((candidate) => candidate?.[this.keyField] === key);
         if (!record) {
             return;
         }

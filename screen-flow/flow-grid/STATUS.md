@@ -5,7 +5,7 @@ the `screen-flow/flow-grid` branch. Everything below is deployed to the **Previe
 (`chris-b4pw@force.com`). Paths written `flowgrid/...` further down are from the old
 repo and now sit under `screen-flow/flow-grid/`.
 
-Local checks: **714 Jest tests** (2026-12-26), 69 Flow Grid Apex tests passing in the org, ESLint and Prettier clean, full-package deploy
+Local checks: **717 Jest tests** (2026-12-26), 69 Flow Grid Apex tests passing in the org, ESLint and Prettier clean, full-package deploy
 succeeds. The SLDS linter reports **0 errors and 127 warnings**, all of them
 pre-existing hardcoded colours and spacing — 55 in `fgrid_flowGridStudio.css`, 34 in
 `fgrid_flowGrid.css`, and 70 auto-fixable with `--fix`. Nothing added since
@@ -1323,6 +1323,24 @@ signature.
   filter. Match Case changes only text filters (matchesTextFilter), so the
   note now hides on picklist, date, number and checkbox columns
   (`showMatchCaseNote`).
+
+- **Open Referenced Flow -- BUILT and CONFIRMED BY CHRIS 2026-12-26.**
+  Chris asked for a quick way from the row action settings to the flow
+  itself, as a native screen action's menu offers. A link under the flow
+  picker opens Flow Builder on the flow's latest version in a new tab
+  (`/builder_platform_interaction/flowBuilder.app?flowId=<latestVersionId>`,
+  relative; the version Id was already in `getFlows`). The address is Flow
+  Builder's own, not a documented API; it opened the right flow.
+
+- **A launched flow gets the row as edited -- FIXED, CONFIRMED BY CHRIS
+  2026-12-26.** Chris: an Account Name change from FlowGrid_Edit_Account
+  came back to the grid, but opening the action again passed the OLD name in.
+  `handleRowAction` looked the row up in `sourceRecords`, the records as the
+  Flow supplied them, so the launched flow never saw an edit. Worse than
+  confusing: finishing without a change handed the old value back, which
+  matched the baseline and silently reverted the edit. A row a flow had added
+  (`_addedRecords`) was not found at all, so its action did nothing. It now
+  reads `allKnownRecords`, the working copy with saved and pending edits.
 
 - **Row action test flows, Preview Org 2026-12-26.** FlowGrid_Edit_Account
   (screen; Name and Industry, returns `record`, no DML) and
