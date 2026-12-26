@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Checkbox_Test__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>Flow Grid test data only: a checkbox for testing checkbox columns, filters, conditional formatting rules and inline editing. Not part of the Flow Grid package.</description>
+    <label>Checkbox Test</label>
+    <trackTrending>false</trackTrending>
+    <type>Checkbox</type>
+</CustomField>

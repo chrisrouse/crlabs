@@ -101,6 +101,15 @@ export default class FgridFilterEditor extends LightningElement {
         return `Filter by ${this.column?.label || "column"}`;
     }
 
+    /**
+     * Match Case changes only text filters (matchesTextFilter); picklist, date,
+     * number and checkbox filters compare the same either way, so the note would
+     * be noise there.
+     */
+    get showMatchCaseNote() {
+        return this.matchCase && (this.column?.kind || FILTER_KIND.TEXT) === FILTER_KIND.TEXT;
+    }
+
     get operatorOptions() {
         return operatorsFor(this.column?.kind);
     }

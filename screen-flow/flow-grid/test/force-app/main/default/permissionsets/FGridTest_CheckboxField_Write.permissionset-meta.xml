@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Flow Grid test data only: read and edit the Checkbox Test field on Account. Assign to whoever tests checkbox columns, filters, rules and inline editing in the Preview Org. Not part of the Flow Grid package.</description>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Account.Checkbox_Test__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>Flow Grid Test: Checkbox Field</label>
+</PermissionSet>

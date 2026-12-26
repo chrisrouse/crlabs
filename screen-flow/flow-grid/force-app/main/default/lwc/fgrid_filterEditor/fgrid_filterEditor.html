@@ -15,8 +15,8 @@
             <div class="slds-modal__content slds-p-around_medium">
                 <!-- Case sensitivity is a grid-level setting an admin chose once, and
                      is not otherwise visible from here — so the filter that obeys it
-                     says so. -->
-                <template lwc:if={matchCase}>
+                     says so. Only text filters do; see showMatchCaseNote. -->
+                <template lwc:if={showMatchCaseNote}>
                     <p class="slds-text-body_small slds-text-color_weak slds-m-bottom_x-small">
                         Filters are case-sensitive.
                     </p>

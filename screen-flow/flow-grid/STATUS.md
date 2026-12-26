@@ -5,7 +5,7 @@ the `screen-flow/flow-grid` branch. Everything below is deployed to the **Previe
 (`chris-b4pw@force.com`). Paths written `flowgrid/...` further down are from the old
 repo and now sit under `screen-flow/flow-grid/`.
 
-Local checks: **706 Jest tests** (2026-12-26), 69 Flow Grid Apex tests passing in the org, ESLint and Prettier clean, full-package deploy
+Local checks: **707 Jest tests** (2026-12-26), 69 Flow Grid Apex tests passing in the org, ESLint and Prettier clean, full-package deploy
 succeeds. The SLDS linter reports **0 errors and 127 warnings**, all of them
 pre-existing hardcoded colours and spacing — 55 in `fgrid_flowGridStudio.css`, 34 in
 `fgrid_flowGrid.css`, and 70 auto-fixable with `--fix`. Nothing added since
@@ -1300,6 +1300,26 @@ signature.
   has `Percent_Test__c IsNull {booleanValue: false}`. **Check:** the preview
   shows only Accounts with a Percent Test, and setting Records to the `energy`
   Collection Filter shows only Energy Accounts.
+
+- **"Filters are case-sensitive." shows on text filters only -- FIXED,
+  CONFIRMED BY CHRIS 2026-12-26.** Chris's screenshot showed it on a date
+  filter. Match Case changes only text filters (matchesTextFilter), so the
+  note now hides on picklist, date, number and checkbox columns
+  (`showMatchCaseNote`).
+
+- **Edit pencil reads on a filled cell -- DEPLOYED 2026-12-26, NOT YET
+  SEEN.** Chris saw the datatable's blue pencil on a red "Hot" cell and asked
+  whether it could invert itself. It now takes the cell's own black or white
+  (`--fgrid-cell-on`, from fgrid_formatRules `textColorFor`), the same choice
+  the text makes, in fgridFormatStyles.css. Text-only rules keep the default
+  pencil, since their cell stays white.
+- **Checkbox test field, Preview Org 2026-12-26.** Account `Checkbox_Test__c`
+  (Checkbox Test, unchecked by default) with permission set
+  `FGridTest_CheckboxField_Write` (read and edit), assigned to Chris; both in
+  `test/`. Checked on five of the smoke flow's Accounts: Abbott, Kessler and
+  Haley; Burlington Textiles; Edge Communications; Flow Grid Link Test;
+  United Oil & Gas Corp. For checkbox columns, filters, rules (2.3h) and
+  editing. Not yet on the smoke flow.
 
 #### Dates filter as a list view does — DECIDED by Chris 2026-12-23, CONFIRMED BY CHRIS IN THE ORG 2026-12-26 ("date filters seem to be working")
 
