@@ -203,15 +203,6 @@ export default class FgridFlowGrid extends LightningElement {
      */
     @api showRowNumbers = false;
     @api tableHeight;
-    /**
-     * DEPRECATED and unread. Superseded by `limitWrappedLines`.
-     *
-     * Kept only because Salesforce refuses to deploy a targetConfig that drops a
-     * property a saved flow version still references, and then refuses a targetConfig
-     * property with no matching @api. See the removal TODO in STATUS.
-     */
-    @api wrapTextMaxLines;
-
     @api limitWrappedLines = false;
     @api showReadOnlyIcon = false;
 
@@ -343,12 +334,6 @@ export default class FgridFlowGrid extends LightningElement {
 
     /** Header icon for a dependent picklist column. */
     @api dependentPicklistIcon = "utility:hierarchy";
-    /**
-     * DEPRECATED and unread. Superseded by `picklistRecordTypeMode`, whose "Do Not
-     * Filter" says the same thing explicitly. Kept only so a targetConfig that a saved
-     * flow version references still deploys; see the removal TODO in STATUS.
-     */
-    @api showAllPicklistValues = false;
     @api hideNoneOption = false;
 
     @api flowRuntimeApiVersion;

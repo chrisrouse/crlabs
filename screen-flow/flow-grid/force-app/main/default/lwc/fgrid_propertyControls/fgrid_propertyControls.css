@@ -22,9 +22,9 @@
 .control__label {
     display: block;
     margin-bottom: 0.125rem;
-    font-size: 0.75rem;
-    font-weight: 700;
-    color: var(--slds-g-color-neutral-base-30, #444);
+    font-size: var(--slds-g-font-scale-neg-1, 0.75rem);
+    font-weight: var(--slds-g-font-weight-7, 700);
+    color: #444;
 }
 
 /* The hoisted label and its help icon on one line, so the label reads as one

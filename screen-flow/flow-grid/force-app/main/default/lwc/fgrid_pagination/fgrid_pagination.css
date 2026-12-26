@@ -17,7 +17,7 @@
 
 .fgrid-pg__summary {
     font-size: var(--slds-g-font-scale-neg-1, 0.75rem);
-    color: var(--slds-g-color-on-surface-3, #5c5c5c);
+    color: #5c5c5c;
     white-space: nowrap;
 }
 
@@ -41,7 +41,7 @@
     border: var(--slds-g-sizing-border-1, 1px) solid transparent;
     border-radius: var(--slds-g-radius-border-2, 0.25rem);
     background: transparent;
-    color: var(--slds-g-color-accent-1, #0176d3);
+    color: #0176d3;
     font-size: var(--slds-g-font-scale-neg-1, 0.8125rem);
     cursor: pointer;
 }
@@ -51,7 +51,7 @@
 }
 
 .fgrid-pg__item:focus-visible {
-    outline: var(--slds-g-sizing-border-2, 2px) solid var(--slds-g-color-accent-1, #0176d3);
+    outline: var(--slds-g-sizing-border-2, 2px) solid #0176d3;
     outline-offset: 2px;
 }
 
@@ -59,14 +59,14 @@
    without relying on hue. */
 .fgrid-pg__item_current {
     background: var(--slds-g-color-surface-2, #f3f3f3);
-    border-color: var(--slds-g-color-border-2, #c9c9c9);
-    color: var(--slds-g-color-on-surface-2, #181818);
+    border-color: #c9c9c9;
+    color: #181818;
     font-weight: var(--slds-g-font-weight-7, 700);
     cursor: default;
 }
 
 .fgrid-pg__item[disabled] {
-    color: var(--slds-g-color-on-surface-3, #a8a8a8);
+    color: #a8a8a8;
     cursor: not-allowed;
 }
 
@@ -75,7 +75,7 @@
     justify-content: center;
     min-width: var(--slds-g-sizing-7, 1.5rem);
     user-select: none;
-    color: var(--slds-g-color-on-surface-3, #5c5c5c);
+    color: #5c5c5c;
     font-size: var(--slds-g-font-scale-neg-1, 0.8125rem);
 }
 
@@ -88,7 +88,7 @@
 
 .fgrid-pg__perpage-label {
     font-size: var(--slds-g-font-scale-neg-1, 0.75rem);
-    color: var(--slds-g-color-on-surface-3, #5c5c5c);
+    color: #5c5c5c;
     white-space: nowrap;
 }
 

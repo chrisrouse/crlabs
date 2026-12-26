@@ -244,12 +244,6 @@
                         </value>
                     </inputParameters>
                     <inputParameters>
-                        <name>wrapTextMaxLines</name>
-                        <value>
-                            <numberValue>6.0</numberValue>
-                        </value>
-                    </inputParameters>
-                    <inputParameters>
                         <name>recordTypeId</name>
                         <value>
                             <stringValue>012Ws000003ZHNd</stringValue>
@@ -418,7 +412,7 @@
             <targetReference>Get_Accounts</targetReference>
         </connector>
     </start>
-    <status>Draft</status>
+    <status>Active</status>
     <variables>
         <name>currentItem_Disable_Energy_Accounts</name>
         <dataType>SObject</dataType>

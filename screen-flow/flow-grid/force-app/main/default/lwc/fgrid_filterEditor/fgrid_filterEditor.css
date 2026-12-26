@@ -2,7 +2,7 @@
    backdrop lets whatever is behind show through, which reads as a rendering fault
    rather than as dimming. */
 .editor {
-    background-color: rgba(8, 7, 7, 0.6);
+    background-color: color-mix(in oklab, #080707, transparent 40%);
 }
 
 /* Inside the Grid Studio, where the platform modal's backdrop is already doing
@@ -21,7 +21,7 @@
 }
 
 .editor__value {
-    margin-top: 0.75rem;
+    margin-top: var(--slds-g-spacing-3, 0.75rem);
 }
 
 /* A picklist with many values would otherwise push the footer off screen. */

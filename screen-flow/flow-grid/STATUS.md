@@ -6,11 +6,15 @@ the `screen-flow/flow-grid` branch. Everything below is deployed to the **Previe
 repo and now sit under `screen-flow/flow-grid/`.
 
 Local checks: **727 Jest tests** (2026-12-26), 69 Flow Grid Apex tests passing in the org, ESLint and Prettier clean, full-package deploy
-succeeds. The SLDS linter reports **0 errors and 127 warnings**, all of them
-pre-existing hardcoded colours and spacing — 55 in `fgrid_flowGridStudio.css`, 34 in
-`fgrid_flowGrid.css`, and 70 auto-fixable with `--fix`. Nothing added since
-2026-09-05 contributes to them. (An earlier note here claimed zero violations; the
-linter had not actually been run.)
+succeeds. The SLDS linter (2.0.0) reports **0 errors and 129 warnings** (2026-12-26),
+down from 227 on the same linter version. 98 were auto-fixed where the hook resolves to
+exactly the value it replaced (spacing, sizing, font, radius, and four colors). The
+auto-fix's other 66 color substitutions were reverted: each changed the color under
+SLDS 2 (the accent blue #066afe would have become navy surface-inverse-1, the tinted
+#eef4ff/#fef1ee backgrounds plain gray, the error red pink). What remains: about 50
+layout values with no hook at all (100%, fixed rem widths, 1px offsets), about 65
+colors that need a semantic choice, 10 overrides of SLDS classes (mostly the color
+picker blueprint we render ourselves) and one `--slds-c-` custom property.
 
 ---
 
@@ -1646,7 +1650,9 @@ picture and no link. Measured with anonymous Apex: the value is
   since 2026-12-23, see 2.3n.
 - ~~Relative date operators in rules are never resolved (match every row).~~
   FIXED 2026-12-23, see 2.3n.
-- `config/` at the repo root is untracked and was never looked at.
+- ~~`config/` at the repo root is untracked and was never looked at.~~ That was
+  the old repo. In crlabs, `config/` holds only `project-scratch-def.json` and is
+  tracked (checked 2026-12-26).
 
 ### 2.3m Text, Long Text and Rich Text chosen by the field — BUILT AND DEPLOYED 2026-09-28, CONFIRMED BY CHRIS 2026-12-26
 
@@ -2451,8 +2457,8 @@ Dependent Picklist Icon           <- default utility:hierarchy
 ```
 
 `showAllPicklistValues` is gone from the editor: "Do Not Filter" says the same thing
-explicitly. It survives as a deprecated shim for the same reason `wrapTextMaxLines`
-does — a saved flow version pins the declaration.
+explicitly. It survived as a deprecated shim until 2026-12-26, when it was removed
+with `wrapTextMaxLines`.
 
 ### How it works
 
@@ -2673,13 +2679,14 @@ value**. Step three names the mechanism. A filter on "clamp" in the Computed pan
 showed only the custom properties and no `-webkit-line-clamp`, which was itself the
 clue that the property was not where it was assumed to be.
 
-#### TODO — remove the `wrapTextMaxLines` shim
+#### DONE 2026-12-26 — the `wrapTextMaxLines` and `showAllPicklistValues` shims are removed
 
-Deprecated, unread, absent from the property editor, still declared in `js-meta.xml`
-and as an `@api`. Salesforce refuses to deploy a targetConfig that drops a property a
-saved flow version references, then refuses one with no matching `@api` — so a single
-stored value pins it. To finish: clear it from every flow version that holds it, verify
-with a Tooling API `SELECT Metadata FROM Flow` grep, then drop both together.
+Every saved FlowGrid_Smoke_Test version (v45-v60) held `wrapTextMaxLines`; none held
+`showAllPicklistValues`, since Flow Builder never stores a `false`. The repo flow, minus
+`wrapTextMaxLines`, was deployed Active (it overwrote draft v60), v45-v59 were deleted
+through the Tooling API, and the property, its `@api` and `showAllPicklistValues` were
+dropped together. The deploy without them succeeding is the proof that nothing still
+references them. The smoke flow now has one version, v60, Active.
 
 ### Text wrapping — one per-column checkbox, 2026-08-27
 
