@@ -1353,6 +1353,15 @@ signature.
   and a throwaway Account "Flow Grid Delete Me" (001Ws00006FvUKFIA3, with a
   Website so the smoke flow's Get Accounts returns it). Recreate the Account
   after each delete test.
+  **Delete CONFIRMED BY CHRIS 2026-12-26** ("testing the Delete record
+  worked"); the throwaway Account is now deleted. Also seen: run on
+  Burlington Textiles, the delete was refused (DELETE_FAILED, the Account
+  has Cases 00001019 and 00001020; reproduced in a rolled-back transaction)
+  and the grid showed the error toast and row error and kept the row, as it
+  should. The toast has no reason: a screen flow's fault reaches the grid
+  only as status ERROR, so the detail line exists for headless flows alone.
+  A Fault path showing `{!$Flow.FaultMessage}` is the flow's job; Chris
+  declined adding one to the test flow.
 
 - **Undo for removed rows -- DECIDED and CONFIRMED BY CHRIS 2026-12-26.** Remove took a row out at once with no way back short of restarting
   the flow. Chris chose Undo over a confirmation prompt (which would cost a
