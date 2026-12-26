@@ -1313,8 +1313,8 @@ signature.
   white (`--fgrid-cell-on`, from fgrid_formatRules `textColorFor`), the same
   choice the text makes, in fgridFormatStyles.css. Text-only rules keep the
   default pencil, since their cell stays white.
-- **Read-only lock reads on a filled cell -- DEPLOYED 2026-12-26, NOT YET
-  SEEN.** Next, a gray lock on purple. The lock is drawn outside the edit
+- **Read-only lock reads on a filled cell -- FIXED, CONFIRMED BY CHRIS
+  2026-12-26.** Next, a gray lock on purple. The lock is drawn outside the edit
   button, so the pencil rule missed it; the rule now selects the hint class
   both icons share (`.fgridFormat .slds-button__icon_hint`).
 - **Checkbox conditional formatting CONFIRMED BY CHRIS 2026-12-26**
@@ -1404,7 +1404,7 @@ a fraction for the datatable (25 -> 0.25) before rules run, so "less than
 CONFIRMED BY CHRIS IN THE ORG 2026-12-23; currency symbols and names
 CONFIRMED BY CHRIS 2026-12-26 (checked earlier, reported then). Kept the box as text rather
 than `type="number"` so already-saved values with commas keep showing.
-**Still unchecked:** date conditions (2.3h); checkbox and picklist confirmed by Chris 2026-12-26.
+**All rule condition kinds confirmed:** date, checkbox and picklist by Chris 2026-12-26 (2.3h).
 Formerly: rule conditions now compare by kind (2.3h). Number,
 date, picklist and checkbox rules that silently never matched before should
 now match. Existing flows may change behavior -- intended, but worth seeing.
