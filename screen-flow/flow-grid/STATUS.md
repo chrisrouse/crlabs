@@ -1467,7 +1467,7 @@ picture and no link. Measured with anonymous Apex: the value is
   Website showed `www.burling-ton.com`. `fgridFormatStyles.css` now sets
   `hyphens: manual` on links, URL and email cells inside it; they still wrap.
 - **URL fields show as a record page shows them -- DECIDED by Chris
-  2026-12-23, DEPLOYED, NOT YET SEEN.** The stored value is the text
+  2026-12-23, CONFIRMED BY CHRIS 2026-12-26.** The stored value is the text
   (`www.burlington.com`, not the corrected `https://www.burlington.com`), the
   link still goes to the corrected address, and it opens in a new tab unless
   Open Links in the Same Tab is on (the grid setting only Name links honored
