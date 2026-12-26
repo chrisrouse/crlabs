@@ -238,8 +238,9 @@ Open the smoke flow — now tracked at `force-app/main/default/flows/FlowGrid_Sm
       no Save event to react to. Auto-save takes its own path through
       `handleCellChange`, so it needs the same columnKey translation the Save path
       does — covered by a test, because that bug was expensive the first time.
-- [ ] Recalculate the incoming collection mid-edit and confirm unsaved edits are
-      discarded — the §2.6 rule
+- [x] Recalculate the incoming collection mid-edit and confirm unsaved edits are
+      discarded — the §2.6 rule. Reported passed by Chris 2026-12-26 with the rest
+      of inline editing ("I think all of these have passed")
 
 ### 1.4b Runtime — disabled rows
 
@@ -412,7 +413,8 @@ Everything else in §1 has either been verified or closed by decision. These hav
 
 **Runtime — data**
 
-- [ ] **Recalculate the incoming collection mid-edit** and confirm unsaved edits are
+- [x] **Recalculate the incoming collection mid-edit** — reported passed by Chris
+      2026-12-26 ("I think all of these have passed"). Confirm unsaved edits are
       discarded — the §2.6 rule. Now narrowed to the columns in use, so a change to an
       unshown field should NOT discard them.
 - [x] **Rule value box disabled for "is blank" / "is not blank"** — built and
@@ -642,10 +644,10 @@ whole component doc for the attribute NAME before theorising about causes.
 - Verified: an Aura site shows a SINGLE toast, which mattered because `Toast.show`
   also dispatches a ShowToastEvent that an Aura site listens for, so it could have
   rendered twice.
-- [ ] **Re-verify in the LWR site** — 1000001 on the host was confirmed by hand in
-      DevTools, but not yet as deployed code.
-- [ ] **Lightning Experience / Flow Builder debug** — untested for that same
-      duplicate. Shares the mechanism with Aura, so likely fine, but unconfirmed.
+- [x] **Re-verify in the LWR site** — CONFIRMED BY CHRIS 2026-12-26 ("toasts...
+      all good"). 1000001 on the host was first confirmed by hand in DevTools.
+- [x] **Lightning Experience / Flow Builder debug** — CONFIRMED BY CHRIS 2026-12-26
+      with the LWR recheck: no duplicate toast.
 
 ## 2. Not built yet
 
