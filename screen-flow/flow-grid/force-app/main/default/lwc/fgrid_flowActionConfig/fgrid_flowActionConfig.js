@@ -24,6 +24,9 @@
 import { LightningElement, api, wire } from "lwc";
 import getFlows from "@salesforce/apex/FlowGridController.getFlows";
 
+const MISSING_VARIABLE_MESSAGE =
+    "Enter a Record Input Variable, a Record ID Input Variable, or both, so the launched flow knows which row was clicked.";
+
 export default class FgridFlowActionConfig extends LightningElement {
     @api label = "Flow to launch";
     @api help;
@@ -79,6 +82,31 @@ export default class FgridFlowActionConfig extends LightningElement {
         return versionId
             ? `/builder_platform_interaction/flowBuilder.app?flowId=${encodeURIComponent(versionId)}`
             : null;
+    }
+
+    /**
+     * Either name will do, but one is needed: with neither, the launched flow is
+     * never told which row was clicked. So both are required while both are
+     * blank, and neither once one is filled in.
+     */
+    get variablesRequired() {
+        return this.hasFlowSelected && !this.normalize(this.recordVariable) && !this.normalize(this.idVariable);
+    }
+
+    /**
+     * Read by c-fgrid_property-controls, whose validity sweep blocks saving the
+     * screen while this is set. Empty when the configuration is complete.
+     */
+    @api
+    get validationMessage() {
+        return this.variablesRequired ? MISSING_VARIABLE_MESSAGE : "";
+    }
+
+    /** Shows the required markers' error on the two fields, as Flow Builder validates. */
+    @api
+    reportValidity() {
+        const inputs = [...this.template.querySelectorAll("lightning-input[data-property]")];
+        return inputs.map((input) => input.reportValidity()).every(Boolean);
     }
 
     get isHeadlessFlow() {

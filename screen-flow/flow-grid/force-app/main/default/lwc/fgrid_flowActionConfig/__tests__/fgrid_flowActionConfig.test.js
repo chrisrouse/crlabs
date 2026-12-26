@@ -22,9 +22,10 @@ const FLOWS = [
     }
 ];
 
-async function mount(flowApiName) {
+async function mount(flowApiName, variables = {}) {
     const element = createElement("c-fgrid-flow-action-config", { is: FgridFlowActionConfig });
     element.flowApiName = flowApiName;
+    Object.assign(element, variables);
     document.body.appendChild(element);
     getFlows.emit(FLOWS);
     await Promise.resolve();
@@ -49,5 +50,38 @@ describe("c-fgrid-flow-action-config", () => {
     it("offers no link before a flow is chosen", async () => {
         const element = await mount(null);
         expect(element.shadowRoot.querySelector("a.flowconfig__open")).toBeNull();
+    });
+
+    describe("the two variable names", () => {
+        const required = (element) =>
+            [...element.shadowRoot.querySelectorAll("lightning-input[data-property]")].map((input) => input.required);
+
+        it("requires both, and reports it, while both are blank", async () => {
+            const element = await mount("FlowGrid_Edit_Account");
+            expect(required(element)).toEqual([true, true]);
+            expect(element.validationMessage).toMatch(/Record Input Variable, a Record ID Input Variable, or both/);
+        });
+
+        it("requires neither once the record variable is filled in", async () => {
+            const element = await mount("FlowGrid_Edit_Account", { recordVariable: "record" });
+            expect(required(element)).toEqual([false, false]);
+            expect(element.validationMessage).toBe("");
+        });
+
+        it("requires neither once the Id variable is filled in", async () => {
+            const element = await mount("FlowGrid_Edit_Account", { idVariable: "recordId" });
+            expect(required(element)).toEqual([false, false]);
+            expect(element.validationMessage).toBe("");
+        });
+
+        it("treats a name of only spaces as blank", async () => {
+            const element = await mount("FlowGrid_Edit_Account", { recordVariable: "   " });
+            expect(element.validationMessage).not.toBe("");
+        });
+
+        it("asks for nothing before a flow is chosen", async () => {
+            const element = await mount(null);
+            expect(element.validationMessage).toBe("");
+        });
     });
 });

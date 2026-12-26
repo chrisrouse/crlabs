@@ -5,7 +5,7 @@ the `screen-flow/flow-grid` branch. Everything below is deployed to the **Previe
 (`chris-b4pw@force.com`). Paths written `flowgrid/...` further down are from the old
 repo and now sit under `screen-flow/flow-grid/`.
 
-Local checks: **722 Jest tests** (2026-12-26), 69 Flow Grid Apex tests passing in the org, ESLint and Prettier clean, full-package deploy
+Local checks: **727 Jest tests** (2026-12-26), 69 Flow Grid Apex tests passing in the org, ESLint and Prettier clean, full-package deploy
 succeeds. The SLDS linter reports **0 errors and 127 warnings**, all of them
 pre-existing hardcoded colours and spacing — 55 in `fgrid_flowGridStudio.css`, 34 in
 `fgrid_flowGrid.css`, and 70 auto-fixable with `--fix`. Nothing added since
@@ -41,6 +41,14 @@ Open the smoke flow — now tracked at `force-app/main/default/flows/FlowGrid_Sm
 - [x] The flow list has no `Screen —` / `Autolaunched —` prefixes, no template
       flows, and reasonable left padding (see §3.1) (reported passing by Chris 2026-12-26: "I think all the first-pass items are passing")
 - [x] Pick a flow, then type the variable names. Blank means "do not send". (reported passing by Chris 2026-12-26: "I think all the first-pass items are passing")
+- [x] **At least one row action variable is required** — built and deployed
+      2026-12-26, CONFIRMED BY CHRIS 2026-12-26. Chris asked after Set_Rating "did not update":
+      its Record Input Variable was blank, cleared by choosing the flow. While both
+      Record Input Variable and Record ID Input Variable are blank, both show as
+      required and the editor's validity sweep reports "Enter a Record Input
+      Variable, a Record ID Input Variable, or both, ...", which blocks Done.
+      Filling either clears both. **Check:** pick a flow, leave both blank, click
+      Done; then fill one and Done goes through.
 - [x] Type a name the flow does not declare, run the action, and confirm the grid
       reports the dropped name rather than failing the interview or going quiet
       (confirmed by Chris 2026-12-26)
