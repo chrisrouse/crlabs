@@ -25,7 +25,7 @@
  * picklist. See `picklistContext`.
  */
 import { LightningElement, api, wire } from "lwc";
-import { FlowAttributeChangeEvent, FlowNavigationNextEvent } from "lightning/flowSupport";
+import { FlowAttributeChangeEvent, FlowNavigationFinishEvent, FlowNavigationNextEvent } from "lightning/flowSupport";
 import Toast from "lightning/toast";
 import ToastContainer from "lightning/toastContainer";
 import FgridFlowActionModal from "c/fgrid_flowActionModal";
@@ -356,6 +356,9 @@ export default class FgridFlowGrid extends LightningElement {
     @api editedCount = 0;
     @api removedCount = 0;
     @api selectedRowKey;
+    @api outputSelectedRecordIds = [];
+    @api selectedRecordIdsForQuery;
+    @api recordCount;
     @api sortedBy;
     @api sortDirection;
 
@@ -383,6 +386,7 @@ export default class FgridFlowGrid extends LightningElement {
      * ------------------------------------------------------------------ */
 
     _records = [];
+    _publishedOnLoad = false;
     _columnPaths = [];
     _columnConfig = {};
     _selectedKeys = [];
@@ -582,8 +586,12 @@ export default class FgridFlowGrid extends LightningElement {
         if (changed) {
             this.discardUnsavedEdits();
             this.resetVisibleRows();
+            if (this._publishedOnLoad) {
+                this.publishRemoval();
+            }
         }
         this.applyPreSelection();
+        this.publishRecordCount();
     }
 
     /** Ordered field paths. Also the reactive key for the Apex describe call. */
@@ -1938,6 +1946,15 @@ export default class FgridFlowGrid extends LightningElement {
     renderedCallback() {
         this.loadFormatStyles();
 
+        // Remaining Records starts as every row, so a flow that never removes
+        // one still gets it. Waits for the first render rather than the records
+        // setter: isUserDefinedObject decides the output's shape and may arrive
+        // after records.
+        if (!this._publishedOnLoad) {
+            this._publishedOnLoad = true;
+            this.publishRemoval();
+        }
+
         if (this._scrolledForPage === this._page) {
             return;
         }
@@ -2203,6 +2220,11 @@ export default class FgridFlowGrid extends LightningElement {
             return;
         }
 
+        if (this.rowActionType === "Next") {
+            this.navigateFromRow();
+            return;
+        }
+
         if (this.rowActionType !== "Remove") {
             return;
         }
@@ -2228,6 +2250,20 @@ export default class FgridFlowGrid extends LightningElement {
         // output changes too; without this it kept the row until the next edit.
         this.publishEdits();
         this.publishSelection();
+    }
+
+    /**
+     * The Go to Next Screen row action: the clicked row is already in Actioned
+     * Record, so the flow moves on with it. On a last screen there is no Next,
+     * only Finish, and finishing is what moving on means there.
+     */
+    navigateFromRow() {
+        const actions = this.availableActions;
+        if (this.canNavigateNext) {
+            this.dispatchEvent(new FlowNavigationNextEvent());
+        } else if (Array.isArray(actions) && actions.includes("FINISH")) {
+            this.dispatchEvent(new FlowNavigationFinishEvent());
+        }
     }
 
     /** Takes a row's unsaved edit out of the Save bar and returns it, if any. */
@@ -2930,6 +2966,20 @@ export default class FgridFlowGrid extends LightningElement {
         this.publish("outputSelectedRecordsJson", selected.length ? JSON.stringify(selected) : null);
         this.publish("selectedCount", selected.length);
         this.publish("selectedRowKey", selected.length === 1 ? selected[0]?.[this.keyField] : null);
+        const ids = selected.map((record) => record?.[this.keyField]).filter((key) => key != null && key !== "");
+        this.publish("outputSelectedRecordIds", ids.map(String));
+        this.publish("selectedRecordIdsForQuery", ids.length ? ids.map(quoteForSoql).join(",") : null);
+    }
+
+    /**
+     * Rows in the grid, removed ones excluded. Published only when it changes,
+     * because the records setter calls this on every reassignment.
+     */
+    publishRecordCount() {
+        const count = this.remainingRecords.length;
+        if (count !== this.recordCount) {
+            this.publish("recordCount", count);
+        }
     }
 
     /**
@@ -2988,6 +3038,7 @@ export default class FgridFlowGrid extends LightningElement {
         const removed = new Set(this._removedKeys);
         const removedRecords = this.sourceRecords.filter((record) => removed.has(record?.[this.keyField]));
         const remaining = this.remainingRecords;
+        this.publishRecordCount();
 
         this.publish("outputRemovedRecords", this.isUserDefinedObject ? [] : removedRecords);
         this.publish("outputRemainingRecords", this.isUserDefinedObject ? [] : remaining);
@@ -3122,4 +3173,12 @@ function reduceError(error) {
         return error.body.map((entry) => entry.message).join(", ");
     }
     return error.body?.message || error.message || "Unable to load field information.";
+}
+
+/**
+ * A key as a SOQL string literal: quoted, with backslashes and quotes escaped,
+ * so a key that is not an Id cannot break or extend the query it lands in.
+ */
+function quoteForSoql(key) {
+    return `'${String(key).replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`;
 }

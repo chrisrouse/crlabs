@@ -103,7 +103,7 @@
                  rowActionType replaces the baseline's isRemoveRowAction boolean +
                  rowActionType string pair: None | Standard | Remove.
             -->
-            <property name="rowActionType" type="String" label="Row Action" default="None" role="inputOnly" description="None, Standard, Remove, or Flow. Flow launches a screen flow in a modal for the clicked row and upserts whatever it returns back into the grid." />
+            <property name="rowActionType" type="String" label="Row Action" default="None" role="inputOnly" description="None, Remove, Flow, or Next. Flow launches a flow for the clicked row and upserts whatever it returns back into the grid. Next puts the clicked row in Actioned Record and moves to the next screen, or finishes the flow on its last screen." />
             <property name="rowActionDisplay" type="String" label="Row Action Display" default="Icon" role="inputOnly" />
             <property name="rowActionPosition" type="String" label="Row Action Column Position" default="Left" role="inputOnly" />
             <property name="rowActionLabel" type="String" label="Row Action Label" role="inputOnly" />
@@ -171,6 +171,9 @@
             <property name="editedCount" type="Integer" label="Number of Edited Records" role="outputOnly" />
             <property name="removedCount" type="Integer" label="Number of Removed Records" role="outputOnly" />
             <property name="selectedRowKey" type="String" label="Selected Row Key Value" role="outputOnly" />
+            <property name="outputSelectedRecordIds" type="String[]" label="Selected Record Ids" role="outputOnly" description="Key value (usually the record Id) of every selected row. Works with the In operator of a Get Records element." />
+            <property name="selectedRecordIdsForQuery" type="String" label="Selected Record Ids (SOQL List)" role="outputOnly" description="The selected key values, each in single quotes and separated by commas, ready for a SOQL IN clause in Apex. Blank when nothing is selected." />
+            <property name="recordCount" type="Integer" label="Number of Records" role="outputOnly" description="Rows in the grid, removed rows excluded and rows a row action added included. Search and filters do not change it." />
             <property name="sortedBy" type="String" label="Sorted by" role="outputOnly" />
             <property name="sortDirection" type="String" label="Sort Direction" role="outputOnly" />
         </targetConfig>

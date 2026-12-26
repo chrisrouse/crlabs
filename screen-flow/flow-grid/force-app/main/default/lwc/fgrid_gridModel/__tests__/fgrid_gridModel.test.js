@@ -580,6 +580,14 @@ describe("the row-action icon color uses SLDS classes", () => {
         return columns.find((c) => c.fieldName === ROW_ACTION_NAME).typeAttributes.iconClass;
     };
 
+    it("draws a forward icon labeled Next for the Go to Next Screen action", () => {
+        const column = withRowActionColumn([], { actionType: "Next", display: "Icon" }).find(
+            (c) => c.fieldName === ROW_ACTION_NAME
+        );
+        expect(column.typeAttributes.iconName).toBe("utility:forward");
+        expect(column.typeAttributes.title).toBe("Next");
+    });
+
     it("uses SLDS utilities, never a class of ours", () => {
         expect(iconClassFor("Red")).toBe("slds-icon-text-error");
         expect(iconClassFor("Green")).toBe("slds-icon-text-success");

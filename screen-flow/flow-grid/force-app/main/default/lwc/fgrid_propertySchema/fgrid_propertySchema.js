@@ -136,7 +136,8 @@ export const SINGLE_SELECT_CONTROLS = [
 const ROW_ACTION_TYPES = [
     { label: "None", value: "None" },
     { label: "Remove Row", value: "Remove" },
-    { label: "Run a Flow", value: "Flow" }
+    { label: "Run a Flow", value: "Flow" },
+    { label: "Go to Next Screen", value: "Next" }
 ];
 
 /**
@@ -253,7 +254,7 @@ export const VISIBILITY = {
     // Named explicitly rather than "not None", so a configuration left over from
     // the removed Standard action does not show sub-options for an action that no
     // longer exists.
-    hasRowAction: (v) => v.rowActionType === "Remove" || v.rowActionType === "Flow",
+    hasRowAction: (v) => ["Remove", "Flow", "Next"].includes(v.rowActionType),
     iconAction: (v) => VISIBILITY.hasRowAction(v) && v.rowActionDisplay === "Icon",
     buttonAction: (v) => VISIBILITY.hasRowAction(v) && v.rowActionDisplay === "Button",
     removeAction: (v) => v.rowActionType === "Remove",

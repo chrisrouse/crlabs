@@ -5,7 +5,7 @@ the `screen-flow/flow-grid` branch. Everything below is deployed to the **Previe
 (`chris-b4pw@force.com`). Paths written `flowgrid/...` further down are from the old
 repo and now sit under `screen-flow/flow-grid/`.
 
-Local checks: **727 Jest tests** (2026-12-26), 69 Flow Grid Apex tests passing in the org, ESLint and Prettier clean, full-package deploy
+Local checks: **739 Jest tests** (2026-12-26), 69 Flow Grid Apex tests passing in the org, ESLint and Prettier clean, full-package deploy
 succeeds. The SLDS linter (2.0.0) reports **0 errors and 55 warnings** (2026-12-26),
 down from 227. Every hardcoded color now goes through a hook, with the old value as
 the fallback (the filter dialog's #080707 backdrop has no hook and stays). Choices,
@@ -428,6 +428,30 @@ Everything else in §1 has either been verified or closed by decision. These hav
       Both fixed: the record is checked BEFORE launching, so a missing one is an
       error and the flow does not run; outcomes are toasts, success or error, silent
       on cancel. See the toast notes below.
+
+**From the Avonni Data Table comparison, 2026-12-26 — built and deployed, NOT YET CONFIRMED**
+
+- [ ] **Selected Record Ids** (`outputSelectedRecordIds`, Text collection) and
+      **Selected Record Ids (SOQL List)** (`selectedRecordIdsForQuery`, `'a','b'`,
+      quotes and backslashes escaped, blank when nothing is selected). Published
+      with the other selection outputs. **Check:** select two rows, show both on
+      the screen or in Debug; use the collection with a Get Records "In" filter.
+- [ ] **Number of Records** (`recordCount`): rows in the grid, removed rows
+      excluded, flow-added rows included, search and filters ignored. Published on
+      load and on every removal, Undo and row-action add. **Check:** it shows the
+      loaded count, drops on Remove, comes back on Undo.
+- [x] **Remaining Records on load** (confirmed 2026-12-26). It used to be published only after a removal,
+      so a flow that never removed a row got nothing. Now published on first render
+      (not in the records setter: Is User-Defined Object shapes the output and may
+      arrive after records), and again when the incoming Records change. **Check:**
+      show `{!FlowGrid.outputRemainingRecords}` on the next screen without removing
+      anything — it holds every row. Not covered: a change to Records JSON does not
+      republish it (that input has no setter, and never reset edits either).
+- [ ] **Go to Next Screen row action** (`rowActionType` = `Next`, forward icon,
+      "Next"). The click goes to Actioned Record, then the screen advances; on a
+      last screen it finishes the flow instead. A Required selection still blocks
+      it, as Next would. **Check:** pick it in Row Action, click a row's action, and
+      the next screen shows `{!FlowGrid.outputActionedRecord.Name}`.
 
 **Runtime — data**
 

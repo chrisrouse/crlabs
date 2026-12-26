@@ -2301,6 +2301,7 @@ export const ROW_ACTION_NAME = "fgridRowAction";
 const REMOVE_LABEL = "Remove Row";
 
 const FLOW_LABEL = "Run Flow";
+const NEXT_LABEL = "Next";
 
 /**
  * Icon each action type falls back to.
@@ -2311,7 +2312,8 @@ const FLOW_LABEL = "Run Flow";
  */
 export const ROW_ACTION_DEFAULT_ICONS = {
     Remove: "utility:delete",
-    Flow: "utility:flow"
+    Flow: "utility:flow",
+    Next: "utility:forward"
 };
 
 /**
@@ -2336,18 +2338,15 @@ export function withRowActionColumn(columns, options = {}) {
     } = options;
 
     const base = Array.isArray(columns) ? [...columns] : [];
-    // Remove and Flow are the only actions. Anything else, including a saved
-    // configuration from the removed Standard action, gets no column: a button
-    // that reports the clicked row duplicated what row selection already
-    // provides through the selected-record outputs.
-    const isRemove = actionType === "Remove";
-    const isFlow = actionType === "Flow";
-    if (!isRemove && !isFlow) {
+    // Remove, Flow and Next are the only actions. Anything else, including a
+    // saved configuration from the removed Standard action, gets no column: a
+    // button that only reported the clicked row duplicated what row selection
+    // already provides. Next differs from it by moving the flow on.
+    const defaultLabelText = { Remove: REMOVE_LABEL, Flow: FLOW_LABEL, Next: NEXT_LABEL }[actionType];
+    if (!defaultLabelText) {
         return base;
     }
-
-    const defaultLabelText = isRemove ? REMOVE_LABEL : FLOW_LABEL;
-    const defaultIconName = ROW_ACTION_DEFAULT_ICONS[isRemove ? "Remove" : "Flow"];
+    const defaultIconName = ROW_ACTION_DEFAULT_ICONS[actionType];
     const column =
         display === "Button"
             ? {

@@ -1446,6 +1446,151 @@ describe("row numbers continue across pages", () => {
     });
 });
 
+describe("selection Id outputs and the record count", () => {
+    function selectRows(element, rows) {
+        element.shadowRoot
+            .querySelector("c-fgrid_custom-datatable")
+            .dispatchEvent(new CustomEvent("rowselection", { detail: { selectedRows: rows } }));
+        return Promise.resolve();
+    }
+
+    function clickRowAction(element, row) {
+        element.shadowRoot.querySelector("c-fgrid_custom-datatable").dispatchEvent(
+            new CustomEvent("rowaction", {
+                detail: { action: { name: "fgridRowAction" }, row }
+            })
+        );
+        return Promise.resolve();
+    }
+
+    it("reports the selected Ids as a collection and as a SOQL list", async () => {
+        const all = records(3);
+        const element = build({ records: all, selectionMode: "Multiple" });
+        await Promise.resolve();
+
+        await selectRows(element, [all[0], all[2]]);
+
+        expect(element.outputSelectedRecordIds).toEqual([all[0].Id, all[2].Id]);
+        expect(element.selectedRecordIdsForQuery).toBe(`'${all[0].Id}','${all[2].Id}'`);
+    });
+
+    it("clears both when nothing is selected", async () => {
+        const all = records(2);
+        const element = build({ records: all, selectionMode: "Multiple" });
+        await Promise.resolve();
+        await selectRows(element, [all[0]]);
+
+        await selectRows(element, []);
+
+        expect(element.outputSelectedRecordIds).toEqual([]);
+        expect(element.selectedRecordIdsForQuery).toBeNull();
+    });
+
+    it("escapes a key that would break out of the SOQL string", async () => {
+        const rows = [{ Id: "a'b\\c", Name: "Odd" }];
+        const element = build({ records: rows, selectionMode: "Multiple" });
+        await Promise.resolve();
+
+        await selectRows(element, rows);
+
+        expect(element.selectedRecordIdsForQuery).toBe("'a\\'b\\\\c'");
+    });
+
+    it("publishes every row as Remaining Records on load, before any removal", async () => {
+        const all = records(3);
+        const element = build({ records: all, rowActionType: "Remove" });
+        await Promise.resolve();
+
+        expect(element.outputRemainingRecords.map((r) => r.Id)).toEqual(all.map((r) => r.Id));
+        expect(JSON.parse(element.outputRemainingRecordsJson)).toHaveLength(3);
+        expect(element.removedCount).toBe(0);
+    });
+
+    it("republishes Remaining Records when the incoming records change", async () => {
+        const element = build({ records: records(3) });
+        await Promise.resolve();
+
+        element.records = records(5);
+        await Promise.resolve();
+
+        expect(element.outputRemainingRecords).toHaveLength(5);
+    });
+
+    it("leaves Remaining Records empty on load for a user-defined object, with the JSON filled", async () => {
+        const element = build({
+            isUserDefinedObject: true,
+            columnFields: "Id, Name",
+            recordsJson: '[{"Id":"1","Name":"Acme"},{"Id":"2","Name":"Globex"}]'
+        });
+        await Promise.resolve();
+
+        expect(element.outputRemainingRecords).toEqual([]);
+        expect(JSON.parse(element.outputRemainingRecordsJson)).toHaveLength(2);
+    });
+
+    it("counts the rows on load, and again after a removal and its undo", async () => {
+        const element = build({ records: records(3), rowActionType: "Remove" });
+        await Promise.resolve();
+        expect(element.recordCount).toBe(3);
+
+        await clickRowAction(element, records(3)[0]);
+        expect(element.recordCount).toBe(2);
+
+        const undo = [...element.shadowRoot.querySelectorAll("lightning-button")].find(
+            (button) => button.label === "Undo"
+        );
+        undo.click();
+        await Promise.resolve();
+        expect(element.recordCount).toBe(3);
+    });
+
+    it("is not changed by a search", async () => {
+        const element = build({ records: records(3), showSearchBar: true });
+        await Promise.resolve();
+        const search = element.shadowRoot.querySelector(".grid__search lightning-input");
+        search.value = "Account 1";
+        search.dispatchEvent(new CustomEvent("change"));
+        await Promise.resolve();
+
+        // The search did narrow the grid, so the count is what is being tested.
+        expect(element.shadowRoot.querySelector("c-fgrid_custom-datatable").data).toHaveLength(1);
+        expect(element.recordCount).toBe(3);
+    });
+});
+
+describe("the Go to Next Screen row action", () => {
+    async function clickWith(props) {
+        const element = build({ records: records(2), rowActionType: "Next", ...props });
+        await Promise.resolve();
+        const fired = { next: 0, finish: 0 };
+        element.addEventListener("lightning__flownavigationnext", () => (fired.next += 1));
+        element.addEventListener("lightning__flownavigationfinish", () => (fired.finish += 1));
+        element.shadowRoot.querySelector("c-fgrid_custom-datatable").dispatchEvent(
+            new CustomEvent("rowaction", {
+                detail: { action: { name: "fgridRowAction" }, row: records(2)[1] }
+            })
+        );
+        await Promise.resolve();
+        return { element, fired };
+    }
+
+    it("puts the clicked row in Actioned Record and moves to the next screen", async () => {
+        const { element, fired } = await clickWith({ availableActions: ["NEXT", "BACK"] });
+        expect(element.outputActionedRecord.Id).toBe(records(2)[1].Id);
+        expect(fired).toEqual({ next: 1, finish: 0 });
+    });
+
+    it("finishes the flow on its last screen, where there is no Next", async () => {
+        const { fired } = await clickWith({ availableActions: ["FINISH", "BACK"] });
+        expect(fired).toEqual({ next: 0, finish: 1 });
+    });
+
+    it("does nothing on a screen that offers neither", async () => {
+        const { fired } = await clickWith({ availableActions: ["BACK"] });
+        expect(fired).toEqual({ next: 0, finish: 0 });
+    });
+});
+
 describe("selection survives paging", () => {
     // The datatable reports only the rows it is rendering. Treating that as the whole
     // selection meant paging away deselected everything the user had picked.

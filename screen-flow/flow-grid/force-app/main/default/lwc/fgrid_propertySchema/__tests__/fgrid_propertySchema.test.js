@@ -241,10 +241,10 @@ describe("row action visibility", () => {
         expect(shown).not.toContain("rowActionIcon");
     });
 
-    it("offers only None, Remove and Flow", () => {
+    it("offers only None, Remove, Flow and Next", () => {
         const [type] = SECTIONS.find((s) => s.name === "rowaction").controls;
         expect(type.property).toBe("rowActionType");
-        expect(type.options.map((o) => o.value)).toEqual(["None", "Remove", "Flow"]);
+        expect(type.options.map((o) => o.value)).toEqual(["None", "Remove", "Flow", "Next"]);
     });
 
     it("shows nothing for a saved Standard action", () => {
