@@ -418,6 +418,17 @@ c-fgrid_custom-datatable .fgridFormatText .slds-icon {
     fill: currentColor;
 }
 
+/* The edit pencil and the read-only lock on a filled cell take the
+   cell's black or white, as its text does: the datatable's own blue or
+   gray hint (.slds-button__icon_hint, compiled with scoping attributes,
+   hence !important) was unreadable on a fill. Seen by Chris 2026-12-26,
+   a blue pencil on red, then a gray lock on purple. Both icons carry the
+   hint class; the lock sits outside the edit button, in its own span.
+   Text-only rules keep the default icons: their cell is still white. */
+c-fgrid_custom-datatable .fgridFormat .slds-button__icon_hint {
+    fill: var(--fgrid-cell-on) !important;
+}
+
 /* ---------------------------------------------------------------- *
  * Emphasis — Bold and ALL CAPS, from a rule or a whole column. On the
  * cell and everything in it, because formatted values and links sit in
