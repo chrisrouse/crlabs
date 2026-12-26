@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>67.0</apiVersion>
+    <areMetricsLoggedToDataCloud>false</areMetricsLoggedToDataCloud>
+    <description>Flow Grid test data only: launched by Flow Grid&apos;s Run a Flow row action to test a record the launched flow deletes. Asks for confirmation, then deletes the Account passed in `record`. DELETES DATA: point it only at a throwaway record such as &quot;Flow Grid Delete Me&quot;. Not part of the Flow Grid package.</description>
+    <environments>Default</environments>
+    <interviewLabel>Flow Grid Delete Account {!$Flow.CurrentDateTime}</interviewLabel>
+    <label>Flow Grid Delete Account</label>
+    <processType>Flow</processType>
+    <recordDeletes>
+        <name>Delete_Account</name>
+        <label>Delete Account</label>
+        <locationX>176</locationX>
+        <locationY>268</locationY>
+        <inputReference>record</inputReference>
+    </recordDeletes>
+    <screens>
+        <name>Confirm_Delete</name>
+        <label>Confirm Delete</label>
+        <locationX>176</locationX>
+        <locationY>134</locationY>
+        <allowBack>false</allowBack>
+        <allowFinish>true</allowFinish>
+        <allowPause>false</allowPause>
+        <connector>
+            <targetReference>Delete_Account</targetReference>
+        </connector>
+        <fields>
+            <name>DeleteWarning</name>
+            <fieldText>&lt;p&gt;Delete &lt;strong&gt;{!record.Name}&lt;/strong&gt;? Finish deletes the Account from Salesforce; closing this window leaves it alone.&lt;/p&gt;</fieldText>
+            <fieldType>DisplayText</fieldType>
+        </fields>
+        <showFooter>true</showFooter>
+        <showHeader>false</showHeader>
+    </screens>
+    <start>
+        <locationX>176</locationX>
+        <locationY>0</locationY>
+        <connector>
+            <targetReference>Confirm_Delete</targetReference>
+        </connector>
+    </start>
+    <status>Active</status>
+    <variables>
+        <name>record</name>
+        <dataType>SObject</dataType>
+        <isCollection>false</isCollection>
+        <isInput>true</isInput>
+        <isOutput>true</isOutput>
+        <objectType>Account</objectType>
+    </variables>
+    <variables>
+        <name>recordId</name>
+        <dataType>String</dataType>
+        <isCollection>false</isCollection>
+        <isInput>true</isInput>
+        <isOutput>false</isOutput>
+    </variables>
+</Flow>

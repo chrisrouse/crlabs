@@ -1324,6 +1324,15 @@ signature.
   note now hides on picklist, date, number and checkbox columns
   (`showMatchCaseNote`).
 
+- **Row action test flows, Preview Org 2026-12-26.** FlowGrid_Edit_Account
+  (screen; Name and Industry, returns `record`, no DML) and
+  FlowGrid_Set_Rating (autolaunched; Rating = Hot) ship in the package as
+  examples. Added for the delete case, test-only in `test/`:
+  FlowGrid_Delete_Account (screen; confirm, then Delete Records on `record`)
+  and a throwaway Account "Flow Grid Delete Me" (001Ws00006FvUKFIA3, with a
+  Website so the smoke flow's Get Accounts returns it). Recreate the Account
+  after each delete test.
+
 - **Undo for removed rows -- DECIDED and CONFIRMED BY CHRIS 2026-12-26.** Remove took a row out at once with no way back short of restarting
   the flow. Chris chose Undo over a confirmation prompt (which would cost a
   click every time, and lightning/confirm is not documented for LWR). A line
