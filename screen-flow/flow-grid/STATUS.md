@@ -1616,7 +1616,7 @@ picture and no link. Measured with anonymous Apex: the value is
   FIXED 2026-12-23, see 2.3n.
 - `config/` at the repo root is untracked and was never looked at.
 
-### 2.3m Text, Long Text and Rich Text chosen by the field — BUILT AND DEPLOYED 2026-09-28, NOT YET SEEN IN THE ORG
+### 2.3m Text, Long Text and Rich Text chosen by the field — BUILT AND DEPLOYED 2026-09-28, CONFIRMED BY CHRIS 2026-12-26
 
 Decided 2026-09-28 (all as recommended): Rich Text is formatted and
 read-only; the Type list offers one Text entry; Text Area (255) gets the
@@ -1676,7 +1676,7 @@ widened the whole cell, so every paragraph laid out past the edge. The cell's
 `pre` now wraps and its images are capped at the column width. Both
 confirmed in the org 2026-09-28.
 
-#### Body cells top-aligned, pencil at the top -- DEPLOYED 2026-09-28, NOT YET SEEN IN THE ORG
+#### Body cells top-aligned, pencil at the top -- DEPLOYED 2026-09-28, CONFIRMED BY CHRIS 2026-12-26
 
 Found when editing a long Text Area / Long Text "stopped working": the
 editor was opening off screen. The datatable anchors the inline edit panel
@@ -1750,7 +1750,7 @@ overlap and the last cell's padding; no longer needed unless the fix fails.
   not reset. Column-resize widths now index the drawn columns. The list shows
   a Hidden column muted, and preview drops land around it correctly.
 
-### 2.3j Studio left panel: Fields and Data — FIELDS TAB AND FIELD SCOPE CONFIRMED BY CHRIS 2026-09-27 (see 2.3l); the Data tab has no recorded check
+### 2.3j Studio left panel: Fields and Data — FIELDS TAB AND FIELD SCOPE CONFIRMED BY CHRIS 2026-09-27 (see 2.3l); DATA TAB CONFIRMED BY CHRIS 2026-12-26
 
 Flow Builder's left palette shape (15rem, tabset), from `design/left-column.html`.
 **Fields** lists what the records carry, click to add or remove a column;
@@ -1779,7 +1779,7 @@ which keeps Table and Columns. Collapse hides both side panels.
   since 2026-11-09 the kit is a maintained fork in CRLabs Foundations. The single field pickers (e.g.
   Unique Identifier) get the same restriction.
 
-### 2.3i Grid Studio layout C — ROUND ONE BUILT AND DEPLOYED 2026-09-27, NOT YET SEEN IN THE ORG
+### 2.3i Grid Studio layout C — ROUND ONE BUILT AND DEPLOYED 2026-09-27, CONFIRMED BY CHRIS 2026-12-26
 
 Designed in `design/studio-layout-mockup.html` (options A/B/C, C chosen) and
 `design/studio-layout-c.html` (C developed). Layout only, plus All Columns.
@@ -1856,7 +1856,7 @@ Known gaps: `design/progress-*-demo.html` still show the old themes. Fixed
 since: relative-date rules (2.3n, now list-view date values) and `emphasis`
 (drawn since 2026-12-23).
 
-### 2.3g Progress Ring and Progress Circle — BUILT AND DEPLOYED 2026-09-27, NOT YET SEEN IN THE ORG
+### 2.3g Progress Ring and Progress Circle — BUILT AND DEPLOYED 2026-09-27, CONFIRMED BY CHRIS 2026-12-26
 
 Built to the plan below and deployed to Preview Org; verified by reading the
 source back through Tooling. Jest (532) and eslint pass. **Not yet checked on a
