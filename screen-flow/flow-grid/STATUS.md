@@ -29,18 +29,18 @@ Test in this order — later items depend on earlier ones working.
 Open the smoke flow — now tracked at `force-app/main/default/flows/FlowGrid_Smoke_Test.flow-meta.xml`, see §2.14 — and click the Flow Grid element:
 `/builder_platform_interaction/flowBuilder.app?flowDefId=300Ws00001Ef2jeIAB`
 
-- [ ] The custom editor loads (ten accordion sections, not a flat list of inputs)
+- [x] The custom editor loads (ten accordion sections, not a flat list of inputs) (reported passing by Chris 2026-12-26: "I think all the first-pass items are passing")
 - [x] **Kit picker popovers position correctly** — anchored, and they now stay
       attached while a pane or the panel scrolls. Fixed and verified 2026-09-06;
       see §1.6 and upstream PR RebbePod/flow-config-editor-kit#25.
 - [x] **Checkbox persistence.** Verified 2026-08-25, after four attempts — see §4.
       A Boolean that must default ON has to be stored AND labelled negatively;
       Flow Builder silently drops a `false` input parameter.
-- [ ] Row Action → **Run a flow** → the flow picker appears directly beneath it,
-      and the rest of the section stays hidden until a flow is chosen
-- [ ] The flow list has no `Screen —` / `Autolaunched —` prefixes, no template
-      flows, and reasonable left padding (see §3.1)
-- [ ] Pick a flow, then type the variable names. Blank means "do not send".
+- [x] Row Action → **Run a flow** → the flow picker appears directly beneath it,
+      and the rest of the section stays hidden until a flow is chosen (reported passing by Chris 2026-12-26: "I think all the first-pass items are passing")
+- [x] The flow list has no `Screen —` / `Autolaunched —` prefixes, no template
+      flows, and reasonable left padding (see §3.1) (reported passing by Chris 2026-12-26: "I think all the first-pass items are passing")
+- [x] Pick a flow, then type the variable names. Blank means "do not send". (reported passing by Chris 2026-12-26: "I think all the first-pass items are passing")
 - [x] Type a name the flow does not declare, run the action, and confirm the grid
       reports the dropped name rather than failing the interview or going quiet
       (confirmed by Chris 2026-12-26)
@@ -51,7 +51,7 @@ Open the smoke flow — now tracked at `force-app/main/default/flows/FlowGrid_Sm
 - [x] ~~Preview banner is green and says "Live preview using real records"~~
       OBSOLETE: since 2026-12-23 the banner shows only over fabricated rows or
       when Flow conditions could not be applied (2.3n).
-- [ ] Column attributes table edits round-trip
+- [x] Column attributes table edits round-trip (reported passing by Chris 2026-12-26: "I think all the first-pass items are passing")
 - [x] **No canvas bleed-through** and no double-shade — fixed by moving to the
       platform modal, §3.2. Verified 2026-09-05 including with a component selected
       on the canvas, which was the original trigger.
@@ -68,9 +68,9 @@ Open the smoke flow — now tracked at `force-app/main/default/flows/FlowGrid_Sm
 
 ### 1.3 Runtime — Debug the smoke flow
 
-- [ ] Grid renders 314 Accounts with real labels, currency formatting on
-      Annual Revenue, and the Name field as a record link
-- [ ] Search, column filters (Name and Industry), Clear Filters
+- [x] Grid renders 314 Accounts with real labels, currency formatting on
+      Annual Revenue, and the Name field as a record link (reported passing by Chris 2026-12-26: "I think all the first-pass items are passing")
+- [x] Search, column filters (Name and Industry), Clear Filters (reported passing by Chris 2026-12-26: "I think all the first-pass items are passing")
 - [x] **Pagination verified 2026-08-27**, including changing rows per page in both
       directions and switching pages. Selection survives all of it, and scroll mode
       too.
