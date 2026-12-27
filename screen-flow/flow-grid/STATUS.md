@@ -5,7 +5,7 @@ the `screen-flow/flow-grid` branch. Everything below is deployed to the **Previe
 (`chris-b4pw@force.com`). Paths written `flowgrid/...` further down are from the old
 repo and now sit under `screen-flow/flow-grid/`.
 
-Local checks: **740 Jest tests** (2026-12-26), 69 Flow Grid Apex tests passing in the org, ESLint and Prettier clean, full-package deploy
+Local checks: **741 Jest tests** (2026-12-27), 69 Flow Grid Apex tests passing in the org, ESLint and Prettier clean, full-package deploy
 succeeds. The SLDS linter (2.0.0) reports **0 errors and 55 warnings** (2026-12-26),
 down from 227. Every hardcoded color now goes through a hook, with the old value as
 the fallback (the filter dialog's #080707 backdrop has no hook and stays). Choices,
@@ -436,6 +436,12 @@ Everything else in §1 has either been verified or closed by decision. These hav
       quotes and backslashes escaped, blank when nothing is selected). Published
       with the other selection outputs. **Check:** select two rows, show both on
       the screen or in Debug; use the collection with a Get Records "In" filter.
+- [x] **Pre-Selected Records reach the selection outputs on load** (confirmed
+      2026-12-27). The org showed "3 selected" in the header
+      but blank selection outputs: the setters sent them before the component was
+      connected, the same loss as Number of Records. Now also sent on first
+      render. **Check:** a screen with Pre-Selected Records shows Selected Record
+      Ids filled before anyone clicks.
 - [x] (confirmed 2026-12-26) **Number of Records** (`recordCount`): rows in the grid, removed rows
       excluded, flow-added rows included, search and filters ignored. Published on
       load and on every removal, Undo and row-action add. **Check:** it shows the

@@ -1945,13 +1945,15 @@ export default class FgridFlowGrid extends LightningElement {
     renderedCallback() {
         this.loadFormatStyles();
 
-        // Remaining Records starts as every row, so a flow that never removes
-        // one still gets it. Waits for the first render rather than the records
-        // setter: isUserDefinedObject decides the output's shape and may arrive
-        // after records.
+        // The starting outputs go out here, not from the setters: Flow does not
+        // hear an event dispatched before the component is connected, and
+        // isUserDefinedObject, which shapes them, may arrive after records.
+        // Remaining Records starts as every row; the selection is whatever
+        // Pre-Selected Records chose.
         if (!this._publishedOnLoad) {
             this._publishedOnLoad = true;
             this.publishRemoval();
+            this.publishSelection();
         }
 
         if (this._scrolledForPage === this._page) {

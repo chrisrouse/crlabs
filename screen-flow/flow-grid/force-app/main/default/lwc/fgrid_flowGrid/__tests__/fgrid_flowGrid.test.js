@@ -1544,6 +1544,26 @@ describe("selection Id outputs and the record count", () => {
         expect(sent).toEqual([3]);
     });
 
+    it("sends a preselection to Flow once it is on the page", async () => {
+        const all = records(3);
+        const element = createElement("c-fgrid_flow-grid", { is: FgridFlowGrid });
+        Object.assign(element, {
+            objectApiName: "Account",
+            columnFields: '["Name"]',
+            selectionMode: "Multiple",
+            preSelectedRecords: [all[0], all[2]],
+            records: all
+        });
+        const sent = [];
+        element.addEventListener("lightning__flowattributechange", (event) => {
+            if (event.detail?.attributeName === "outputSelectedRecordIds") sent.push(event.detail.value);
+        });
+        document.body.appendChild(element);
+        await Promise.resolve();
+
+        expect(sent).toEqual([[all[0].Id, all[2].Id]]);
+    });
+
     it("counts the rows on load, and again after a removal and its undo", async () => {
         const element = build({ records: records(3), rowActionType: "Remove" });
         await Promise.resolve();
