@@ -2296,12 +2296,18 @@ export function paginate(rows, page = 1, perPage = 10) {
 /** Name carried on the row-action column and echoed back by onrowaction. */
 export const ROW_ACTION_NAME = "fgridRowAction";
 
-/* Row-action defaults, matching the conventions of the component Flow Grid
-   replaces so an admin's expectations carry over. */
-const REMOVE_LABEL = "Remove Row";
-
-const FLOW_LABEL = "Run Flow";
-const NEXT_LABEL = "Next";
+/**
+ * The label each action type falls back to, and the list of types that exist.
+ *
+ * Remove, Flow and Next are the only actions. Anything else, including a saved
+ * configuration from the removed Standard action, is dropped: a button that only
+ * reported the clicked row duplicated what row selection already provides.
+ */
+export const ROW_ACTION_DEFAULT_LABELS = {
+    Remove: "Remove Row",
+    Flow: "Run Flow",
+    Next: "Next"
+};
 
 /**
  * Icon each action type falls back to.
@@ -2316,91 +2322,181 @@ export const ROW_ACTION_DEFAULT_ICONS = {
     Next: "utility:forward"
 };
 
+/** A label turned into an action name: `Close as Lost` becomes `close_as_lost`. */
+export function actionNameFrom(text) {
+    return String(text ?? "")
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "_")
+        .replace(/^_+|_+$/g, "");
+}
+
 /**
- * Adds the row-action column to a column set.
+ * Reads the Row Actions property: a JSON list, one entry per action.
+ *
+ * Every entry comes back with a label and a name, both unique by name, so the
+ * menu can tell its items apart and Clicked Action Name never reports two
+ * actions the same way. A missing label falls back to the type's own; a missing
+ * name is made from the label. Unknown types are dropped, and so is anything
+ * that is not a list, so a hand-edited property cannot break the grid.
+ *
+ * @param {string|object[]} value the property, or an already-parsed list
+ * @returns {object[]} the actions, in order
+ */
+export function parseRowActions(value) {
+    let raw = value;
+    if (typeof value === "string") {
+        try {
+            raw = JSON.parse(value);
+        } catch {
+            return [];
+        }
+    }
+    if (!Array.isArray(raw)) {
+        return [];
+    }
+    const used = new Set([ROW_ACTION_NAME]);
+    return raw
+        .filter((item) => item && ROW_ACTION_DEFAULT_LABELS[item.type])
+        .map((item, index) => {
+            const label = String(item.label ?? "").trim() || ROW_ACTION_DEFAULT_LABELS[item.type];
+            const base = String(item.name ?? "").trim() || actionNameFrom(label) || `action_${index + 1}`;
+            let name = base;
+            for (let suffix = 2; used.has(name); suffix++) {
+                name = `${base}_${suffix}`;
+            }
+            used.add(name);
+            return { ...item, name, label, iconName: item.iconName || null };
+        });
+}
+
+/**
+ * Displays that offer a menu, and so may hold more than one action.
+ *
+ * Icon and Menu, and Button and Menu, show the first action on the row and put
+ * the rest in the menu beside it.
+ */
+export const MENU_DISPLAYS = ["Menu", "IconMenu", "ButtonMenu"];
+
+/**
+ * Adds the row-action columns to a column set.
+ *
+ * Icon and Button show one action, the first in the list; Menu shows them all
+ * in the datatable's own row menu; Icon and Menu, and Button and Menu, show the
+ * first as an icon or button and the rest in a menu beside it. The editor stops
+ * Icon and Button being saved with more than one, so "the first" only matters
+ * there for a hand-edited property.
+ *
+ * A combined display places its menu with `menuPosition`, which follows
+ * `position` when unset. On the same side as the icon or button, the menu takes
+ * the table's edge and the icon or button sits nearer the data, as list views
+ * do it.
  *
  * @param {object[]} columns columns from buildColumns
  * @param {object} options row-action configuration from the component
  * @returns {object[]} a new column list; the input is untouched
  */
 export function withRowActionColumn(columns, options = {}) {
-    const {
-        actionType = "None",
-        display = "Icon",
-        position = "Left",
-        label,
-        iconName,
-        color,
-        buttonLabel,
-        buttonIcon,
-        buttonIconPosition = "Left",
-        buttonVariant = "neutral"
-    } = options;
+    const { actions = [], display = "Icon", position = "Left", menuPosition } = options;
 
     const base = Array.isArray(columns) ? [...columns] : [];
-    // Remove, Flow and Next are the only actions. Anything else, including a
-    // saved configuration from the removed Standard action, gets no column: a
-    // button that only reported the clicked row duplicated what row selection
-    // already provides. Next differs from it by moving the flow on.
-    const defaultLabelText = { Remove: REMOVE_LABEL, Flow: FLOW_LABEL, Next: NEXT_LABEL }[actionType];
-    if (!defaultLabelText) {
+    if (!actions.length) {
         return base;
     }
-    const defaultIconName = ROW_ACTION_DEFAULT_ICONS[actionType];
-    const column =
-        display === "Button"
-            ? {
-                  type: "button",
-                  fieldName: ROW_ACTION_NAME,
-                  /* EMPTY ON PURPOSE. `label` is documented as required and as what
-                     assistive tech reads, so this was tried as `defaultLabelText` plus
-                     `hideLabel: true`. `hideLabel` only works PAIRED WITH `iconName` --
-                     it swaps the text for an icon -- so on its own the text stayed and
-                     truncated to "Ru..." in a 60px column, which is worse than blank.
-                     The action is described on every cell through `typeAttributes.title`
-                     and `alternativeText`; only the header is unlabeled. */
-                  label: "",
-                  hideDefaultActions: true,
-                  typeAttributes: {
-                      name: ROW_ACTION_NAME,
-                      label: buttonLabel || defaultLabelText,
-                      variant: buttonVariant,
-                      iconName: buttonIcon || undefined,
-                      iconPosition: String(buttonIconPosition).toLowerCase()
-                  }
-              }
-            : {
-                  type: "button-icon",
-                  fieldName: ROW_ACTION_NAME,
-                  /* EMPTY ON PURPOSE. `label` is documented as required and as what
-                     assistive tech reads, so this was tried as `defaultLabelText` plus
-                     `hideLabel: true`. `hideLabel` only works PAIRED WITH `iconName` --
-                     it swaps the text for an icon -- so on its own the text stayed and
-                     truncated to "Ru..." in a 60px column, which is worse than blank.
-                     The action is described on every cell through `typeAttributes.title`
-                     and `alternativeText`; only the header is unlabeled. */
-                  label: "",
-                  fixedWidth: 60,
-                  hideDefaultActions: true,
-                  cellAttributes: { alignment: "center" },
-                  typeAttributes: {
-                      name: ROW_ACTION_NAME,
-                      iconName: iconName || defaultIconName,
-                      title: label || defaultLabelText,
-                      alternativeText: label || defaultLabelText,
-                      variant: "bare",
-                      // `iconClass`, NOT `class`, and an SLDS class rather than one of
-                      // ours -- see colorClass.
-                      iconClass: rowActionIconClass(actionType, color)
-                  }
-              };
-
-    if (String(position).toLowerCase() === "left") {
-        base.unshift(column);
+    const isLeft = String(position).toLowerCase() === "left";
+    const [first, ...rest] = actions;
+    // Listed outermost first on the left, innermost first on the right.
+    const left = [];
+    const right = [];
+    if (display === "Menu") {
+        (isLeft ? left : right).push(menuColumn(actions, isLeft));
     } else {
-        base.push(column);
+        const shownAs = display === "Button" || display === "ButtonMenu" ? "Button" : "Icon";
+        (isLeft ? left : right).push(singleActionColumn(first, shownAs, options));
+        if (MENU_DISPLAYS.includes(display) && rest.length) {
+            const menuLeft = String(menuPosition || position).toLowerCase() === "left";
+            const menu = menuColumn(rest, menuLeft);
+            if (menuLeft) {
+                left.unshift(menu);
+            } else {
+                right.push(menu);
+            }
+        }
     }
-    return base;
+
+    return [...left, ...base, ...right];
+}
+
+/** The datatable's own row menu, holding these actions. */
+function menuColumn(actions, isLeft) {
+    return {
+        type: "action",
+        label: "",
+        typeAttributes: {
+            rowActions: actions.map((action) => ({
+                label: action.label,
+                name: action.name,
+                iconName: action.iconName || undefined
+            })),
+            // Opens away from the table edge it sits on.
+            menuAlignment: isLeft ? "left" : "auto"
+        }
+    };
+}
+
+/** One action shown on the row, as an icon or a button. A click reports ROW_ACTION_NAME. */
+function singleActionColumn(action, shownAs, options) {
+    const { color, buttonIconPosition = "Left", buttonVariant = "neutral" } = options;
+    const actionType = action.type;
+    const label = action.label || ROW_ACTION_DEFAULT_LABELS[actionType];
+    const defaultIconName = ROW_ACTION_DEFAULT_ICONS[actionType];
+    const iconName = action.iconName;
+    return shownAs === "Button"
+        ? {
+              type: "button",
+              fieldName: ROW_ACTION_NAME,
+              /* EMPTY ON PURPOSE. `label` is documented as required and as what
+                     assistive tech reads, so this was tried as `defaultLabelText` plus
+                     `hideLabel: true`. `hideLabel` only works PAIRED WITH `iconName` --
+                     it swaps the text for an icon -- so on its own the text stayed and
+                     truncated to "Ru..." in a 60px column, which is worse than blank.
+                     The action is described on every cell through `typeAttributes.title`
+                     and `alternativeText`; only the header is unlabeled. */
+              label: "",
+              hideDefaultActions: true,
+              typeAttributes: {
+                  name: ROW_ACTION_NAME,
+                  label,
+                  variant: buttonVariant,
+                  iconName: iconName || undefined,
+                  iconPosition: String(buttonIconPosition).toLowerCase()
+              }
+          }
+        : {
+              type: "button-icon",
+              fieldName: ROW_ACTION_NAME,
+              /* EMPTY ON PURPOSE. `label` is documented as required and as what
+                     assistive tech reads, so this was tried as `defaultLabelText` plus
+                     `hideLabel: true`. `hideLabel` only works PAIRED WITH `iconName` --
+                     it swaps the text for an icon -- so on its own the text stayed and
+                     truncated to "Ru..." in a 60px column, which is worse than blank.
+                     The action is described on every cell through `typeAttributes.title`
+                     and `alternativeText`; only the header is unlabeled. */
+              label: "",
+              fixedWidth: 60,
+              hideDefaultActions: true,
+              cellAttributes: { alignment: "center" },
+              typeAttributes: {
+                  name: ROW_ACTION_NAME,
+                  iconName: iconName || defaultIconName,
+                  title: label,
+                  alternativeText: label,
+                  variant: "bare",
+                  // `iconClass`, NOT `class`, and an SLDS class rather than one of
+                  // ours -- see colorClass.
+                  iconClass: rowActionIconClass(actionType, color)
+              }
+          };
 }
 
 /**

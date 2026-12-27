@@ -7,6 +7,7 @@ import {
     EDITOR_MANAGED_PROPERTIES,
     DATA_TYPE_FOR,
     DEFAULTS_FROM,
+    ROW_ACTION_TYPES,
     parseDimension,
     formatDimension
 } from "c/fgrid_propertySchema";
@@ -93,10 +94,11 @@ describe("schema integrity", () => {
     });
 
     it("offers red as a default only for the action that deletes", () => {
-        const color = (rowActionType) => DEFAULTS_FROM.rowActionColor(() => rowActionType);
+        // Decided by the first action, the one an Icon display shows.
+        const color = (...types) => DEFAULTS_FROM.rowActionColor(() => JSON.stringify(types.map((type) => ({ type }))));
         expect(color("Remove")).toBe("Red");
-        expect(color("Flow")).toBe("Black");
-        expect(color("None")).toBe("Black");
+        expect(color("Flow", "Remove")).toBe("Black");
+        expect(color()).toBe("Black");
     });
 
     it("seeds the row-action messages, whose blank state means something else", () => {
@@ -223,44 +225,108 @@ describe("conditional sections", () => {
 });
 
 describe("row action visibility", () => {
-    it("shows nothing but the type when there is no action", () => {
-        expect(visible("rowaction", { rowActionType: "None" })).toEqual(["rowActionType"]);
+    const actions = (...list) => JSON.stringify(list);
+
+    it("shows only the display and the list when there is no action", () => {
+        expect(visible("rowaction", {})).toEqual(["rowActionDisplay", "rowActions"]);
     });
 
-    it("shows icon properties for the icon display", () => {
-        const shown = visible("rowaction", { rowActionType: "Remove", rowActionDisplay: "Icon" });
-        expect(shown).toContain("rowActionIcon");
+    it("offers Icon, Button, Menu, and the two that combine them", () => {
+        const display = SECTIONS.find((s) => s.name === "rowaction").controls[0];
+        expect(display.property).toBe("rowActionDisplay");
+        expect(display.options.map((o) => o.value)).toEqual(["Icon", "Button", "Menu", "IconMenu", "ButtonMenu"]);
+    });
+
+    it("offers Remove, Flow and Next, and no None", () => {
+        expect(ROW_ACTION_TYPES.map((t) => t.value)).toEqual(["Remove", "Flow", "Next"]);
+    });
+
+    it("shows the icon color for the icon display", () => {
+        const shown = visible("rowaction", { rowActions: actions({ type: "Remove" }), rowActionDisplay: "Icon" });
         expect(shown).toContain("rowActionColor");
-        expect(shown).not.toContain("rowActionButtonLabel");
+        expect(shown).not.toContain("rowActionButtonVariant");
     });
 
     it("shows button properties for the button display", () => {
-        const shown = visible("rowaction", { rowActionType: "Remove", rowActionDisplay: "Button" });
-        expect(shown).toContain("rowActionButtonLabel");
+        const shown = visible("rowaction", { rowActions: actions({ type: "Remove" }), rowActionDisplay: "Button" });
         expect(shown).toContain("rowActionButtonVariant");
-        expect(shown).not.toContain("rowActionIcon");
+        expect(shown).not.toContain("rowActionColor");
     });
 
-    it("offers only None, Remove, Flow and Next", () => {
-        const [type] = SECTIONS.find((s) => s.name === "rowaction").controls;
-        expect(type.property).toBe("rowActionType");
-        expect(type.options.map((o) => o.value)).toEqual(["None", "Remove", "Flow", "Next"]);
+    it("shows the icon color for Icon and Menu, and the button style for Button and Menu", () => {
+        const iconMenu = visible("rowaction", {
+            rowActions: actions({ type: "Remove" }),
+            rowActionDisplay: "IconMenu"
+        });
+        expect(iconMenu).toContain("rowActionColor");
+        expect(iconMenu).not.toContain("rowActionButtonVariant");
+
+        const buttonMenu = visible("rowaction", {
+            rowActions: actions({ type: "Remove" }),
+            rowActionDisplay: "ButtonMenu"
+        });
+        expect(buttonMenu).toContain("rowActionButtonVariant");
+        expect(buttonMenu).not.toContain("rowActionColor");
     });
 
-    it("shows nothing for a saved Standard action", () => {
+    it("offers a menu position only where the menu is separate from the icon or button", () => {
+        const shown = (display) =>
+            visible("rowaction", { rowActions: actions({ type: "Remove" }), rowActionDisplay: display });
+        expect(shown("IconMenu")).toContain("rowActionMenuPosition");
+        expect(shown("ButtonMenu")).toContain("rowActionMenuPosition");
+        expect(shown("Menu")).not.toContain("rowActionMenuPosition");
+        expect(shown("Icon")).not.toContain("rowActionMenuPosition");
+    });
+
+    it("shows an unset menu position as the action column's side, which is where the grid puts it", () => {
+        const resolve = (values) => DEFAULTS_FROM.rowActionMenuPosition((name) => values[name]);
+        expect(resolve({ rowActionPosition: "Right" })).toBe("Right");
+    });
+
+    it("shows neither for a menu, which has no icon color or button style", () => {
+        const shown = visible("rowaction", { rowActions: actions({ type: "Remove" }), rowActionDisplay: "Menu" });
+        expect(shown).toContain("rowActionPosition");
+        expect(shown).not.toContain("rowActionColor");
+        expect(shown).not.toContain("rowActionButtonVariant");
+    });
+
+    it("shows nothing more for a saved Standard action", () => {
         // Standard only reported the clicked row, which the selected-record
-        // outputs already do. A configuration left over from it must not surface
-        // options for an action that no longer exists.
-        expect(visible("rowaction", { rowActionType: "Standard", rowActionDisplay: "Icon" })).toEqual([
-            "rowActionType"
+        // outputs already do.
+        expect(visible("rowaction", { rowActions: actions({ type: "Standard" }) })).toEqual([
+            "rowActionDisplay",
+            "rowActions"
         ]);
     });
 
-    it("shows the removal cap only for the remove action", () => {
-        expect(visible("rowaction", { rowActionType: "Standard", rowActionDisplay: "Icon" })).not.toContain(
-            "maxRemovedRows"
-        );
-        expect(visible("rowaction", { rowActionType: "Remove", rowActionDisplay: "Icon" })).toContain("maxRemovedRows");
+    it("shows the removal cap when any action removes", () => {
+        expect(visible("rowaction", { rowActions: actions({ type: "Next" }) })).not.toContain("maxRemovedRows");
+        expect(
+            visible("rowaction", {
+                rowActions: actions({ type: "Next" }, { type: "Remove" }),
+                rowActionDisplay: "Menu"
+            })
+        ).toContain("maxRemovedRows");
+    });
+
+    it("shows the shared flow settings once any flow is chosen, and the modal ones only for a screen flow", () => {
+        const unchosen = visible("rowaction", { rowActions: actions({ type: "Flow" }) });
+        expect(unchosen).not.toContain("rowActionFlowSuccessMessage");
+
+        const headless = visible("rowaction", {
+            rowActions: actions({ type: "Flow", flowApiName: "A", flowLaunchMode: "Headless" })
+        });
+        expect(headless).toContain("rowActionFlowSuccessMessage");
+        expect(headless).not.toContain("rowActionFlowModalHeader");
+
+        const screen = visible("rowaction", {
+            rowActions: actions(
+                { type: "Flow", flowApiName: "A", flowLaunchMode: "Headless" },
+                { type: "Flow", flowApiName: "B" }
+            ),
+            rowActionDisplay: "Menu"
+        });
+        expect(screen).toContain("rowActionFlowModalHeader");
     });
 });
 
@@ -301,22 +367,6 @@ describe("control stamping", () => {
 });
 
 describe("dynamic placeholders", () => {
-    it("shows the icon each action type actually falls back to", () => {
-        // rowActionFlowApiName is required for the Flow case: every control below
-        // the flow picker waits until a flow is chosen.
-        const icon = (type) =>
-            resolveSection(section("rowaction"), {
-                rowActionType: type,
-                rowActionDisplay: "Icon",
-                rowActionFlowApiName: "SomeFlow"
-            }).find((c) => c.property === "rowActionIcon").placeholder;
-
-        // The placeholder is resolved from the same map the runtime applies, so a
-        // hint cannot promise an icon the grid will not use.
-        expect(icon("Remove")).toBe("utility:delete");
-        expect(icon("Flow")).toBe("utility:flow");
-    });
-
     it("returns null where no placeholder is declared", () => {
         const tableIcon = resolveSection(section("display"), { showHeader: true }).find(
             (c) => c.property === "tableIcon"

@@ -193,18 +193,15 @@
                         ></c-flow-config-field-picker>
                     </template>
 
-                    <template lwc:elseif={control.isFlow}>
-                        <c-fgrid_flow-action-config
+                    <template lwc:elseif={control.isRowActions}>
+                        <c-fgrid_row-action-list
                             data-validatable
                             data-property={control.property}
                             label={control.label}
-                            help={control.help}
-                            required={control.required}
-                            flow-api-name={values.rowActionFlowApiName}
-                            record-variable={values.rowActionFlowRecordVariable}
-                            id-variable={values.rowActionFlowIdVariable}
-                            onpropertychange={handleFlowConfig}
-                        ></c-fgrid_flow-action-config>
+                            value={control.value}
+                            display={values.rowActionDisplay}
+                            onpropertychange={handleComponentChange}
+                        ></c-fgrid_row-action-list>
                     </template>
 
                     <template lwc:elseif={control.isFields}>

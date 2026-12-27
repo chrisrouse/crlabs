@@ -1,0 +1,93 @@
+.actlist {
+    display: grid;
+    gap: var(--slds-g-spacing-2, 0.5rem);
+}
+
+.actlist__rows {
+    border: var(--slds-g-sizing-border-1, 1px) solid var(--slds-g-color-border-1, #c9c9c9);
+    border-radius: var(--slds-g-radius-border-2, 0.5rem);
+}
+
+.actrow {
+    display: flex;
+    align-items: center;
+    gap: var(--slds-g-spacing-1, 0.25rem);
+    padding-inline-end: var(--slds-g-spacing-2, 0.5rem);
+    border-bottom: var(--slds-g-sizing-border-1, 1px) solid var(--slds-g-color-border-1, #c9c9c9);
+}
+
+.actrow:last-child {
+    border-bottom: 0;
+}
+
+.actrow[draggable="true"] {
+    cursor: grab;
+}
+
+.actrow_editing {
+    background: var(--slds-g-color-surface-container-2, #f3f3f3);
+}
+
+/* Where a dragged action will land: a line on that side of the row. */
+.actrow_drop-before {
+    box-shadow: inset 0 3px 0 var(--slds-g-color-border-accent-1, #066afe);
+}
+
+.actrow_drop-after {
+    box-shadow: inset 0 -3px 0 var(--slds-g-color-border-accent-1, #066afe);
+}
+
+.actrow__main {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    align-items: center;
+    gap: var(--slds-g-spacing-2, 0.5rem);
+    padding: var(--slds-g-spacing-2, 0.5rem);
+    border: 0;
+    background: none;
+    text-align: start;
+    cursor: inherit;
+}
+
+.actrow__main:hover,
+.actrow__main:focus-visible {
+    background: var(--slds-g-color-surface-container-2, #f3f3f3);
+}
+
+.actrow__grip {
+    --slds-c-icon-color-foreground-default: var(--slds-g-color-on-surface-1, #5c5c5c);
+}
+
+.actrow__name {
+    display: grid;
+    min-width: 0;
+}
+
+.actrow__label,
+.actrow__meta {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.actrow__meta {
+    font-size: var(--slds-g-font-scale-neg-1, 0.75rem);
+    color: var(--slds-g-color-on-surface-1, #5c5c5c);
+}
+
+.actlist__error {
+    color: var(--slds-g-color-error-1, #b60554);
+}
+
+.actlist__drawer {
+    display: grid;
+    gap: var(--slds-g-spacing-3, 0.75rem);
+    padding: var(--slds-g-spacing-3, 0.75rem);
+    border: var(--slds-g-sizing-border-1, 1px) solid var(--slds-g-color-border-accent-1, #066afe);
+    border-radius: var(--slds-g-radius-border-2, 0.5rem);
+}
+
+.actlist__done {
+    justify-self: end;
+}

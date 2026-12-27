@@ -383,10 +383,54 @@ describe("preview reflects configuration", () => {
     });
 
     it("describes a configured row action", async () => {
-        const element = build({ rowActionType: "Remove", rowActionDisplay: "Icon", rowActionPosition: "Left" });
+        const element = build({
+            rowActions: JSON.stringify([{ type: "Remove" }]),
+            rowActionDisplay: "Icon",
+            rowActionPosition: "Left"
+        });
         await flushPromises();
 
         expect(element.shadowRoot.querySelector(".preview__note").textContent).toContain("on the left");
+    });
+
+    it("describes the action on the row and counts the rest in the menu", async () => {
+        const element = build({
+            rowActions: JSON.stringify([{ type: "Next" }, { type: "Remove" }, { type: "Remove", name: "drop" }]),
+            rowActionDisplay: "ButtonMenu",
+            rowActionPosition: "Right"
+        });
+        await flushPromises();
+
+        expect(element.shadowRoot.querySelector(".preview__note").textContent).toBe(
+            "Next row action, shown as a button on the right, and 2 more in a menu beside it"
+        );
+    });
+
+    it("says where the menu is when it sits on the other side", async () => {
+        const element = build({
+            rowActions: JSON.stringify([{ type: "Next" }, { type: "Remove" }]),
+            rowActionDisplay: "IconMenu",
+            rowActionPosition: "Left",
+            rowActionMenuPosition: "Right"
+        });
+        await flushPromises();
+
+        expect(element.shadowRoot.querySelector(".preview__note").textContent).toBe(
+            "Next row action, shown as an icon on the left, and 1 more in a menu on the right"
+        );
+    });
+
+    it("counts the actions of a menu", async () => {
+        const element = build({
+            rowActions: JSON.stringify([{ type: "Remove" }, { type: "Next" }]),
+            rowActionDisplay: "Menu",
+            rowActionPosition: "Right"
+        });
+        await flushPromises();
+
+        expect(element.shadowRoot.querySelector(".preview__note").textContent).toBe(
+            "2 row actions in a menu on the right"
+        );
     });
 });
 
@@ -708,6 +752,35 @@ describe("dragging a field into the preview", () => {
         preview.dispatchEvent(drag("dragover", "Phone", 110));
         preview.dispatchEvent(drag("drop", "Phone", 110));
         expect(JSON.parse(notified[0].value)).toEqual(["Name", "Industry", "Phone", "AnnualRevenue"]);
+    });
+
+    it("skips both action columns when an icon and a menu sit on the left", async () => {
+        // Menu 0-40 and icon 40-80, then Name 80-180 and AnnualRevenue 180-280.
+        // Counting only one action column took the icon for a field, so a drop
+        // on the left half of Name landed after it.
+        const element = build({
+            rowActions: JSON.stringify([{ type: "Next" }, { type: "Remove" }]),
+            rowActionDisplay: "IconMenu",
+            rowActionPosition: "Left"
+        });
+        const notified = [];
+        element.notifyPropertyChange = (detail) => notified.push(detail);
+        await flushPromises();
+        Object.defineProperty(datatable(element), "getColumnEdges", {
+            value: () => [
+                { left: -40, right: 0 },
+                { left: 0, right: 40 },
+                { left: 40, right: 80 },
+                { left: 80, right: 180 },
+                { left: 180, right: 280 }
+            ]
+        });
+        const preview = element.shadowRoot.querySelector(".preview");
+
+        preview.dispatchEvent(drag("dragover", "Phone", 100));
+        preview.dispatchEvent(drag("drop", "Phone", 100));
+
+        expect(JSON.parse(notified[0].value)).toEqual(["Phone", "Name", "AnnualRevenue"]);
     });
 
     it("ignores anything dragged in that is not a field", async () => {

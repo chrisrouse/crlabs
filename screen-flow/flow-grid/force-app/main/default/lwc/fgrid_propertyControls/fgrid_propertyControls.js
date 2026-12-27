@@ -162,8 +162,8 @@ export default class FgridPropertyControls extends LightningElement {
         this.publish(name, newValue, newValueDataType || DATA_TYPE_FOR[CONTROL.RESOURCE], resource);
     }
 
-    /** The flow picker already emits the normalized shape; pass it straight on. */
-    handleFlowConfig(event) {
+    /** The row action list already emits the normalized shape; pass it straight on. */
+    handleComponentChange(event) {
         event.stopPropagation();
         this.publish(event.detail.property, event.detail.value, event.detail.dataType || "String");
     }

@@ -229,7 +229,7 @@ describe("optimistic values", () => {
         const { values } = element.shadowRoot.querySelector("c-fgrid_property-controls");
         expect(values.selectionMode).toBe("Multiple");
         expect(values.singleSelectControl).toBe("Radio");
-        expect(values.rowActionType).toBe("None");
+        expect(values.rowActionDisplay).toBe("Icon");
         // The defaults-on booleans are stored negatively, so "nothing saved" means
         // the negative is absent.
         expect(values.hideNameFieldLink).toBeFalsy();
@@ -447,19 +447,38 @@ describe("validate()", () => {
         expect(element.validate().map((e) => e.key)).not.toContain("recordsPerPage");
     });
 
-    it("requires a button label when the row action is a button", async () => {
-        const element = build({
+    function buildWithActions(display, actions) {
+        return build({
             inputVariables: [
                 { name: "records", value: "accountList", valueDataType: "reference" },
                 { name: "columnFields", value: '["Name"]', valueDataType: "String" },
-                { name: "rowActionType", value: "Standard", valueDataType: "String" },
-                { name: "rowActionDisplay", value: "Button", valueDataType: "String" }
+                { name: "rowActions", value: JSON.stringify(actions), valueDataType: "String" },
+                { name: "rowActionDisplay", value: display, valueDataType: "String" }
             ],
             genericTypeMappings: [{ typeName: "T", typeValue: "Account" }]
         });
+    }
+
+    it("refuses two row actions on a Button, which can show only one", async () => {
+        const element = buildWithActions("Button", [{ type: "Remove" }, { type: "Next" }]);
         await Promise.resolve();
 
-        expect(element.validate().map((e) => e.key)).toContain("rowActionButtonLabel");
+        expect(element.validate().map((e) => e.key)).toContain("rowActions");
+    });
+
+    it("accepts the same two row actions in a Menu", async () => {
+        const element = buildWithActions("Menu", [{ type: "Remove" }, { type: "Next" }]);
+        await Promise.resolve();
+
+        expect(element.validate().map((e) => e.key)).not.toContain("rowActions");
+    });
+
+    it("refuses a Run a Flow action with no flow chosen", async () => {
+        const element = buildWithActions("Menu", [{ type: "Flow", label: "Change Owner" }]);
+        await Promise.resolve();
+
+        const error = element.validate().find((e) => e.key === "rowActions");
+        expect(error?.errorString).toContain("Change Owner");
     });
 });
 

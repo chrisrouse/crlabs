@@ -454,13 +454,6 @@ export default class FgridFlowGridEditor extends FlowConfigEditorBase {
             }
         }
 
-        if (values.rowActionType !== "None" && values.rowActionDisplay === "Button" && !values.rowActionButtonLabel) {
-            errors.push({
-                key: "rowActionButtonLabel",
-                errorString: "Row Action Button Label is required when the row action is displayed as a button."
-            });
-        }
-
         return [...errors, ...this.collectChildValidity(errors)];
     }
 

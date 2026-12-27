@@ -100,33 +100,26 @@
             <property name="navigateNextOnSave" type="Boolean" label="Navigate Next on Save" default="false" role="inputOnly" />
 
             <!-- ============================ Row action =============================
-                 rowActionType replaces the baseline's isRemoveRowAction boolean +
-                 rowActionType string pair: None | Standard | Remove.
+                 The actions themselves live in rowActions, one JSON entry each, so
+                 a menu can hold several, each with its own flow. The properties
+                 below it apply to the column as a whole, or to every Flow action.
             -->
-            <property name="rowActionType" type="String" label="Row Action" default="None" role="inputOnly" description="None, Remove, Flow, or Next. Flow launches a flow for the clicked row and upserts whatever it returns back into the grid. Next puts the clicked row in Actioned Record and moves to the next screen, or finishes the flow on its last screen." />
-            <property name="rowActionDisplay" type="String" label="Row Action Display" default="Icon" role="inputOnly" />
+            <property name="rowActions" type="String" label="Row Actions" role="inputOnly" description="The row actions, as a JSON list set by the property editor. Each entry has a type (Remove, Flow, or Next), a label, a name returned in Clicked Action Name, an optional icon, and for Flow its flow, launch mode, input variables, and whether it saves its own changes. Remove takes the row out of the grid. Flow launches a flow for the clicked row and upserts whatever it returns. Next puts the clicked row in Actioned Record and moves to the next screen, or finishes the flow on its last screen." />
+            <property name="rowActionDisplay" type="String" label="Row Action Display" default="Icon" role="inputOnly" description="Icon, Button, Menu, IconMenu, or ButtonMenu. Icon and Button show one action; Menu shows every action in a menu on each row; IconMenu and ButtonMenu show the first action as an icon or button and the rest in a menu beside it." />
             <property name="rowActionPosition" type="String" label="Row Action Column Position" default="Left" role="inputOnly" />
-            <property name="rowActionLabel" type="String" label="Row Action Label" role="inputOnly" />
-            <property name="rowActionIcon" type="String" label="Row Action Icon" role="inputOnly" />
+            <property name="rowActionMenuPosition" type="String" label="Row Action Menu Position" role="inputOnly" description="Left or Right. Where Icon and Menu, or Button and Menu, put the menu. Blank puts it on the same side as the action column." />
             <property name="rowActionColor" type="String" label="Row Action Icon Color" role="inputOnly" />
-            <property name="rowActionButtonLabel" type="String" label="Row Action Button Label" role="inputOnly" />
-            <property name="rowActionButtonIcon" type="String" label="Row Action Button Icon" role="inputOnly" />
             <property name="rowActionButtonIconPosition" type="String" label="Row Action Button Icon Position" default="Left" role="inputOnly" />
             <property name="rowActionButtonVariant" type="String" label="Row Action Button Variant" default="neutral" role="inputOnly" />
             <property name="maxRemovedRows" type="Integer" label="Maximum Rows Removable" role="inputOnly" />
 
             <!-- ===================== Flow row action ======================
-                 Replaces the four-component Flow pattern this component's
-                 predecessor required (Get First Record -> Flow Launcher ->
-                 Upsert Record By Key -> Reactive Record Collection). The grid
-                 launches the flow, takes the returned record, and upserts it
-                 into its own working collection by key.
+                 Shared by every Flow action. Replaces the four-component Flow
+                 pattern this component's predecessor required (Get First Record
+                 -> Flow Launcher -> Upsert Record By Key -> Reactive Record
+                 Collection). The grid launches the flow, takes the returned
+                 record, and upserts it into its own working collection by key.
             -->
-            <property name="rowActionFlowApiName" type="String" label="Flow API Name" role="inputOnly" description="API name of the screen flow to launch when a row action is clicked." />
-            <property name="rowActionFlowLaunchMode" type="String" label="Flow Launch Mode" role="inputOnly" description="Screen or Headless. Set by the property editor from the chosen flow's type; a screen flow opens in a modal, an autolaunched flow runs with no UI." />
-            <property name="rowActionFlowRecordVariable" type="String" label="Flow Record Variable" role="inputOnly" description="Name of the flow's input variable that receives the clicked record. Leave blank to pass no record." />
-            <property name="rowActionFlowIdVariable" type="String" label="Flow Record Id Variable" role="inputOnly" description="Name of the flow's input variable that receives the record Id. Leave blank to pass no Id." />
-            <property name="rowActionFlowSavesChanges" type="Boolean" label="The Launched Flow Saves Its Own Changes" role="inputOnly" description="Check this when the launched flow performs its own DML. The grid then compares each change against the record as re-read from the database, and reports only what is still unsaved through Edited Records. Leave unchecked and every change a flow returns is treated as pending." />
             <property name="rowActionFlowModalHeader" type="String" label="Modal Header" default="Edit Record" role="inputOnly" />
             <property name="rowActionFlowModalSize" type="String" label="Modal Size" default="Medium" role="inputOnly" description="Small, Medium, or Large." />
             <property name="rowActionFlowPreventClose" type="Boolean" label="Prevent Closing Until the Flow Finishes" default="false" role="inputOnly" description="Hides the close button and blocks Esc so the flow cannot be dismissed part way through, which would discard anything entered. Only the flow finishing or faulting will close it, so use it only when every branch of the flow reaches an end." />
@@ -166,6 +159,7 @@
             <property name="outputRemovedRecordsJson" type="String" label="Removed Records (JSON)" role="outputOnly" />
             <property name="outputRemainingRecordsJson" type="String" label="Remaining Records (JSON)" role="outputOnly" />
             <property name="outputActionedRecordJson" type="String" label="Actioned Record (JSON)" role="outputOnly" />
+            <property name="outputClickedActionName" type="String" label="Clicked Action Name" role="outputOnly" description="Name of the row action last clicked, so a Decision can tell the items of a menu apart." />
 
             <property name="selectedCount" type="Integer" label="Number of Selected Records" role="outputOnly" />
             <property name="editedCount" type="Integer" label="Number of Edited Records" role="outputOnly" />

@@ -51,6 +51,7 @@ import {
     parseColumnConfig,
     visibleColumns,
     withRowActionColumn,
+    parseRowActions,
     filterRows,
     searchRows,
     filterKindFor,
@@ -460,9 +461,16 @@ export default class FgridFlowGridStudio extends LightningModal {
         if (!fields.length || edges.length < columns || !grid) {
             return { index: fields.length, x: null };
         }
-        const actionFirst = columns > fields.length && (this.values?.rowActionPosition || "Left") === "Left";
+        // Action columns ahead of the fields: none, one, or an icon or button
+        // and a menu, depending on the display and the two positions.
+        const leading = Math.max(
+            0,
+            this.previewTableColumns.findIndex(
+                (column) => column.fieldName !== ROW_ACTION_NAME && column.type !== "action"
+            )
+        );
         const own = edges.slice(edges.length - columns);
-        const cells = own.slice(actionFirst ? 1 : 0).slice(0, fields.length);
+        const cells = own.slice(leading).slice(0, fields.length);
         const index = cells.filter((cell) => (cell.left + cell.right) / 2 < clientX).length;
         const edge = index < cells.length ? cells[index].left : cells[cells.length - 1].right;
         return { index, x: Math.round(edge - grid.getBoundingClientRect().left) };
@@ -658,14 +666,11 @@ export default class FgridFlowGridStudio extends LightningModal {
         // disabled search box and pagination buttons — clicking it here must not
         // launch a flow or drop a row from the editor.
         return withRowActionColumn(columns, {
-            actionType: this.values?.rowActionType,
+            actions: parseRowActions(this.values?.rowActions),
             display: this.values?.rowActionDisplay,
             position: this.values?.rowActionPosition,
-            label: this.values?.rowActionLabel,
-            iconName: this.values?.rowActionIcon,
+            menuPosition: this.values?.rowActionMenuPosition,
             color: this.values?.rowActionColor,
-            buttonLabel: this.values?.rowActionButtonLabel,
-            buttonIcon: this.values?.rowActionButtonIcon,
             buttonIconPosition: this.values?.rowActionButtonIconPosition,
             buttonVariant: this.values?.rowActionButtonVariant
         });
@@ -895,14 +900,26 @@ export default class FgridFlowGridStudio extends LightningModal {
     }
 
     get rowActionSummary() {
-        const type = this.values?.rowActionType;
-        if (!type || type === "None") {
+        const actions = parseRowActions(this.values?.rowActions);
+        if (!actions.length) {
             return null;
         }
-        const display = this.values?.rowActionDisplay === "Button" ? "button" : "icon";
         // Left, matching the property default and withRowActionColumn's own.
         const side = (this.values?.rowActionPosition || "Left").toLowerCase();
-        return `${type} row action, shown as ${display === "button" ? "a button" : "an icon"} on the ${side}`;
+        const display = this.values?.rowActionDisplay || "Icon";
+        if (display === "Menu") {
+            const count = actions.length === 1 ? "1 row action" : `${actions.length} row actions`;
+            return `${count} in a menu on the ${side}`;
+        }
+        const shown = display === "Button" || display === "ButtonMenu" ? "a button" : "an icon";
+        const single = `${actions[0].type} row action, shown as ${shown} on the ${side}`;
+        const more = actions.length - 1;
+        if ((display === "IconMenu" || display === "ButtonMenu") && more > 0) {
+            const menuSide = (this.values?.rowActionMenuPosition || side).toLowerCase();
+            const where = menuSide === side ? "beside it" : `on the ${menuSide}`;
+            return `${single}, and ${more} more in a menu ${where}`;
+        }
+        return single;
     }
 
     get hasRowAction() {

@@ -44,6 +44,7 @@ import {
     filterRows,
     paginate,
     withRowActionColumn,
+    parseRowActions,
     parseFieldList,
     parseColumnConfig,
     joinMultiPicklist,
@@ -249,25 +250,23 @@ export default class FgridFlowGrid extends LightningElement {
     @api navigateNextOnSave = false;
 
     // ----- Row action -----
-    @api rowActionType = "None";
+    /**
+     * The actions, as a JSON list (see parseRowActions). Each carries its own
+     * type, label, icon and name, and a Flow action its own flow, launch mode,
+     * input variables and "saves its own changes". Icon and Button show the
+     * first; Menu shows them all.
+     */
+    @api rowActions;
     @api rowActionDisplay = "Icon";
     @api rowActionPosition = "Left";
-    @api rowActionLabel;
-    @api rowActionIcon;
+    /** Where Icon and Menu, or Button and Menu, put the menu. Blank follows rowActionPosition. */
+    @api rowActionMenuPosition;
     @api rowActionColor;
-    @api rowActionButtonLabel;
-    @api rowActionButtonIcon;
     @api rowActionButtonIconPosition = "Left";
     @api rowActionButtonVariant = "neutral";
     @api maxRemovedRows;
 
-    // ----- Flow row action -----
-    @api rowActionFlowApiName;
-    @api rowActionFlowLaunchMode;
-    @api rowActionFlowRecordVariable;
-    @api rowActionFlowIdVariable;
-    /** The launched flow does its own DML, so its changes are not pending. */
-    @api rowActionFlowSavesChanges = false;
+    // ----- Flow row action, shared by every Flow action -----
     @api rowActionFlowModalHeader = "Edit Record";
     @api rowActionFlowModalSize = "Medium";
 
@@ -351,6 +350,8 @@ export default class FgridFlowGrid extends LightningElement {
     @api outputRemainingRecordsJson;
     @api outputActionedRecordIds;
     @api outputActionedRecordJson;
+    /** Name of the action last clicked, so a Decision can tell a menu's items apart. */
+    @api outputClickedActionName;
 
     @api selectedCount = 0;
     @api editedCount = 0;
@@ -486,6 +487,10 @@ export default class FgridFlowGrid extends LightningElement {
      */
     _flowDeletedRecord = false;
     _flowVariables = [];
+    /** The flow `_flowVariables` describes. See flowVariables. */
+    _flowVariablesFor = null;
+    /** Name of the action last clicked; until then, the first action. */
+    _activeActionName = null;
     /** Interval handle for `keepToastContainerElevated`. Cleared on disconnect. */
     _toastElevationTimer = null;
     /** Content signature of the last incoming collection. Null until first set,
@@ -628,6 +633,58 @@ export default class FgridFlowGrid extends LightningElement {
     @wire(getFlowVariables, { flowApiName: "$rowActionFlowApiName" })
     wiredFlowVariables({ data }) {
         this._flowVariables = data || [];
+        this._flowVariablesFor = this.rowActionFlowApiName;
+    }
+
+    /* ----- the action being run -----
+     *
+     * These stand in for what used to be one property per setting, so the launch
+     * code below reads the same whichever action was clicked. */
+
+    get rowActionItems() {
+        return this.memoized("rowActionItems", [this.rowActions], () => parseRowActions(this.rowActions));
+    }
+
+    get activeRowAction() {
+        const items = this.rowActionItems;
+        return items.find((item) => item.name === this._activeActionName) || items[0] || null;
+    }
+
+    get rowActionType() {
+        return this.activeRowAction?.type || "None";
+    }
+
+    get rowActionFlowApiName() {
+        return this.activeRowAction?.flowApiName || null;
+    }
+
+    get rowActionFlowLaunchMode() {
+        return this.activeRowAction?.flowLaunchMode || null;
+    }
+
+    get rowActionFlowRecordVariable() {
+        return this.activeRowAction?.flowRecordVariable || null;
+    }
+
+    get rowActionFlowIdVariable() {
+        return this.activeRowAction?.flowIdVariable || null;
+    }
+
+    /** The launched flow does its own DML, so its changes are not pending. */
+    get rowActionFlowSavesChanges() {
+        return Boolean(this.activeRowAction?.flowSavesChanges);
+    }
+
+    /**
+     * The variables of the flow about to run, or none while they are loading.
+     *
+     * With a menu of several flows, clicking a second one starts a new lookup,
+     * and until it answers `_flowVariables` still describes the first. Checked
+     * against that list, the second flow's inputs would be dropped as undeclared;
+     * treated as not loaded yet, they are sent as configured.
+     */
+    get flowVariables() {
+        return this._flowVariablesFor === this.rowActionFlowApiName ? this._flowVariables : [];
     }
 
     /**
@@ -782,14 +839,11 @@ export default class FgridFlowGrid extends LightningElement {
                 this.openLinkInSameTab,
                 this.isNoneAllowed,
                 this.showReadOnlyIcon,
-                this.rowActionType,
+                this.rowActionItems,
                 this.rowActionDisplay,
                 this.rowActionPosition,
-                this.rowActionLabel,
-                this.rowActionIcon,
+                this.rowActionMenuPosition,
                 this.rowActionColor,
-                this.rowActionButtonLabel,
-                this.rowActionButtonIcon,
                 this.rowActionButtonIconPosition,
                 this.rowActionButtonVariant,
                 this._blanksFirst
@@ -971,14 +1025,11 @@ export default class FgridFlowGrid extends LightningElement {
         }
 
         return withRowActionColumn(columns, {
-            actionType: this.rowActionType,
+            actions: this.rowActionItems,
             display: this.rowActionDisplay,
             position: this.rowActionPosition,
-            label: this.rowActionLabel,
-            iconName: this.rowActionIcon,
+            menuPosition: this.rowActionMenuPosition,
             color: this.rowActionColor,
-            buttonLabel: this.rowActionButtonLabel,
-            buttonIcon: this.rowActionButtonIcon,
             buttonIconPosition: this.rowActionButtonIconPosition,
             buttonVariant: this.rowActionButtonVariant
         });
@@ -1480,14 +1531,14 @@ export default class FgridFlowGrid extends LightningElement {
      */
     /** Names of input variables the configured flow declares. */
     get declaredInputNames() {
-        return new Set(this._flowVariables.filter((variable) => variable?.isInput).map((variable) => variable.apiName));
+        return new Set(this.flowVariables.filter((variable) => variable?.isInput).map((variable) => variable.apiName));
     }
 
     /** True when the flow declares an input by this name. */
     acceptsInput(name) {
         // Before the variable list arrives, trust the configuration rather than
         // dropping inputs and launching the flow with nothing.
-        return Boolean(name) && (!this._flowVariables.length || this.declaredInputNames.has(name));
+        return Boolean(name) && (!this.flowVariables.length || this.declaredInputNames.has(name));
     }
 
     /* A configured-but-undeclared input name used to raise a warning banner in the
@@ -1548,7 +1599,7 @@ export default class FgridFlowGrid extends LightningElement {
      */
     recordInput(record) {
         const name = this.rowActionFlowRecordVariable;
-        const declared = this._flowVariables.find((variable) => variable?.apiName === name);
+        const declared = this.flowVariables.find((variable) => variable?.apiName === name);
         const wantsSObject = declared ? declared.dataType === SOBJECT_DATA_TYPE : !this.isUserDefinedObject;
 
         return wantsSObject
@@ -2195,9 +2246,18 @@ export default class FgridFlowGrid extends LightningElement {
      * removed and remaining collections.
      */
     handleRowAction(event) {
-        if (event.detail.action?.name !== ROW_ACTION_NAME) {
+        // A button or icon reports the column's own name; a menu item reports
+        // the action's.
+        const clicked = event.detail.action?.name;
+        const action =
+            clicked === ROW_ACTION_NAME
+                ? this.rowActionItems[0]
+                : this.rowActionItems.find((item) => item.name === clicked);
+        if (!action) {
             return;
         }
+        this._activeActionName = action.name;
+        this.publish("outputClickedActionName", action.name);
         const key = event.detail.row?.[this.keyField];
         // The grid's working copy, not the records the flow passed in: a launched
         // flow must see the row as the grid shows it. From the source it got the

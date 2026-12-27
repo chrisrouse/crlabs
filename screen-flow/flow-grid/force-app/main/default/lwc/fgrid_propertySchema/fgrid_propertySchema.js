@@ -23,7 +23,7 @@
  * descriptions are ordinary sentences and are NOT title-cased.
  */
 
-import { ROW_ACTION_DEFAULT_ICONS } from "c/fgrid_gridModel";
+import { parseRowActions } from "c/fgrid_gridModel";
 
 /** Control types `fgrid_propertyControls` knows how to render. */
 export const CONTROL = {
@@ -47,10 +47,10 @@ export const CONTROL = {
     RESOURCE: "resource",
     FIELD: "field",
     FIELDS: "fields",
-    /** Flow picker. Needs Apex to read a flow's variables, so it is a component
-     *  rather than a plain input, but it participates in declaration order like
-     *  any other control. */
-    FLOW: "flow"
+    /** The row action list, edited by `c/fgrid_rowActionList` and stored as one
+     *  JSON string. A component of its own because each action carries a flow
+     *  picker, which needs Apex. */
+    ROW_ACTIONS: "rowActions"
 };
 
 /** Flow `valueDataType` each control type writes. */
@@ -69,7 +69,8 @@ export const DATA_TYPE_FOR = {
     // sends "Number", which is the path that has always worked.
     [CONTROL.INTEGER]: "Number",
     // A CSS length is composed into a string before it is published.
-    [CONTROL.DIMENSION]: "String"
+    [CONTROL.DIMENSION]: "String",
+    [CONTROL.ROW_ACTIONS]: "String"
     // TEXT and NUMBER take their data type from the picker's event, because the
     // admin may supply either a literal or a Flow reference.
 };
@@ -133,8 +134,8 @@ export const SINGLE_SELECT_CONTROLS = [
     { label: "Checkbox", value: "Checkbox" }
 ];
 
-const ROW_ACTION_TYPES = [
-    { label: "None", value: "None" },
+/** What a row action can do. There is no None: an empty list is no action. */
+export const ROW_ACTION_TYPES = [
     { label: "Remove Row", value: "Remove" },
     { label: "Run a Flow", value: "Flow" },
     { label: "Go to Next Screen", value: "Next" }
@@ -158,7 +159,10 @@ const MODAL_SIZES = [
 
 const ROW_ACTION_DISPLAYS = [
     { label: "Icon", value: "Icon" },
-    { label: "Button", value: "Button" }
+    { label: "Button", value: "Button" },
+    { label: "Menu", value: "Menu" },
+    { label: "Icon and Menu", value: "IconMenu" },
+    { label: "Button and Menu", value: "ButtonMenu" }
 ];
 
 const SIDES = [
@@ -184,17 +188,10 @@ const BUTTON_VARIANTS = [
  * Properties the editor writes but no declarative control owns.
  *
  * `objectApiName` mirrors the generic type mapping; `columnConfig` has its own
- * grid; the four flow properties are set by `c/fgrid_flowActionConfig`, which
- * needs Apex to read a flow's variables. They still have to appear in the
- * editor's value map, or the components that own them receive nothing.
+ * grid. They still have to appear in the editor's value map, or the components
+ * that own them receive nothing.
  */
-export const EDITOR_MANAGED_PROPERTIES = [
-    "objectApiName",
-    "columnConfig",
-    "rowActionFlowLaunchMode",
-    "rowActionFlowRecordVariable",
-    "rowActionFlowIdVariable"
-];
+export const EDITOR_MANAGED_PROPERTIES = ["objectApiName", "columnConfig"];
 
 /**
  * Defaults that depend on another value, resolved by the editor alongside DEFAULTS.
@@ -208,7 +205,10 @@ export const DEFAULTS_FROM = {
     // works this way: `rowActionIconClass` tints an unset Remove action red and
     // leaves everything else neutral. A flat "Red" here showed a Flow action a
     // color the grid would not actually use.
-    rowActionColor: (get) => (get("rowActionType") === "Remove" ? "Red" : "Black")
+    // Unset, the menu follows the action column, as the grid does with a blank.
+    rowActionMenuPosition: (get) => get("rowActionPosition"),
+    // The first action is the one an Icon display shows.
+    rowActionColor: (get) => (parseRowActions(get("rowActions"))[0]?.type === "Remove" ? "Red" : "Black")
 };
 
 /** Values Flow Grid assumes when an admin has not set the property. */
@@ -219,7 +219,6 @@ export const DEFAULTS = {
     picklistRecordTypeMode: "None",
     dependentPicklistIcon: "utility:hierarchy",
     singleSelectControl: "Radio",
-    rowActionType: "None",
     rowActionDisplay: "Icon",
     rowActionPosition: "Left",
     rowActionButtonIconPosition: "Left",
@@ -251,23 +250,22 @@ export const VISIBILITY = {
     multiSelect: (v) => v.selectionMode === "Multiple",
     paginated: (v) => v.rowLoading === "Paginate",
     searchable: (v) => Boolean(v.showSearchBar),
-    // Named explicitly rather than "not None", so a configuration left over from
-    // the removed Standard action does not show sub-options for an action that no
-    // longer exists.
-    hasRowAction: (v) => ["Remove", "Flow", "Next"].includes(v.rowActionType),
-    iconAction: (v) => VISIBILITY.hasRowAction(v) && v.rowActionDisplay === "Icon",
-    buttonAction: (v) => VISIBILITY.hasRowAction(v) && v.rowActionDisplay === "Button",
-    removeAction: (v) => v.rowActionType === "Remove",
-    flowAction: (v) => v.rowActionType === "Flow",
-    /**
-     * Everything below the flow picker waits until a flow is chosen, so the
-     * section reads top-down instead of showing options for an action that has
-     * not been pointed at anything yet.
-     */
-    flowConfigured: (v) => v.rowActionType !== "Flow" || Boolean(v.rowActionFlowApiName),
+    // parseRowActions drops unknown types, so an action left over from the
+    // removed Standard action does not show sub-options.
+    hasRowAction: (v) => parseRowActions(v.rowActions).length > 0,
+    iconAction: (v) => VISIBILITY.hasRowAction(v) && ["Icon", "IconMenu"].includes(v.rowActionDisplay || "Icon"),
+    buttonAction: (v) => VISIBILITY.hasRowAction(v) && ["Button", "ButtonMenu"].includes(v.rowActionDisplay),
+    /** Icon and Menu, or Button and Menu: the two columns can sit on different sides. */
+    combinedAction: (v) => VISIBILITY.hasRowAction(v) && ["IconMenu", "ButtonMenu"].includes(v.rowActionDisplay),
+    removeAction: (v) => parseRowActions(v.rowActions).some((action) => action.type === "Remove"),
+    /** Waits for a chosen flow, so the shared flow settings do not show for an
+     *  action that has not been pointed at anything yet. */
+    flowAction: (v) => parseRowActions(v.rowActions).some((action) => action.type === "Flow" && action.flowApiName),
     /** Modal options only mean something for a flow that renders screens. */
     screenFlowAction: (v) =>
-        v.rowActionType === "Flow" && Boolean(v.rowActionFlowApiName) && v.rowActionFlowLaunchMode !== "Headless"
+        parseRowActions(v.rowActions).some(
+            (action) => action.type === "Flow" && action.flowApiName && action.flowLaunchMode !== "Headless"
+        )
 };
 
 /** Named predicates that gray a control out instead of hiding it. */
@@ -280,10 +278,7 @@ export const DISABLED = {
  * Named placeholder resolvers, following the same pattern as VISIBILITY: a
  * descriptor references one by key so it stays comparable and testable.
  */
-export const PLACEHOLDERS = {
-    /** Shows the icon the chosen action type will actually fall back to. */
-    rowActionIcon: (v) => ROW_ACTION_DEFAULT_ICONS[v.rowActionType] || null
-};
+export const PLACEHOLDERS = {};
 
 export const SECTIONS = [
     {
@@ -578,98 +573,67 @@ export const SECTIONS = [
         name: "rowaction",
         label: "Row Action",
         controls: [
-            { property: "rowActionType", type: CONTROL.SELECT, label: "Row Action", options: ROW_ACTION_TYPES },
-            {
-                property: "rowActionFlowApiName",
-                type: CONTROL.FLOW,
-                label: "Flow to Launch",
-                required: true,
-                when: ["flowAction"],
-                help: "Select an active flow to edit the selected row."
-            },
             {
                 property: "rowActionDisplay",
                 type: CONTROL.SELECT,
                 label: "Display as",
                 options: ROW_ACTION_DISPLAYS,
-                when: ["hasRowAction", "flowConfigured"]
+                help: "Icon and Button show one action on each row. Menu shows every action in a menu on each row. Icon and Menu, and Button and Menu, show the first action on the row and the rest in a menu beside it."
+            },
+            {
+                property: "rowActions",
+                type: CONTROL.ROW_ACTIONS,
+                label: "Row Actions"
             },
             {
                 property: "rowActionPosition",
                 type: CONTROL.SELECT,
                 label: "Action Column Position",
                 options: SIDES,
-                when: ["hasRowAction", "flowConfigured"]
+                when: ["hasRowAction"]
             },
             {
-                property: "rowActionLabel",
-                type: CONTROL.TEXT,
-                label: "Hover Text",
-                when: ["iconAction", "flowConfigured"]
-            },
-            {
-                property: "rowActionIcon",
-                type: CONTROL.ICON,
-                label: "Action Icon",
-                placeholderFrom: "rowActionIcon",
-                when: ["iconAction", "flowConfigured"]
+                property: "rowActionMenuPosition",
+                type: CONTROL.SELECT,
+                label: "Menu Column Position",
+                options: SIDES,
+                when: ["combinedAction"],
+                help: "Where the menu goes. On the same side as the action column, the menu takes the table's edge."
             },
             {
                 property: "rowActionColor",
                 type: CONTROL.SELECT,
                 label: "Icon Color",
                 options: ACTION_COLORS,
-                when: ["iconAction", "flowConfigured"]
-            },
-            {
-                property: "rowActionButtonLabel",
-                type: CONTROL.TEXT,
-                label: "Button Label",
-                required: true,
-                when: ["buttonAction", "flowConfigured"]
-            },
-            {
-                property: "rowActionButtonIcon",
-                type: CONTROL.ICON,
-                label: "Button Icon (Optional)",
-                when: ["buttonAction", "flowConfigured"]
+                when: ["iconAction"]
             },
             {
                 property: "rowActionButtonIconPosition",
                 type: CONTROL.SELECT,
                 label: "Button Icon Position",
                 options: SIDES,
-                when: ["buttonAction", "flowConfigured"]
+                when: ["buttonAction"]
             },
             {
                 property: "rowActionButtonVariant",
                 type: CONTROL.SELECT,
                 label: "Button Variant",
                 options: BUTTON_VARIANTS,
-                when: ["buttonAction", "flowConfigured"]
+                when: ["buttonAction"]
             },
             {
                 property: "maxRemovedRows",
                 type: CONTROL.NUMBER,
                 label: "Maximum Rows That Can Be Removed",
-                when: ["removeAction", "flowConfigured"],
+                when: ["removeAction"],
                 help: "Leave blank for no limit."
-            },
-            {
-                property: "rowActionFlowSavesChanges",
-                type: CONTROL.CHECKBOX,
-                label: "The Launched Flow Saves Its Own Changes",
-                when: ["flowAction", "flowConfigured"],
-                help:
-                    "Check this when the flow performs its own DML. The grid then compares each change " +
-                    "against the record as re-read from the database and reports only what is still " +
-                    "unsaved through Edited Records, so the calling flow does not save it twice."
             },
             {
                 property: "rowActionFlowModalHeader",
                 type: CONTROL.TEXT,
                 label: "Modal Header",
-                when: ["screenFlowAction"]
+                when: ["screenFlowAction"],
+                help: "Used by every Run a Flow action that opens a screen flow."
             },
             {
                 property: "rowActionFlowModalSize",
@@ -696,21 +660,21 @@ export const SECTIONS = [
                 property: "rowActionFlowSuccessMessage",
                 type: CONTROL.TEXT,
                 label: "Success Message",
-                when: ["flowAction", "flowConfigured"],
+                when: ["flowAction"],
                 help: "Message shown when row action is successful. Leave blank to hide message. Does not support rich text."
             },
             {
                 property: "rowActionFlowErrorMessage",
                 type: CONTROL.TEXT,
                 label: "Error Message",
-                when: ["flowAction", "flowConfigured"],
+                when: ["flowAction"],
                 help: "Message shown when there is an error with the row action. Leave blank to hide message. Does not support rich text."
             },
             {
                 property: "rowActionFlowDeleteMessage",
                 type: CONTROL.TEXT,
                 label: "Deleted Record Message",
-                when: ["flowAction", "flowConfigured"],
+                when: ["flowAction"],
                 help: "Message shown when record is successfully deleted. Leave blank to hide message. Does not support rich text."
             }
         ]
@@ -830,6 +794,6 @@ export function resolveSection(section, values) {
             isResource: control.type === CONTROL.RESOURCE,
             isField: control.type === CONTROL.FIELD,
             isFields: control.type === CONTROL.FIELDS,
-            isFlow: control.type === CONTROL.FLOW
+            isRowActions: control.type === CONTROL.ROW_ACTIONS
         }));
 }

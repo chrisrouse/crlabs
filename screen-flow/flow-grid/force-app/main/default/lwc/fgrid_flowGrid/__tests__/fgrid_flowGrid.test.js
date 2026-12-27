@@ -61,6 +61,11 @@ function build(props = {}) {
     return element;
 }
 
+/** The Row Actions property for these actions, as the property editor saves it. */
+function actions(...list) {
+    return JSON.stringify(list);
+}
+
 function records(count) {
     return Array.from({ length: count }, (_, i) => ({
         Id: `001x${String(i).padStart(12, "0")}`,
@@ -382,7 +387,7 @@ describe("actioned record reports the click", () => {
     }
 
     it("reports a removal that the cap refused", async () => {
-        const element = build({ records: records(3), rowActionType: "Remove", maxRemovedRows: 1 });
+        const element = build({ records: records(3), rowActions: actions({ type: "Remove" }), maxRemovedRows: 1 });
         await Promise.resolve();
         const [first, second] = records(3);
 
@@ -399,8 +404,7 @@ describe("actioned record reports the click", () => {
     it("reports the row as soon as a flow action is launched", async () => {
         const element = build({
             records: records(2),
-            rowActionType: "Flow",
-            rowActionFlowName: "Some_Flow"
+            rowActions: actions({ type: "Flow", flowApiName: "Some_Flow" })
         });
         await Promise.resolve();
         const [first] = records(2);
@@ -448,9 +452,7 @@ describe("row-action outcomes are toasts, not banners", () => {
     function build_() {
         return build({
             records: records(2),
-            rowActionType: "Flow",
-            rowActionFlowApiName: "Some_Flow",
-            rowActionFlowRecordVariable: "record"
+            rowActions: actions({ type: "Flow", flowApiName: "Some_Flow", flowRecordVariable: "record" })
         });
     }
 
@@ -656,9 +658,7 @@ describe("row-action outcomes are toasts, not banners", () => {
         const opened = stubFlowModal(undefined);
         const element = build({
             records: records(2),
-            rowActionType: "Flow",
-            rowActionFlowApiName: "Some_Flow",
-            rowActionFlowRecordVariable: "record",
+            rowActions: actions({ type: "Flow", flowApiName: "Some_Flow", flowRecordVariable: "record" }),
             rowActionFlowPreventClose: true
         });
 
@@ -679,9 +679,7 @@ describe("row-action outcomes are toasts, not banners", () => {
                 objectApiName: "User",
                 columnFields: "Id, Name, Amount",
                 recordsJson: '[{"Id":"1","Name":"Acme","Amount":5000}]',
-                rowActionType: "Flow",
-                rowActionFlowApiName: "Some_Flow",
-                rowActionFlowRecordVariable: "row",
+                rowActions: actions({ type: "Flow", flowApiName: "Some_Flow", flowRecordVariable: "row" }),
                 ...props
             });
         }
@@ -839,10 +837,12 @@ describe("row-action outcomes are toasts, not banners", () => {
         runFlow.mockRejectedValue({ body: { message: "The flow Delete_It did not run: DML failed." } });
         const element = build({
             records: records(2),
-            rowActionType: "Flow",
-            rowActionFlowApiName: "Some_Flow",
-            rowActionFlowLaunchMode: "Headless",
-            rowActionFlowRecordVariable: "record"
+            rowActions: actions({
+                type: "Flow",
+                flowApiName: "Some_Flow",
+                flowLaunchMode: "Headless",
+                flowRecordVariable: "record"
+            })
         });
         const seen = toasts();
 
@@ -864,9 +864,7 @@ describe("row-action outcomes are toasts, not banners", () => {
         stubFlowModal(undefined);
         const element = build({
             records: records(2),
-            rowActionType: "Flow",
-            rowActionFlowApiName: "Some_Flow",
-            rowActionFlowRecordVariable: "record",
+            rowActions: actions({ type: "Flow", flowApiName: "Some_Flow", flowRecordVariable: "record" }),
             rowActionFlowErrorMessage: ""
         });
         const seen = toasts();
@@ -887,9 +885,7 @@ describe("row-action outcomes are toasts, not banners", () => {
         stubFlowModal({ status: "FINISHED", outputVariables: [] });
         const element = build({
             records: records(2),
-            rowActionType: "Flow",
-            rowActionFlowApiName: "Some_Flow",
-            rowActionFlowRecordVariable: "record",
+            rowActions: actions({ type: "Flow", flowApiName: "Some_Flow", flowRecordVariable: "record" }),
             rowActionFlowSuccessMessage: "Your booking is confirmed."
         });
         const seen = toasts();
@@ -929,9 +925,7 @@ describe("row-action outcomes are toasts, not banners", () => {
         stubFlowModal({ status: "FINISHED", outputVariables: [] });
         const element = build({
             records: records(2),
-            rowActionType: "Flow",
-            rowActionFlowApiName: "Some_Flow",
-            rowActionFlowRecordVariable: "record",
+            rowActions: actions({ type: "Flow", flowApiName: "Some_Flow", flowRecordVariable: "record" }),
             rowActionFlowSuccessMessage: ""
         });
         const seen = toasts();
@@ -976,12 +970,10 @@ describe("a row-action flow that saves its own changes", () => {
     // "the record was deleted" — it asserted nothing about this feature.
     const target = records(2)[0];
 
-    function build_(props) {
+    function build_(props, action = {}) {
         return build({
             records: records(2),
-            rowActionType: "Flow",
-            rowActionFlowApiName: "Some_Flow",
-            rowActionFlowRecordVariable: "record",
+            rowActions: actions({ type: "Flow", flowApiName: "Some_Flow", flowRecordVariable: "record", ...action }),
             ...props
         });
     }
@@ -1014,7 +1006,7 @@ describe("a row-action flow that saves its own changes", () => {
 
     it("keeps the change pending when the database shows it was not saved", async () => {
         getRecordsByIds.mockResolvedValue([{ ...target }]);
-        const element = build_({ rowActionFlowSavesChanges: true });
+        const element = build_({}, { flowSavesChanges: true });
         await Promise.resolve();
 
         await runAction(element, { ...target, Industry: "Banking" });
@@ -1027,7 +1019,7 @@ describe("a row-action flow that saves its own changes", () => {
 
     it("drops the change when the database shows it was saved", async () => {
         getRecordsByIds.mockResolvedValue([{ ...target, Industry: "Banking" }]);
-        const element = build_({ rowActionFlowSavesChanges: true });
+        const element = build_({}, { flowSavesChanges: true });
         await Promise.resolve();
 
         await runAction(element, { ...target, Industry: "Banking" });
@@ -1041,7 +1033,7 @@ describe("a row-action flow that saves its own changes", () => {
     it("reports only the unsaved remainder when a flow saves some fields", async () => {
         // All-or-nothing would be wrong in both directions here.
         getRecordsByIds.mockResolvedValue([{ ...target, Industry: "Banking" }]);
-        const element = build_({ rowActionFlowSavesChanges: true });
+        const element = build_({}, { flowSavesChanges: true });
         await Promise.resolve();
 
         await runAction(element, { ...target, Industry: "Banking", Name: "Not Saved Yet" });
@@ -1078,7 +1070,7 @@ describe("actioned record ids accumulate", () => {
     }
 
     it("collects one id per actioned row, in click order", async () => {
-        const element = build({ records: records(3), rowActionType: "Remove" });
+        const element = build({ records: records(3), rowActions: actions({ type: "Remove" }) });
         await Promise.resolve();
         const [first, second, third] = records(3);
 
@@ -1093,8 +1085,7 @@ describe("actioned record ids accumulate", () => {
         // It records which rows were actioned, not how many times.
         const element = build({
             records: records(2),
-            rowActionType: "Flow",
-            rowActionFlowApiName: "Some_Flow"
+            rowActions: actions({ type: "Flow", flowApiName: "Some_Flow" })
         });
         await Promise.resolve();
         const [first] = records(2);
@@ -1108,7 +1099,7 @@ describe("actioned record ids accumulate", () => {
 
     it("keeps the single output pointing at the most recent click", async () => {
         // Both outputs coexist; neither replaces the other.
-        const element = build({ records: records(2), rowActionType: "Remove" });
+        const element = build({ records: records(2), rowActions: actions({ type: "Remove" }) });
         await Promise.resolve();
         const [first, second] = records(2);
 
@@ -1329,9 +1320,7 @@ describe("errors are undefined rather than empty when nothing is wrong", () => {
         getRecordsByIds.mockResolvedValue([]);
         const element = build({
             records: records(2),
-            rowActionType: "Flow",
-            rowActionFlowApiName: "Some_Flow",
-            rowActionFlowRecordVariable: "record"
+            rowActions: actions({ type: "Flow", flowApiName: "Some_Flow", flowRecordVariable: "record" })
         });
         await Promise.resolve();
 
@@ -1498,7 +1487,7 @@ describe("selection Id outputs and the record count", () => {
 
     it("publishes every row as Remaining Records on load, before any removal", async () => {
         const all = records(3);
-        const element = build({ records: all, rowActionType: "Remove" });
+        const element = build({ records: all, rowActions: actions({ type: "Remove" }) });
         await Promise.resolve();
 
         expect(element.outputRemainingRecords.map((r) => r.Id)).toEqual(all.map((r) => r.Id));
@@ -1565,7 +1554,7 @@ describe("selection Id outputs and the record count", () => {
     });
 
     it("counts the rows on load, and again after a removal and its undo", async () => {
-        const element = build({ records: records(3), rowActionType: "Remove" });
+        const element = build({ records: records(3), rowActions: actions({ type: "Remove" }) });
         await Promise.resolve();
         expect(element.recordCount).toBe(3);
 
@@ -1596,7 +1585,7 @@ describe("selection Id outputs and the record count", () => {
 
 describe("the Go to Next Screen row action", () => {
     async function clickWith(props) {
-        const element = build({ records: records(2), rowActionType: "Next", ...props });
+        const element = build({ records: records(2), rowActions: actions({ type: "Next" }), ...props });
         await Promise.resolve();
         const fired = { next: 0, finish: 0 };
         element.addEventListener("lightning__flownavigationnext", () => (fired.next += 1));
@@ -2219,7 +2208,7 @@ describe("the removal cap explains itself", () => {
 
     it("says how many can go at once, once the cap is hit", async () => {
         const all = records(5);
-        const element = build({ records: all, rowActionType: "Remove", maxRemovedRows: 2 });
+        const element = build({ records: all, rowActions: actions({ type: "Remove" }), maxRemovedRows: 2 });
         await Promise.resolve();
 
         await removeRow(element, all[0]);
@@ -2237,7 +2226,7 @@ describe("the removal cap explains itself", () => {
 
     it("puts the last removed row back with Undo, and all of them with Restore All", async () => {
         const all = records(4);
-        const element = build({ records: all, rowActionType: "Remove" });
+        const element = build({ records: all, rowActions: actions({ type: "Remove" }) });
         await Promise.resolve();
         const table = () => element.shadowRoot.querySelector("c-fgrid_custom-datatable");
         expect(buttonLabeled(element, "Undo")).toBeUndefined();
@@ -2265,7 +2254,7 @@ describe("the removal cap explains itself", () => {
 
     it("sets a removed row's unsaved edit aside, and brings it back with Undo", async () => {
         const all = records(3);
-        const element = build({ records: all, rowActionType: "Remove" });
+        const element = build({ records: all, rowActions: actions({ type: "Remove" }) });
         await Promise.resolve();
         const table = () => element.shadowRoot.querySelector("c-fgrid_custom-datatable");
         const cellChange = (draftValues) => {
@@ -2289,7 +2278,7 @@ describe("the removal cap explains itself", () => {
 
     it("does not bring back an edit Cancel discarded", async () => {
         const all = records(2);
-        const element = build({ records: all, rowActionType: "Remove" });
+        const element = build({ records: all, rowActions: actions({ type: "Remove" }) });
         await Promise.resolve();
         const table = () => element.shadowRoot.querySelector("c-fgrid_custom-datatable");
 
@@ -2306,7 +2295,7 @@ describe("the removal cap explains itself", () => {
 
     it("stops reporting a saved edit once its row is removed, and reports it again after Undo", async () => {
         const all = records(2);
-        const element = build({ records: all, rowActionType: "Remove" });
+        const element = build({ records: all, rowActions: actions({ type: "Remove" }) });
         await Promise.resolve();
         const table = () => element.shadowRoot.querySelector("c-fgrid_custom-datatable");
 
@@ -2328,7 +2317,7 @@ describe("the removal cap explains itself", () => {
 
     it("keeps Undo under the table, and keeps it when every row is gone", async () => {
         const all = records(2);
-        const element = build({ records: all, rowActionType: "Remove" });
+        const element = build({ records: all, rowActions: actions({ type: "Remove" }) });
         await Promise.resolve();
 
         await removeRow(element, all[0]);
@@ -2346,7 +2335,7 @@ describe("the removal cap explains itself", () => {
 
     it("clears the cap warning when Undo makes room", async () => {
         const all = records(3);
-        const element = build({ records: all, rowActionType: "Remove", maxRemovedRows: 1 });
+        const element = build({ records: all, rowActions: actions({ type: "Remove" }), maxRemovedRows: 1 });
         await Promise.resolve();
 
         await removeRow(element, all[0]);
@@ -2362,7 +2351,7 @@ describe("the removal cap explains itself", () => {
 
     it("uses the singular for a cap of one", async () => {
         const all = records(3);
-        const element = build({ records: all, rowActionType: "Remove", maxRemovedRows: 1 });
+        const element = build({ records: all, rowActions: actions({ type: "Remove" }), maxRemovedRows: 1 });
         await Promise.resolve();
 
         await removeRow(element, all[0]);
@@ -2416,5 +2405,112 @@ describe("match case is shown beside the search", () => {
 
         expect(element.shadowRoot.querySelector(".grid__empty")).toBeNull();
         expect(element.shadowRoot.querySelector(".grid__match-case-note")).toBeNull();
+    });
+});
+
+describe("a menu of row actions", () => {
+    // eslint-disable-next-line no-undef
+    const flowVariables = require("@salesforce/apex/FlowGridController.getFlowVariables").default;
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+    const [target] = records(2);
+
+    const MENU = actions(
+        { type: "Flow", label: "Edit Account", flowApiName: "Edit_Account", flowRecordVariable: "record" },
+        { type: "Flow", label: "Change Owner", flowApiName: "Change_Owner", flowIdVariable: "recordId" },
+        { type: "Remove" }
+    );
+
+    function buildMenu() {
+        return build({ records: records(2), rowActions: MENU, rowActionDisplay: "Menu" });
+    }
+
+    function choose(element, name, row = target) {
+        element.shadowRoot
+            .querySelector("c-fgrid_custom-datatable")
+            .dispatchEvent(new CustomEvent("rowaction", { detail: { action: { name }, row } }));
+    }
+
+    beforeEach(() => {
+        getRecordsByIds.mockResolvedValue([{ ...target }]);
+    });
+
+    it("launches the flow of the item that was chosen, with that item's variables", async () => {
+        const opened = stubFlowModal(undefined);
+        const element = buildMenu();
+        await settle();
+
+        choose(element, "change_owner");
+        await settle();
+
+        expect(opened[0].flowApiName).toBe("Change_Owner");
+        expect(opened[0].flowInputVariables).toEqual([{ name: "recordId", type: "String", value: target.Id }]);
+        expect(element.outputClickedActionName).toBe("change_owner");
+    });
+
+    it("does not check a second flow's inputs against the first flow's variables", async () => {
+        // The variable lookup follows the clicked action, and answers later. Until
+        // it does, the list on hand belongs to the first flow, which declares no
+        // recordId; checked against it, Change Owner's only input was dropped.
+        const opened = stubFlowModal(undefined);
+        const element = buildMenu();
+        flowVariables.emit([{ apiName: "record", dataType: "SObject", isInput: true, isOutput: true }]);
+        await settle();
+
+        choose(element, "change_owner");
+        await settle();
+
+        expect(opened[0].flowInputVariables.map((v) => v.name)).toEqual(["recordId"]);
+    });
+
+    it("removes the row from a Remove item, and names the item", async () => {
+        const element = buildMenu();
+        await settle();
+
+        choose(element, "remove_row");
+        await settle();
+
+        expect(element.outputRemovedRecords.map((r) => r.Id)).toEqual([target.Id]);
+        expect(element.outputClickedActionName).toBe("remove_row");
+    });
+
+    it("ignores a name that is not one of its items", async () => {
+        const opened = stubFlowModal(undefined);
+        const element = buildMenu();
+        await settle();
+
+        choose(element, "no_such_action");
+        await settle();
+
+        expect(opened).toHaveLength(0);
+        expect(element.outputActionedRecord).toBeUndefined();
+        expect(element.outputClickedActionName).toBeUndefined();
+    });
+
+    it("runs the first action from the button and the others from the menu beside it", async () => {
+        const element = build({
+            records: records(2),
+            rowActions: actions({ type: "Next", label: "Approve" }, { type: "Remove" }),
+            rowActionDisplay: "ButtonMenu"
+        });
+        await settle();
+
+        choose(element, "fgridRowAction");
+        await settle();
+        expect(element.outputClickedActionName).toBe("approve");
+
+        choose(element, "remove_row");
+        await settle();
+        expect(element.outputClickedActionName).toBe("remove_row");
+        expect(element.outputRemovedRecords.map((r) => r.Id)).toEqual([target.Id]);
+    });
+
+    it("names the one action of an icon or button too", async () => {
+        const element = build({ records: records(2), rowActions: actions({ type: "Remove", name: "drop" }) });
+        await settle();
+
+        choose(element, "fgridRowAction");
+        await settle();
+
+        expect(element.outputClickedActionName).toBe("drop");
     });
 });

@@ -5,7 +5,7 @@ the `screen-flow/flow-grid` branch. Everything below is deployed to the **Previe
 (`chris-b4pw@force.com`). Paths written `flowgrid/...` further down are from the old
 repo and now sit under `screen-flow/flow-grid/`.
 
-Local checks: **741 Jest tests** (2026-12-27), 69 Flow Grid Apex tests passing in the org, ESLint and Prettier clean, full-package deploy
+Local checks: **788 Jest tests** (2026-12-27), 69 Flow Grid Apex tests passing in the org, ESLint and Prettier clean, full-package deploy
 succeeds. The SLDS linter (2.0.0) reports **0 errors and 55 warnings** (2026-12-26),
 down from 227. Every hardcoded color now goes through a hook, with the old value as
 the fallback (the filter dialog's #080707 backdrop has no hook and stays). Choices,
@@ -428,6 +428,64 @@ Everything else in §1 has either been verified or closed by decision. These hav
       Both fixed: the record is checked BEFORE launching, so a missing one is an
       error and the flow does not run; outcomes are toasts, success or error, silent
       on cancel. See the toast notes below.
+
+**Row actions as a list, with a Menu display — built and deployed 2026-12-27, NOT YET CONFIRMED**
+
+Chris chose one list for every display (option B) over keeping the single-action
+properties beside a new list, because nothing outside the Preview Org uses Flow
+Grid, and properties can never be removed once it ships in a managed package.
+
+- **What moved.** `rowActions` (JSON, edited by the new `c/fgrid_rowActionList`)
+  holds each action's type, label, name, icon, and for Flow its flow, launch mode,
+  variables and "saves its own changes". Ten properties are gone: `rowActionType`,
+  `rowActionLabel`, `rowActionIcon`, `rowActionButtonLabel`, `rowActionButtonIcon`,
+  `rowActionFlowApiName`, `rowActionFlowLaunchMode`, `rowActionFlowRecordVariable`,
+  `rowActionFlowIdVariable`, `rowActionFlowSavesChanges`.
+- **What stayed shared.** Display (now Icon, Button or **Menu**), position, icon
+  color, button variant and icon position, Maximum Rows That Can Be Removed, and,
+  by Chris's choice, Modal Header, Modal Size, Prevent Closing and the three
+  messages. Those four text settings still take Flow resources, which a value
+  inside the JSON could not.
+- **Icon and Button show one action**; the editor refuses a second (Add is
+  disabled, and Done is blocked if Display is switched back with several). **Menu**
+  uses lightning-datatable's own row menu: an item can carry an icon and be
+  disabled, but its text cannot be colored.
+- **Icon and Menu, Button and Menu** (added the same day, at Chris's request): the
+  first action shows on the row as an icon or button, the rest go in a menu beside
+  it. **Menu Column Position** (`rowActionMenuPosition`, shown only for these two)
+  puts the menu on either side, separately from Action Column Position; blank
+  follows the action column. On the same side, the menu takes the table's edge.
+  With only one action there is no empty menu. Grid Studio's drag-a-field-in now
+  counts every action column ahead of the fields; it assumed at most one. The list marks each action "On the row" or
+  "In the menu", so dragging an action to the top is how it goes on the row.
+- **New output: Clicked Action Name** (`outputClickedActionName`), named for both
+  row and future header actions. Names come from the label until edited, and are
+  kept unique.
+- **Several flows in one menu.** The variable lookup follows the clicked action. A
+  list belonging to a different flow is treated as not yet loaded, so a second
+  flow's inputs are never dropped for not appearing in the first flow's list (a
+  test proves it fails without that check).
+- **Smoke flow migrated.** The org had an unsaved-to-git Draft v61 (Remove action,
+  preselection from `energy`, limit 50, new display text). It was retrieved,
+  converted to one Remove entry keeping `utility:priority`, and redeployed. Getting
+  there took deactivating the flow and deleting v60 and v61, so it is now **v1,
+  Active**. Salesforce refuses to remove a component property a flow version uses,
+  and refuses a meta property the component code does not declare, so there was no
+  in-between deploy.
+- **Header actions later** (discussed, not built): the same list editor and launch
+  code, plus Records/Record Ids collection pickers. A header flow can take a single
+  record or Id variable too, enabled only when exactly one row is ticked.
+
+- [ ] **Check:** the smoke flow still shows the green priority icon, and removing a
+      row works as before.
+- [ ] **Check:** in Flow Builder, the Row Action section shows Display as, the Row
+      Actions list, and the shared settings; Add Action, Edit, delete, drag and
+      Alt+arrow reorder work; a Flow action shows today's flow picker.
+- [x] (confirmed 2026-12-27) **Check:** Icon and Menu, and Button and Menu: the first action is on the row
+      in its icon color or button style, the rest in the ▾; try the four combinations
+      of Action Column Position and Menu Column Position.
+- [ ] **Check:** Menu with two flows and a Remove: each item runs its own flow with
+      its own variables, Remove removes, and Clicked Action Name shows the item.
 
 **From the Avonni Data Table comparison, 2026-12-26 — built and deployed, NOT YET CONFIRMED**
 

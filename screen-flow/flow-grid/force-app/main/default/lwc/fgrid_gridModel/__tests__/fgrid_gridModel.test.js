@@ -30,6 +30,7 @@ import {
     PICKLIST_LOCKED_SUFFIX,
     MASTER_RECORD_TYPE_ID,
     withRowActionColumn,
+    parseRowActions,
     ROW_ACTION_NAME,
     parseFieldList,
     ringArc,
@@ -576,12 +577,16 @@ describe("the row-action icon color uses SLDS classes", () => {
     // the same values. Pinning the class names because a name of our own here is
     // silently dead again.
     const iconClassFor = (color) => {
-        const columns = withRowActionColumn([], { actionType: "Flow", display: "Icon", color });
+        const columns = withRowActionColumn([], {
+            actions: parseRowActions([{ type: "Flow" }]),
+            display: "Icon",
+            color
+        });
         return columns.find((c) => c.fieldName === ROW_ACTION_NAME).typeAttributes.iconClass;
     };
 
     it("draws a forward icon labeled Next for the Go to Next Screen action", () => {
-        const column = withRowActionColumn([], { actionType: "Next", display: "Icon" }).find(
+        const column = withRowActionColumn([], { actions: parseRowActions([{ type: "Next" }]), display: "Icon" }).find(
             (c) => c.fieldName === ROW_ACTION_NAME
         );
         expect(column.typeAttributes.iconName).toBe("utility:forward");
@@ -598,7 +603,11 @@ describe("the row-action icon color uses SLDS classes", () => {
     });
 
     it("passes it as iconClass, which is a documented button-icon attribute", () => {
-        const columns = withRowActionColumn([], { actionType: "Flow", display: "Icon", color: "Green" });
+        const columns = withRowActionColumn([], {
+            actions: parseRowActions([{ type: "Flow" }]),
+            display: "Icon",
+            color: "Green"
+        });
         const action = columns.find((c) => c.fieldName === ROW_ACTION_NAME);
 
         expect(action.typeAttributes.iconClass).toBe("slds-icon-text-success");
@@ -606,7 +615,7 @@ describe("the row-action icon color uses SLDS classes", () => {
     });
 
     it("defaults a Remove action to red without being told", () => {
-        const columns = withRowActionColumn([], { actionType: "Remove", display: "Icon" });
+        const columns = withRowActionColumn([], { actions: parseRowActions([{ type: "Remove" }]), display: "Icon" });
         const action = columns.find((c) => c.fieldName === ROW_ACTION_NAME);
 
         expect(action.typeAttributes.iconClass).toBe("slds-icon-text-error");
@@ -615,10 +624,142 @@ describe("the row-action icon color uses SLDS classes", () => {
     it("leaves every other action neutral, matching what the panel offers", () => {
         // The panel resolves an unset color through DEFAULTS_FROM, which answers
         // Black here. Red is for deleting, so an unset Flow action must not borrow it.
-        const columns = withRowActionColumn([], { actionType: "Flow", display: "Icon" });
+        const columns = withRowActionColumn([], { actions: parseRowActions([{ type: "Flow" }]), display: "Icon" });
         const action = columns.find((c) => c.fieldName === ROW_ACTION_NAME);
 
         expect(action.typeAttributes.iconClass).toBe(iconClassFor("Black"));
+    });
+});
+
+describe("parseRowActions", () => {
+    it("names each action from its label, and fills a missing label from its type", () => {
+        expect(parseRowActions('[{"type":"Flow","label":"Close as Lost"},{"type":"Remove"}]')).toEqual([
+            expect.objectContaining({ name: "close_as_lost", label: "Close as Lost" }),
+            expect.objectContaining({ name: "remove_row", label: "Remove Row" })
+        ]);
+    });
+
+    it("keeps a name the admin chose", () => {
+        expect(parseRowActions([{ type: "Next", label: "Approve", name: "approve_deal" }])[0].name).toBe(
+            "approve_deal"
+        );
+    });
+
+    it("never reports two actions by the same name", () => {
+        const names = parseRowActions([
+            { type: "Next", label: "Approve" },
+            { type: "Next", label: "Approve" },
+            { type: "Next", name: "fgridRowAction" }
+        ]).map((action) => action.name);
+
+        expect(new Set(names).size).toBe(3);
+        // The column's own name is what a button reports, so an action may not take it.
+        expect(names).not.toContain("fgridRowAction");
+    });
+
+    it("drops unknown types, including the removed Standard action", () => {
+        expect(parseRowActions([{ type: "Standard" }, { type: "Remove" }]).map((a) => a.type)).toEqual(["Remove"]);
+    });
+
+    it("reads anything that is not a JSON list as no actions", () => {
+        expect(parseRowActions("not json")).toEqual([]);
+        expect(parseRowActions('{"type":"Remove"}')).toEqual([]);
+        expect(parseRowActions(null)).toEqual([]);
+    });
+});
+
+describe("the row action menu", () => {
+    const menu = (position = "Right") =>
+        withRowActionColumn([{ fieldName: "Name" }], {
+            actions: parseRowActions([
+                { type: "Flow", label: "Change Owner", iconName: "utility:user" },
+                { type: "Remove" }
+            ]),
+            display: "Menu",
+            position
+        });
+
+    it("puts every action in the datatable's own row menu, in order", () => {
+        const column = menu().at(-1);
+
+        expect(column.type).toBe("action");
+        expect(column.typeAttributes.rowActions).toEqual([
+            { label: "Change Owner", name: "change_owner", iconName: "utility:user" },
+            { label: "Remove Row", name: "remove_row", iconName: undefined }
+        ]);
+    });
+
+    it("sits on the chosen side and opens away from that edge", () => {
+        expect(menu("Right").at(-1).typeAttributes.menuAlignment).toBe("auto");
+        const left = menu("Left")[0];
+        expect(left.type).toBe("action");
+        expect(left.typeAttributes.menuAlignment).toBe("left");
+    });
+
+    it("shows only the first action when the display is a button", () => {
+        const columns = withRowActionColumn([], {
+            actions: parseRowActions([
+                { type: "Next", label: "Approve", iconName: "utility:check" },
+                { type: "Remove" }
+            ]),
+            display: "Button"
+        });
+
+        expect(columns).toHaveLength(1);
+        expect(columns[0].typeAttributes).toEqual(
+            expect.objectContaining({ label: "Approve", iconName: "utility:check" })
+        );
+    });
+
+    describe("with the first action on the row", () => {
+        const combined = (display, position, list, menuPosition) =>
+            withRowActionColumn([{ fieldName: "Name" }], {
+                actions: parseRowActions(list),
+                display,
+                position,
+                menuPosition
+            });
+        const two = [{ type: "Next", label: "Approve" }, { type: "Remove" }];
+
+        it("draws the first as an icon and the rest in a menu at the table's edge", () => {
+            const columns = combined("IconMenu", "Right", two);
+
+            expect(columns.map((c) => c.type || c.fieldName)).toEqual(["Name", "button-icon", "action"]);
+            expect(columns[1].typeAttributes.title).toBe("Approve");
+            expect(columns[2].typeAttributes.rowActions.map((a) => a.name)).toEqual(["remove_row"]);
+        });
+
+        it("mirrors on the left, keeping the menu at the edge", () => {
+            expect(combined("ButtonMenu", "Left", two).map((c) => c.type || c.fieldName)).toEqual([
+                "action",
+                "button",
+                "Name"
+            ]);
+        });
+
+        it("puts the menu on its own side when told to", () => {
+            const kinds = (position, menuPosition) =>
+                combined("IconMenu", position, two, menuPosition).map((c) => c.type || c.fieldName);
+
+            expect(kinds("Left", "Right")).toEqual(["button-icon", "Name", "action"]);
+            expect(kinds("Right", "Left")).toEqual(["action", "Name", "button-icon"]);
+        });
+
+        it("opens the menu away from its own edge, not the icon's", () => {
+            const columns = combined("IconMenu", "Right", two, "Left");
+            expect(columns[0].typeAttributes.menuAlignment).toBe("left");
+        });
+
+        it("draws no empty menu when there is only one action", () => {
+            expect(combined("ButtonMenu", "Right", [two[0]]).map((c) => c.type || c.fieldName)).toEqual([
+                "Name",
+                "button"
+            ]);
+        });
+    });
+
+    it("adds no column when there are no actions", () => {
+        expect(withRowActionColumn([{ fieldName: "Name" }], { actions: [], display: "Menu" })).toHaveLength(1);
     });
 });
 
@@ -632,7 +773,7 @@ describe("the row-action column header stays blank", () => {
     // `iconName`. The action itself is labeled on every cell through
     // `typeAttributes.title` and `alternativeText`.
     it("leaves the icon variant's header label empty and sets no hideLabel", () => {
-        const columns = withRowActionColumn([], { actionType: "Flow", display: "Icon" });
+        const columns = withRowActionColumn([], { actions: parseRowActions([{ type: "Flow" }]), display: "Icon" });
         const action = columns.find((c) => c.fieldName === ROW_ACTION_NAME);
 
         expect(action.label).toBe("");
@@ -643,7 +784,7 @@ describe("the row-action column header stays blank", () => {
     });
 
     it("leaves the button variant's header label empty", () => {
-        const columns = withRowActionColumn([], { actionType: "Remove", display: "Button" });
+        const columns = withRowActionColumn([], { actions: parseRowActions([{ type: "Remove" }]), display: "Button" });
         const action = columns.find((c) => c.fieldName === ROW_ACTION_NAME);
 
         expect(action.label).toBe("");

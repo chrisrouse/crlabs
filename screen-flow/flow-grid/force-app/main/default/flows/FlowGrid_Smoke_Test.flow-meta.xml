@@ -67,9 +67,10 @@
             <targetReference>energy</targetReference>
         </connector>
         <getFirstRecordOnly>false</getFirstRecordOnly>
+        <limit>
+            <numberValue>50.0</numberValue>
+        </limit>
         <object>Account</object>
-        <sortField>CreatedDate</sortField>
-        <sortOrder>Desc</sortOrder>
         <storeOutputAutomatically>true</storeOutputAutomatically>
     </recordLookups>
     <recordUpdates>
@@ -108,7 +109,7 @@
                     <inputParameters>
                         <name>selectionMode</name>
                         <value>
-                            <stringValue>None</stringValue>
+                            <stringValue>Multiple</stringValue>
                         </value>
                     </inputParameters>
                     <inputParameters>
@@ -145,18 +146,6 @@
                         <name>showSelectedCount</name>
                         <value>
                             <booleanValue>true</booleanValue>
-                        </value>
-                    </inputParameters>
-                    <inputParameters>
-                        <name>rowActionType</name>
-                        <value>
-                            <stringValue>Flow</stringValue>
-                        </value>
-                    </inputParameters>
-                    <inputParameters>
-                        <name>rowActionFlowApiName</name>
-                        <value>
-                            <stringValue>FlowGrid_Set_Rating</stringValue>
                         </value>
                     </inputParameters>
                     <inputParameters>
@@ -205,12 +194,6 @@
                         <name>recordsPerPage</name>
                         <value>
                             <numberValue>10.0</numberValue>
-                        </value>
-                    </inputParameters>
-                    <inputParameters>
-                        <name>rowActionFlowLaunchMode</name>
-                        <value>
-                            <stringValue>Headless</stringValue>
                         </value>
                     </inputParameters>
                     <inputParameters>
@@ -298,27 +281,15 @@
                         </value>
                     </inputParameters>
                     <inputParameters>
+                        <name>rowActions</name>
+                        <value>
+                            <stringValue>[{&quot;type&quot;:&quot;Remove&quot;,&quot;label&quot;:&quot;Remove Row&quot;,&quot;name&quot;:&quot;remove_row&quot;,&quot;iconName&quot;:&quot;utility:priority&quot;}]</stringValue>
+                        </value>
+                    </inputParameters>
+                    <inputParameters>
                         <name>rowActionDisplay</name>
                         <value>
                             <stringValue>Icon</stringValue>
-                        </value>
-                    </inputParameters>
-                    <inputParameters>
-                        <name>rowActionButtonLabel</name>
-                        <value>
-                            <stringValue>Edit</stringValue>
-                        </value>
-                    </inputParameters>
-                    <inputParameters>
-                        <name>rowActionFlowRecordVariable</name>
-                        <value>
-                            <stringValue>record</stringValue>
-                        </value>
-                    </inputParameters>
-                    <inputParameters>
-                        <name>rowActionIcon</name>
-                        <value>
-                            <stringValue>utility:priority</stringValue>
                         </value>
                     </inputParameters>
                     <inputParameters>
@@ -331,6 +302,12 @@
                         <name>singleSelectControl</name>
                         <value>
                             <stringValue>Radio</stringValue>
+                        </value>
+                    </inputParameters>
+                    <inputParameters>
+                        <name>preSelectedRecords</name>
+                        <value>
+                            <elementReference>energy</elementReference>
                         </value>
                     </inputParameters>
                     <inputsOnNextNavToAssocScrn>UseStoredValues</inputsOnNextNavToAssocScrn>
@@ -391,7 +368,7 @@
         </fields>
         <fields>
             <name>outputs</name>
-            <fieldText>&lt;p&gt;Actioned: {!FlowGrid.outputActionedRecord}&lt;/p&gt;&lt;p&gt;Edited: {!FlowGrid.outputEditedRecords}&lt;/p&gt;&lt;p&gt;Removed: {!FlowGrid.outputRemovedRecords}&lt;/p&gt;&lt;p&gt;Remaining: {!FlowGrid.outputRemainingRecords}&lt;/p&gt;</fieldText>
+            <fieldText>&lt;p&gt;Actioned: {!FlowGrid.outputActionedRecord}&lt;/p&gt;&lt;p&gt;Edited: {!FlowGrid.outputEditedRecords}&lt;/p&gt;&lt;p&gt;Removed: {!FlowGrid.outputRemovedRecords}&lt;/p&gt;&lt;p&gt;Remaining: {!FlowGrid.outputRemainingRecords}&lt;/p&gt;&lt;p&gt;&lt;br&gt;&lt;/p&gt;&lt;p&gt;selected: {!FlowGrid.outputSelectedRecordIds}&lt;/p&gt;&lt;p&gt;# selected: {!FlowGrid.selectedCount}&lt;/p&gt;&lt;p&gt;Number of records: {!FlowGrid.recordCount}&lt;/p&gt;</fieldText>
             <fieldType>DisplayText</fieldType>
             <styleProperties>
                 <verticalAlignment>
