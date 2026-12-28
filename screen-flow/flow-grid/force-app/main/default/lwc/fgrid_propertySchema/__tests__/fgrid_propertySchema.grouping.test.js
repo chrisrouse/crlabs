@@ -73,3 +73,133 @@ describe("Grouping and Totals section", () => {
         expect(DEFAULTS.showGrandTotal).toBe(true);
     });
 });
+
+describe("grouping options", () => {
+    const STAGES = [
+        { label: "Prospecting", value: "Prospecting" },
+        { label: "Closed Won", value: "Closed Won" }
+    ];
+    const rich = {
+        groupableColumns: [
+            { label: "Industry", value: "Industry", isDate: false },
+            { label: "Close Date", value: "CloseDate", isDate: true },
+            { label: "Stage", value: "StageName", isPicklist: true, picklistOptions: STAGES },
+            { label: "Account", value: "AccountId", isLookup: true }
+        ],
+        fiscalAvailable: true
+    };
+    const has = (values, property) => Boolean(control(values, property, rich));
+    const order = (values) => control(values, "groupOrder", rich).options.map((option) => option.value);
+
+    it("lists the controls in order once a column is grouped", () => {
+        expect(shown({ groupByField: "StageName", groupOrder: "Custom" }, rich).map((item) => item.property)).toEqual([
+            "groupByField",
+            "groupOrder",
+            "groupCustomOrder",
+            "showBlankGroup",
+            "blankGroupLabel",
+            "showGroupCounts",
+            "allowGroupCollapse",
+            "groupsStartCollapsed",
+            "showEmptyGroups",
+            "showGrandTotal"
+        ]);
+    });
+
+    it("hides the group options until a column is grouped", () => {
+        ["groupOrder", "blankGroupLabel", "showBlankGroup", "showGroupCounts", "allowGroupCollapse"].forEach(
+            (property) => expect(has({}, property)).toBe(false)
+        );
+        expect(control({ groupByField: "Industry" }, "groupOrder", rich)).toMatchObject({
+            type: CONTROL.SELECT,
+            label: "Group Order",
+            help: "Custom lets you choose the order and hide values. Available for picklist columns."
+        });
+        expect(control({ groupByField: "Industry" }, "blankGroupLabel", rich)).toMatchObject({
+            type: CONTROL.TEXT,
+            label: "Label for No Group Value"
+        });
+        expect(control({ groupByField: "Industry" }, "showBlankGroup", rich)).toMatchObject({
+            type: CONTROL.CHECKBOX,
+            label: "Show Records with No Group Value",
+            help: "Turn off to leave out records with nothing in the Group By column, as a filter would."
+        });
+        expect(control({ groupByField: "Industry" }, "showGroupCounts", rich)).toMatchObject({
+            label: "Show Group Counts"
+        });
+        expect(control({ groupByField: "Industry" }, "allowGroupCollapse", rich)).toMatchObject({
+            label: "Allow Collapsing"
+        });
+    });
+
+    it("offers Custom only for a picklist column", () => {
+        expect(order({ groupByField: "Industry" })).toEqual(["Ascending", "Descending"]);
+        expect(order({ groupByField: "AccountId" })).toEqual(["Ascending", "Descending"]);
+        expect(order({ groupByField: "StageName" })).toEqual(["Ascending", "Descending", "Custom"]);
+    });
+
+    it("shows Custom Group Order only for Custom on a picklist, with its values", () => {
+        expect(has({ groupByField: "StageName" }, "groupCustomOrder")).toBe(false);
+        expect(has({ groupByField: "Industry", groupOrder: "Custom" }, "groupCustomOrder")).toBe(false);
+        const custom = control({ groupByField: "StageName", groupOrder: "Custom" }, "groupCustomOrder", rich);
+        expect(custom).toMatchObject({ type: CONTROL.ORDERED_VALUES, label: "Custom Group Order" });
+        expect(custom.options).toEqual(STAGES);
+    });
+
+    it("reads an unset custom order as every value, in picklist order", () => {
+        const custom = control({ groupByField: "StageName", groupOrder: "Custom" }, "groupCustomOrder", rich);
+        expect(custom.orderedValues).toEqual(["Prospecting", "Closed Won"]);
+        const saved = control(
+            { groupByField: "StageName", groupOrder: "Custom", groupCustomOrder: '["Closed Won"]' },
+            "groupCustomOrder",
+            rich
+        );
+        expect(saved.orderedValues).toEqual(["Closed Won"]);
+    });
+
+    it("reads a custom order saved for another picklist as every value", () => {
+        const stale = control(
+            { groupByField: "StageName", groupOrder: "Custom", groupCustomOrder: '["Energy","Retail"]' },
+            "groupCustomOrder",
+            rich
+        );
+        expect(stale.orderedValues).toEqual(["Prospecting", "Closed Won"]);
+    });
+
+    it("offers Show Groups with No Records only for a picklist column", () => {
+        expect(has({ groupByField: "Industry" }, "showEmptyGroups")).toBe(false);
+        expect(control({ groupByField: "StageName" }, "showEmptyGroups", rich)).toMatchObject({
+            type: CONTROL.CHECKBOX,
+            label: "Show Groups with No Records",
+            help: "Adds a header for every picklist value, even ones with no records."
+        });
+    });
+
+    it("shows Link Lookup Headers only for a lookup column", () => {
+        expect(has({ groupByField: "Industry" }, "linkGroupHeaders")).toBe(false);
+        expect(control({ groupByField: "AccountId" }, "linkGroupHeaders", rich)).toMatchObject({
+            type: CONTROL.CHECKBOX,
+            label: "Link Lookup Headers"
+        });
+    });
+
+    it("hides Label for No Group Value when those records are left out", () => {
+        expect(has({ groupByField: "Industry", showBlankGroup: false }, "blankGroupLabel")).toBe(false);
+        expect(has({ groupByField: "Industry", showBlankGroup: true }, "blankGroupLabel")).toBe(true);
+    });
+
+    it("hides Start Groups Collapsed when collapsing is off", () => {
+        expect(has({ groupByField: "Industry", allowGroupCollapse: false }, "groupsStartCollapsed")).toBe(false);
+        expect(has({ groupByField: "Industry", allowGroupCollapse: true }, "groupsStartCollapsed")).toBe(true);
+    });
+
+    it("defaults the new options", () => {
+        expect(DEFAULTS).toMatchObject({
+            groupOrder: "Ascending",
+            blankGroupLabel: "-",
+            showGroupCounts: true,
+            allowGroupCollapse: true,
+            showBlankGroup: true
+        });
+    });
+});

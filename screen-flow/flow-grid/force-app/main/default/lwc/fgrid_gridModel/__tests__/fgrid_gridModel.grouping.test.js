@@ -121,9 +121,14 @@ describe("totalColumnsOf", () => {
     it("lists the totalled columns for the layout", () => {
         const grouped = withGrouping(columns(), CONFIG, { active: true });
         expect(totalColumnsOf(grouped)).toEqual([
-            { columnKey: byField(grouped, "Amount").columnKey, path: "Amount", kind: "Sum" },
-            { columnKey: byField(grouped, "Quantity").columnKey, path: "Quantity", kind: "Count" },
-            { columnKey: byField(grouped, "Percent_Test__c").columnKey, path: "Percent_Test__c", kind: "Average" }
+            { columnKey: byField(grouped, "Amount").columnKey, path: "Amount", kind: "Sum", blanksAsZero: false },
+            { columnKey: byField(grouped, "Quantity").columnKey, path: "Quantity", kind: "Count", blanksAsZero: false },
+            {
+                columnKey: byField(grouped, "Percent_Test__c").columnKey,
+                path: "Percent_Test__c",
+                kind: "Average",
+                blanksAsZero: false
+            }
         ]);
     });
 });
@@ -223,5 +228,25 @@ describe("a totalled number column still edits and filters as a number", () => {
     it("filters with number operators", () => {
         expect(filterKindFor(byField(grouped(), "Amount"))).toBe("number");
         expect(filterKindFor(byField(grouped(), "Quantity"))).toBe("number");
+    });
+});
+
+describe("grouping options on the columns", () => {
+    it("passes the header link and collapsing to the group column", () => {
+        const [group] = withGrouping(columns(), CONFIG, { active: true, collapsible: false, linkTarget: "_blank" });
+        expect(group.typeAttributes).toMatchObject({
+            url: { fieldName: "fgridGroupUrl" },
+            target: "_blank",
+            collapsible: false
+        });
+        const [plain] = withGrouping(columns(), CONFIG, { active: true });
+        expect(plain.typeAttributes).toMatchObject({ collapsible: true, target: null });
+    });
+
+    it("marks blanks-as-zero on a totalled column", () => {
+        const config = { ...CONFIG, Amount: { type: "currency", total: "Average", totalBlanksAsZero: true } };
+        const totals = totalColumnsOf(withGrouping(buildColumns(FIELDS, config), config, { active: true }));
+        expect(totals.find((total) => total.path === "Amount")).toMatchObject({ kind: "Average", blanksAsZero: true });
+        expect(totals.find((total) => total.path === "Quantity").blanksAsZero).toBe(false);
     });
 });

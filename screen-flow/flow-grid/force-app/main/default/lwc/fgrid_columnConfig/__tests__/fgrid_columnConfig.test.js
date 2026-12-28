@@ -918,4 +918,54 @@ describe("Total", () => {
         await Promise.resolve();
         expect(JSON.parse(changes.at(-1)).AnnualRevenue).not.toHaveProperty("total");
     });
+
+    const blanksFor = (element, field) =>
+        element.shadowRoot.querySelector(`[data-field="${field}"][data-attribute="totalBlanksAsZero"]`);
+
+    it("offers Treat Blanks as Zero for Average and Count totals only", async () => {
+        for (const [total, offered] of [
+            ["Sum", false],
+            ["Min", false],
+            ["Average", true],
+            ["Count", true]
+        ]) {
+            const element = build({
+                columnFields: '["AnnualRevenue"]',
+                columnConfig: JSON.stringify({ AnnualRevenue: { type: "currency", total } })
+            });
+            // eslint-disable-next-line no-await-in-loop
+            await openDrawer(element, "AnnualRevenue");
+            expect(Boolean(blanksFor(element, "AnnualRevenue"))).toBe(offered);
+            document.body.removeChild(element);
+        }
+        const element = build({
+            columnFields: '["AnnualRevenue"]',
+            columnConfig: JSON.stringify({ AnnualRevenue: { type: "currency", total: "Average" } })
+        });
+        await openDrawer(element, "AnnualRevenue");
+        expect(blanksFor(element, "AnnualRevenue")).toMatchObject({
+            label: "Treat Blanks as Zero",
+            fieldLevelHelp: "Counts records with no value as zero in this column's average and count."
+        });
+    });
+
+    it("saves Treat Blanks as Zero, and unchecking removes it", async () => {
+        const element = build({
+            columnFields: '["AnnualRevenue"]',
+            columnConfig: JSON.stringify({ AnnualRevenue: { type: "currency", total: "Count" } })
+        });
+        const changes = onChange(element);
+        await openDrawer(element, "AnnualRevenue");
+
+        const box = blanksFor(element, "AnnualRevenue");
+        box.checked = true;
+        box.dispatchEvent(new CustomEvent("change"));
+        await Promise.resolve();
+        expect(JSON.parse(changes.at(-1)).AnnualRevenue.totalBlanksAsZero).toBe(true);
+
+        blanksFor(element, "AnnualRevenue").checked = false;
+        blanksFor(element, "AnnualRevenue").dispatchEvent(new CustomEvent("change"));
+        await Promise.resolve();
+        expect(JSON.parse(changes.at(-1)).AnnualRevenue).not.toHaveProperty("totalBlanksAsZero");
+    });
 });

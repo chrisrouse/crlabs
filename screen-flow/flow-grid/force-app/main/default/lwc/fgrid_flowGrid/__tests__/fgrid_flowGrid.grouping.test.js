@@ -311,3 +311,176 @@ describe("grouped rows", () => {
         expect(keys(element)).toEqual([id(0), id(1), id(2)]);
     });
 });
+
+describe("grouping options", () => {
+    // eslint-disable-next-line no-undef
+    const metadata = require("@salesforce/apex/FlowGridController.getGridMetadata").default;
+    const INDUSTRIES = [
+        { label: "Banking", value: "Banking" },
+        { label: "Energy", value: "Energy" },
+        { label: "Retail", value: "Retail" }
+    ];
+
+    /** Industry described as a picklist, so the picklist options apply. */
+    async function buildPicklist(props = {}) {
+        const element = build(props);
+        metadata.emit({
+            objectInfo: { apiName: "Account", isAccessible: true },
+            columns: [
+                { fieldPath: "Name", label: "Name", dataType: "string", displayType: "STRING", isAccessible: true },
+                {
+                    fieldPath: "Industry",
+                    label: "Industry",
+                    dataType: "picklist",
+                    displayType: "PICKLIST",
+                    isAccessible: true,
+                    picklistOptions: INDUSTRIES
+                },
+                {
+                    fieldPath: "Amount",
+                    label: "Amount",
+                    dataType: "currency",
+                    displayType: "CURRENCY",
+                    isAccessible: true
+                }
+            ]
+        });
+        await flush();
+        await flush();
+        return element;
+    }
+
+    const headers = (element) => table(element).data.filter((row) => row.fgridRowKind === "group");
+
+    it("orders groups descending", () => {
+        const element = build({ records: records(5), groupOrder: "Descending" });
+        expect(headers(element).map((row) => row.fgridGroupKey)).toEqual(["retail", "energy"]);
+    });
+
+    it("hides the blank group and leaves it out of the totals and counts", async () => {
+        const rows = [...records(4), { Id: "001xblank000001", Name: "Account blank", Industry: null, Amount: 1000 }];
+        const element = build({ records: rows, showBlankGroup: false, showHeader: true, showRecordCount: true });
+        const search = element.shadowRoot.querySelector(".grid__search lightning-input");
+        search.value = "Account";
+        search.dispatchEvent(new CustomEvent("change"));
+        await flush();
+
+        expect(keys(element)).not.toContain("001xblank000001");
+        expect(headers(element).map((row) => row.fgridGroupKey)).toEqual(["energy", "retail"]);
+        const amount = table(element).columns.find((column) => column.fgridField === "Amount");
+        expect(table(element).data.at(-1)[`fgridTotal__${amount.columnKey}`]).toBe(60);
+        expect(element.shadowRoot.textContent).toContain("4 items");
+    });
+
+    it("leaves the hidden blank group out of the count when every group is collapsed", () => {
+        const rows = [...records(4), { Id: "001xblank000001", Name: "Account blank", Industry: null, Amount: 1000 }];
+        const element = build({
+            records: rows,
+            showBlankGroup: false,
+            groupsStartCollapsed: true,
+            rowLoading: "Paginate",
+            recordsPerPage: 3,
+            showHeader: true,
+            showRecordCount: true
+        });
+        const pagination = element.shadowRoot.querySelector("c-fgrid_pagination");
+        expect(element.shadowRoot.textContent).toContain("4 items");
+        expect(pagination).toMatchObject({ totalRows: 4, firstRow: 1, lastRow: 4 });
+    });
+
+    it("shows every group expanded with no chevron when collapsing is off", () => {
+        const element = build({ records: records(5), allowGroupCollapse: false, groupsStartCollapsed: true });
+        expect(keys(element)).toEqual([hdr("energy"), id(1), id(3), hdr("retail"), id(0), id(2), id(4), TOTAL_ROW_KEY]);
+        const groupColumn = table(element).columns.find((column) => column.columnKey === "fgridGroup");
+        expect(groupColumn.typeAttributes.collapsible).toBe(false);
+    });
+
+    it("links lookup group headers to the record", async () => {
+        const ACME = "001xACME00000001";
+        const element = build({
+            objectApiName: "Contact",
+            columnFields: '["Name","AccountId"]',
+            columnConfig: "{}",
+            groupByField: "AccountId",
+            linkGroupHeaders: true,
+            records: [
+                { Id: "003x1", Name: "Ann", AccountId: ACME, Account: { Name: "Acme" } },
+                { Id: "003x2", Name: "Bob", AccountId: ACME, Account: { Name: "Acme" } }
+            ]
+        });
+        metadata.emit({
+            objectInfo: { apiName: "Contact", isAccessible: true },
+            columns: [
+                { fieldPath: "Name", label: "Name", dataType: "string", displayType: "STRING", isAccessible: true },
+                {
+                    fieldPath: "AccountId",
+                    label: "Account",
+                    dataType: "reference",
+                    displayType: "REFERENCE",
+                    relationshipName: "Account",
+                    referenceTo: "Account",
+                    isAccessible: true
+                }
+            ]
+        });
+        await flush();
+        await flush();
+
+        expect(headers(element)[0].fgridGroupUrl).toBe(`/${ACME}`);
+        const groupColumn = table(element).columns.find((column) => column.columnKey === "fgridGroup");
+        expect(groupColumn.typeAttributes.url).toEqual({ fieldName: "fgridGroupUrl" });
+        expect(groupColumn.typeAttributes.target).toBe("_blank");
+    });
+
+    it("leaves text group headers unlinked", () => {
+        const element = build({ records: records(5), linkGroupHeaders: true });
+        expect(headers(element)[0].fgridGroupUrl).toBeUndefined();
+    });
+
+    it("drops the count from the headers", () => {
+        const element = build({ records: records(5), showGroupCounts: false });
+        expect(headers(element).map((row) => row.fgridGroupLabel)).toEqual(["Energy", "Retail"]);
+    });
+
+    it("adds headers for empty picklist values", async () => {
+        const element = await buildPicklist({ records: records(5), showEmptyGroups: true });
+        expect(headers(element).map((row) => row.fgridGroupKey)).toEqual(["Banking", "Energy", "Retail"]);
+    });
+
+    it("says no records match, rather than drawing empty headers, when a search matches nothing", async () => {
+        const element = await buildPicklist({ records: records(5), showEmptyGroups: true });
+        const search = element.shadowRoot.querySelector(".grid__search lightning-input");
+        search.value = "zzz";
+        search.dispatchEvent(new CustomEvent("change"));
+        await flush();
+
+        expect(table(element)).toBeNull();
+        expect(element.shadowRoot.textContent).toContain("No records match your search or filters.");
+    });
+
+    it("says there are no records, rather than drawing empty headers, for an empty collection", async () => {
+        const element = await buildPicklist({ records: [], showEmptyGroups: true });
+        expect(table(element)).toBeNull();
+        expect(element.shadowRoot.textContent).toContain("No records to display.");
+    });
+
+    it("applies the saved custom order", async () => {
+        const element = await buildPicklist({
+            records: records(5),
+            groupOrder: "Custom",
+            groupCustomOrder: '["Retail","Energy"]'
+        });
+        expect(headers(element).map((row) => row.fgridGroupKey)).toEqual(["Retail", "Energy"]);
+    });
+
+    it("reads a malformed custom order as no list", async () => {
+        const element = await buildPicklist({ records: records(5), groupOrder: "Custom", groupCustomOrder: "[Retail" });
+        expect(headers(element).map((row) => row.fgridGroupKey)).toEqual(["Energy", "Retail"]);
+    });
+
+    it("labels the blank group as Label for No Group Value says", () => {
+        const rows = [...records(2), { Id: "001xblank000001", Name: "Account blank", Industry: null, Amount: 1 }];
+        const element = build({ records: rows, blankGroupLabel: "No Industry" });
+        expect(headers(element).at(-1).fgridGroupLabel).toBe("No Industry (1)");
+    });
+});

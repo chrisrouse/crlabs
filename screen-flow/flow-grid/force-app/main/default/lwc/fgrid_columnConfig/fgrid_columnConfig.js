@@ -249,6 +249,9 @@ export default class FgridColumnConfig extends LightningElement {
                 align: attributes.align ?? "",
                 total: attributes.total ?? "",
                 isTotalable: TOTAL_TYPES.includes(type),
+                // Blanks only change an average or a count; a sum, min or max skips them either way.
+                offersBlanksAsZero: TOTAL_TYPES.includes(type) && ["Average", "Count"].includes(attributes.total),
+                totalBlanksAsZero: attributes.totalBlanksAsZero === true,
                 // Sorting and wrapping are on unless turned off: the stored value
                 // is the opt-out, so a saved config carries only what an admin
                 // actually changed.

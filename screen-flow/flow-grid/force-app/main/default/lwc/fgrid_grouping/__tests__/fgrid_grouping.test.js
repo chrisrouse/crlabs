@@ -486,3 +486,150 @@ describe("isSyntheticKey", () => {
         expect(isSyntheticKey(42)).toBe(false);
     });
 });
+
+describe("grouping options", () => {
+    const spec = {
+        path: "Stage",
+        kind: "picklist",
+        options: [
+            { value: "A", label: "A" },
+            { value: "B", label: "B" },
+            { value: "C", label: "C" }
+        ]
+    };
+    const rows = [
+        { Id: "r1", Stage: "C", Amount: 1 },
+        { Id: "r2", Stage: "A", Amount: 2 },
+        { Id: "r3", Stage: "A", Amount: 3 },
+        { Id: "r4", Stage: null, Amount: 4 },
+        { Id: "r5", Stage: "Z", Amount: 5 }
+    ];
+    const labels = (groups) => groups.map((group) => group.label);
+    const ids = (state) => state.rows.map((row) => row.Id);
+    const hdr = (key) => `${GROUP_ROW_PREFIX}${encodeURIComponent(key)}`;
+    const totalColumns = [{ columnKey: "Amount__1", path: "Amount", kind: "Sum" }];
+
+    it("orders groups descending, keeping blanks last", () => {
+        expect(labels(groupRows(rows, spec))).toEqual(["A", "C", "Z", "-"]);
+        expect(labels(groupRows(rows, spec, { order: "Descending" }))).toEqual(["Z", "C", "A", "-"]);
+    });
+
+    it("shows only the listed values, in list order, under Custom", () => {
+        const groups = groupRows(rows, spec, { order: "Custom", customOrder: ["C", "Gone", "A"] });
+        expect(labels(groups)).toEqual(["C", "A", "-"]);
+        expect(groups.flatMap((group) => group.rows).map((row) => row.Id)).not.toContain("r5");
+    });
+
+    it("orders Custom with no list as Ascending", () => {
+        expect(labels(groupRows(rows, spec, { order: "Custom", customOrder: [] }))).toEqual(["A", "C", "Z", "-"]);
+        expect(labels(groupRows(rows, spec, { order: "Custom", customOrder: null }))).toEqual(["A", "C", "Z", "-"]);
+    });
+
+    it("applies Custom only to picklists", () => {
+        const text = { path: "Stage", kind: "text" };
+        expect(labels(groupRows(rows, text, { order: "Custom", customOrder: ["Z"] }))).toEqual(["A", "C", "Z", "-"]);
+    });
+
+    it("renames and hides the blank group", () => {
+        expect(labels(groupRows(rows, spec, { blankLabel: "No stage" })).pop()).toBe("No stage");
+        const hidden = groupRows(rows, spec, { hideBlank: true });
+        expect(labels(hidden)).toEqual(["A", "C", "Z"]);
+        expect(hidden.flatMap((group) => group.rows).map((row) => row.Id)).not.toContain("r4");
+    });
+
+    it("adds empty picklist groups", () => {
+        const groups = groupRows(rows, spec, { includeEmpty: true });
+        expect(labels(groups)).toEqual(["A", "B", "C", "Z", "-"]);
+        expect(groups[1].rows).toEqual([]);
+        const custom = groupRows(rows, spec, { includeEmpty: true, order: "Custom", customOrder: ["C"] });
+        expect(labels(custom)).toEqual(["C", "-"]);
+    });
+
+    it("places an empty group's header like a collapsed one", () => {
+        const groups = [
+            { key: "A", label: "A", rows: [{ Id: "a1", Amount: 1 }] },
+            { key: "B", label: "B", rows: [] },
+            { key: "C", label: "C", rows: [{ Id: "c1", Amount: 2 }] }
+        ];
+        const all = [...groups[0].rows, ...groups[2].rows];
+        const layout = (page) =>
+            layoutGroupedPage(groups, all, { keyField: "Id", page, perPage: 1, totalColumns, showGrandTotal: true });
+        expect(ids(layout(1))).toEqual([hdr("A"), "a1", TOTAL_ROW_KEY]);
+        expect(ids(layout(2))).toEqual([hdr("B"), hdr("C"), "c1", TOTAL_ROW_KEY]);
+        expect(layout(1).totalPages).toBe(2);
+        // Empty, not collapsed: its chevron still reads as open.
+        expect(layout(2).rows[0].fgridCollapsed).toBe(false);
+    });
+
+    it("leaves counts out of the labels when asked", () => {
+        const groups = [{ key: "A", label: "A", rows: [{ Id: "a1", Amount: 1 }] }];
+        const state = layoutGroupedPage(groups, groups[0].rows, {
+            keyField: "Id",
+            page: 1,
+            perPage: 5,
+            totalColumns,
+            showGrandTotal: true,
+            showCounts: false
+        });
+        expect(state.rows.map((row) => row.fgridGroupLabel)).toEqual(["A", undefined, "Grand Total"]);
+    });
+
+    it("links lookup headers", () => {
+        const groups = [{ key: "001A", label: "Acme", rows: [{ Id: "x1" }] }];
+        const state = layoutGroupedPage(groups, groups[0].rows, {
+            keyField: "Id",
+            page: 1,
+            perPage: 5,
+            groupUrls: true
+        });
+        expect(state.rows[0].fgridGroupUrl).toBe("/001A");
+        const plain = layoutGroupedPage(groups, groups[0].rows, { keyField: "Id", page: 1, perPage: 5 });
+        expect(plain.rows[0].fgridGroupUrl).toBeUndefined();
+    });
+
+    it("leaves the blank lookup group unlinked", () => {
+        const lookup = { path: "AccountId", kind: "lookup", labelPath: "Account.Name" };
+        const people = [
+            { Id: "c1", AccountId: "001A", Account: { Name: "Acme" } },
+            { Id: "c2", AccountId: null }
+        ];
+        const state = layoutGroupedPage(groupRows(people, lookup), people, {
+            keyField: "Id",
+            page: 1,
+            perPage: 5,
+            groupUrls: true
+        });
+        const headers = state.rows.filter((row) => row.fgridRowKind === "group");
+        expect(headers.map((row) => row.fgridGroupUrl)).toEqual(["/001A", undefined]);
+    });
+
+    it("reads a Custom list naming none of the picklist's values as no list", () => {
+        // Saved for another picklist before Group By moved here.
+        const groups = groupRows(rows, spec, { order: "Custom", customOrder: ["Prospecting", "Closed Won"] });
+        expect(labels(groups)).toEqual(["A", "C", "Z", "-"]);
+    });
+
+    it("totals the shown groups only", () => {
+        const groups = groupRows(rows, spec, { hideBlank: true });
+        const state = layoutGroupedPage(groups, rows, {
+            keyField: "Id",
+            page: 1,
+            perPage: 10,
+            totalColumns,
+            showGrandTotal: true
+        });
+        expect(state.rows[state.rows.length - 1].fgridTotal__Amount__1).toBe(11);
+        expect(state.recordCount).toBe(4);
+    });
+
+    it("counts blanks as zero when asked", () => {
+        expect(aggregate([4, null, 2], "Average", { blanksAsZero: true })).toBe(2);
+        expect(aggregate([4, null], "Count", { blanksAsZero: true })).toBe(2);
+        expect(aggregate([4, null], "Sum", { blanksAsZero: true })).toBe(4);
+        expect(
+            totalsFor([{ v: 4 }, { v: null }], [{ columnKey: "k", path: "v", kind: "Average", blanksAsZero: true }])
+        ).toEqual({
+            k: 2
+        });
+    });
+});

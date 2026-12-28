@@ -2695,10 +2695,13 @@ const SYNTHETIC_BLANK_CLASS = "fgrid-synthetic-row fgrid-synthetic-blank";
  *
  * @param {object[]} columns
  * @param {object} config the parsed column config; `config[field].total` is the total
- * @param {{active?: boolean}} [options] false returns the columns as they are
+ * @param {{active?: boolean, collapsible?: boolean, linkTarget?: string|null}} [options]
+ *        active false returns the columns as they are; collapsible false drops
+ *        the chevron (Allow Collapsing); linkTarget is where a linked lookup
+ *        header opens
  * @returns {object[]}
  */
-export function withGrouping(columns, config = {}, { active = false } = {}) {
+export function withGrouping(columns, config = {}, { active = false, collapsible = true, linkTarget = null } = {}) {
     if (!active) {
         return columns;
     }
@@ -2719,7 +2722,10 @@ export function withGrouping(columns, config = {}, { active = false } = {}) {
                 rowKind: { fieldName: "fgridRowKind" },
                 groupKey: { fieldName: "fgridGroupKey" },
                 groupName: { fieldName: "fgridGroupName" },
-                collapsed: { fieldName: "fgridCollapsed" }
+                collapsed: { fieldName: "fgridCollapsed" },
+                url: { fieldName: "fgridGroupUrl" },
+                target: linkTarget,
+                collapsible
             }
         },
         ...grouped
@@ -2766,6 +2772,7 @@ function groupedColumn(source, config, index) {
             isSynthetic: { fieldName: "fgridSyntheticRow" }
         });
         column.fgridTotalKind = total.value;
+        column.fgridTotalBlanksAsZero = config?.[column.fgridField]?.totalBlanksAsZero === true;
         column.fgridShowsOnSynthetic = true;
     } else if (!Object.keys(column.typeAttributes).length) {
         delete column.typeAttributes;
@@ -2782,7 +2789,12 @@ function groupedColumn(source, config, index) {
 export function totalColumnsOf(columns) {
     return (columns || [])
         .filter((column) => column.fgridTotalKind)
-        .map((column) => ({ columnKey: column.columnKey, path: column.fieldName, kind: column.fgridTotalKind }));
+        .map((column) => ({
+            columnKey: column.columnKey,
+            path: column.fieldName,
+            kind: column.fgridTotalKind,
+            blanksAsZero: column.fgridTotalBlanksAsZero === true
+        }));
 }
 
 /**

@@ -1,16 +1,30 @@
 <template>
     <template lwc:if={isGroup}>
         <span class="group-toggle">
-            <lightning-button-icon
-                icon-name={iconName}
-                variant="bare"
-                size="small"
-                alternative-text={buttonLabel}
-                title={buttonLabel}
-                aria-expanded={ariaExpanded}
-                onclick={handleToggle}
-            ></lightning-button-icon>
-            <span class="group-toggle__label slds-truncate" title={label}>{label}</span>
+            <template lwc:if={showsChevron}>
+                <lightning-button-icon
+                    icon-name={iconName}
+                    variant="bare"
+                    size="small"
+                    alternative-text={buttonLabel}
+                    title={buttonLabel}
+                    aria-expanded={ariaExpanded}
+                    onclick={handleToggle}
+                ></lightning-button-icon>
+            </template>
+            <template lwc:if={url}>
+                <a
+                    class="group-toggle__label slds-truncate"
+                    href={url}
+                    target={target}
+                    rel="noopener noreferrer"
+                    title={label}
+                    >{label}</a
+                >
+            </template>
+            <template lwc:else>
+                <span class="group-toggle__label slds-truncate" title={label}>{label}</span>
+            </template>
         </span>
     </template>
     <template lwc:elseif={isTotal}>

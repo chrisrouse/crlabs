@@ -22,6 +22,16 @@ export default class FgridGroupToggleCell extends LightningElement {
     @api groupName;
     @api groupKey;
     @api collapsed = false;
+    /** The record a lookup group's label links to (Link Lookup Headers), and where it opens. */
+    @api url;
+    @api target;
+    /** False drops the chevron (Allow Collapsing off). Unset reads as on:
+     *  LWC requires a Boolean @api to default false. */
+    @api collapsible;
+
+    get showsChevron() {
+        return this.collapsible !== false;
+    }
 
     get isGroup() {
         return this.rowKind === "group";

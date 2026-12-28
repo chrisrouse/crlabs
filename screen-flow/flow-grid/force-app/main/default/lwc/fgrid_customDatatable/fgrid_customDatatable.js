@@ -348,7 +348,7 @@ export default class FgridCustomDatatable extends LightningDatatable {
         fgridGroupHeader: {
             template: groupHeaderDisplay,
             standardCellLayout: true,
-            typeAttributes: ["rowKind", "groupKey", "groupName", "collapsed"]
+            typeAttributes: ["rowKind", "groupKey", "groupName", "collapsed", "url", "target", "collapsible"]
         },
         fgridTime: {
             template: timeDisplay,

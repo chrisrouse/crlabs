@@ -205,6 +205,24 @@
                         ></c-fgrid_row-action-list>
                     </template>
 
+                    <template lwc:elseif={control.isOrderedValues}>
+                        <lightning-dual-listbox
+                            data-validatable
+                            data-property={control.property}
+                            label={control.label}
+                            field-level-help={control.help}
+                            source-label="Hidden"
+                            selected-label="Shown, in Order"
+                            options={control.options}
+                            value={control.orderedValues}
+                            required
+                            min="1"
+                            message-when-value-missing="Show at least one value."
+                            disabled={control.disabled}
+                            onchange={handleOrderedValues}
+                        ></lightning-dual-listbox>
+                    </template>
+
                     <template lwc:elseif={control.isFields}>
                         <c-flow-config-field-picker
                             data-validatable

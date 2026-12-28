@@ -85,4 +85,58 @@ describe("the Grouping and Totals section reads its context", () => {
         await Promise.resolve();
         expect(combobox(element, "groupDatesBy")).not.toBeNull();
     });
+
+    describe("Custom Group Order", () => {
+        const STAGE_CONTEXT = {
+            groupableColumns: [
+                {
+                    label: "Stage",
+                    value: "StageName",
+                    isPicklist: true,
+                    picklistOptions: [
+                        { label: "A", value: "A" },
+                        { label: "B", value: "B" },
+                        { label: "C", value: "C" }
+                    ]
+                }
+            ]
+        };
+        const listbox = (element) =>
+            element.shadowRoot.querySelector('lightning-dual-listbox[data-property="groupCustomOrder"]');
+
+        it("starts with every value shown, in picklist order", async () => {
+            const element = buildGrouping({ groupByField: "StageName", groupOrder: "Custom" }, STAGE_CONTEXT);
+            await Promise.resolve();
+            expect(listbox(element)).toMatchObject({
+                value: ["A", "B", "C"],
+                sourceLabel: "Hidden",
+                selectedLabel: "Shown, in Order"
+            });
+        });
+
+        it("saves a custom order as JSON", async () => {
+            const element = buildGrouping({ groupByField: "StageName", groupOrder: "Custom" }, STAGE_CONTEXT);
+            const changes = [];
+            element.addEventListener("propertychange", (event) => changes.push(event.detail));
+            await Promise.resolve();
+            listbox(element).dispatchEvent(new CustomEvent("change", { detail: { value: ["C", "A"] } }));
+            expect(changes).toEqual([
+                { property: "groupCustomOrder", value: '["C","A"]', dataType: "String", resource: null }
+            ]);
+        });
+
+        it("requires at least one shown value, and never saves an empty list", async () => {
+            const element = buildGrouping({ groupByField: "StageName", groupOrder: "Custom" }, STAGE_CONTEXT);
+            const changes = [];
+            element.addEventListener("propertychange", (event) => changes.push(event.detail));
+            await Promise.resolve();
+            expect(listbox(element)).toMatchObject({
+                required: true,
+                min: "1",
+                messageWhenValueMissing: "Show at least one value."
+            });
+            listbox(element).dispatchEvent(new CustomEvent("change", { detail: { value: [] } }));
+            expect(changes).toEqual([]);
+        });
+    });
 });

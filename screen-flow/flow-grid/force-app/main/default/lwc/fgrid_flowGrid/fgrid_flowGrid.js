@@ -72,7 +72,8 @@ import {
     dataRowClassFields,
     groupSpecFor
 } from "c/fgrid_gridModel";
-import { DATE_GROUPINGS, groupRows, isSyntheticKey, layoutGroupedPage } from "c/fgrid_grouping";
+import { DATE_GROUPINGS, groupRows, isSyntheticKey, layoutGroupedPage, parseCustomOrder } from "c/fgrid_grouping";
+import { linkTargetFor } from "c/fgrid_links";
 import { colorSlotsFor, colorVarsFor } from "c/fgrid_formatRules";
 import { MATCH_CASE_MESSAGE } from "c/fgrid_matchCaseIndicator";
 
@@ -288,6 +289,23 @@ export default class FgridFlowGrid extends LightningElement {
     /** Ends each page with a Grand Total row. On unless the admin turns it off:
      *  unset reads as on, since LWC requires a Boolean @api to default false. */
     @api showGrandTotal;
+    /** Ascending, Descending, or Custom (picklist columns, using groupCustomOrder). */
+    @api groupOrder;
+    /** A JSON array of picklist values: the groups shown under Custom, in order. */
+    @api groupCustomOrder;
+    /** The blank group's label; "-" when unset. */
+    @api blankGroupLabel;
+    /** Shows records with no Group By value, under the blank group. Unset reads as
+     *  on; off leaves them out, as a filter would. */
+    @api showBlankGroup;
+    /** Shows each group's record count in its header. Unset reads as on. */
+    @api showGroupCounts;
+    /** Shows the chevron that collapses a group. Unset reads as on. */
+    @api allowGroupCollapse;
+    /** Adds a header for every picklist value, even ones with no records. */
+    @api showEmptyGroups = false;
+    /** Links a lookup group's header to its record. */
+    @api linkGroupHeaders = false;
     /** Deprecated, superseded by rowLoading. Still declared because the contract
      *  cannot drop a property a flow references, but no longer read. */
     @api showPagination = false;
@@ -939,6 +957,7 @@ export default class FgridFlowGrid extends LightningElement {
                 this.isNameFieldLinked,
                 this.isUserDefinedObject,
                 this.openLinkInSameTab,
+                this.allowGroupCollapse,
                 this.isNoneAllowed,
                 this.showReadOnlyIcon,
                 this.rowActionItems,
@@ -1140,7 +1159,11 @@ export default class FgridFlowGrid extends LightningElement {
             buttonIconPosition: this.rowActionButtonIconPosition,
             buttonVariant: this.rowActionButtonVariant
         });
-        const grouped = withGrouping(withActions, this._columnConfig, { active: this.wantsGrouping(columns) });
+        const grouped = withGrouping(withActions, this._columnConfig, {
+            active: this.wantsGrouping(columns),
+            collapsible: this.allowGroupCollapse !== false,
+            linkTarget: linkTargetFor(this.openLinkInSameTab)
+        });
         // The group column is added after the dragged widths above, so its own
         // width is put back here.
         const groupWidth = dragged.fgridGroup;
@@ -1278,16 +1301,35 @@ export default class FgridFlowGrid extends LightningElement {
 
     /** The matched rows split into groups, in group order. */
     get groups() {
-        return this.memoized("groups", [this.matchedRows, this.groupSpec, this._metadata, this._fiscalYear], () => {
-            if (!this.groupSpec) {
-                return null;
+        return this.memoized(
+            "groups",
+            [
+                this.matchedRows,
+                this.groupSpec,
+                this._metadata,
+                this._fiscalYear,
+                this.groupOrder,
+                this.groupCustomOrder,
+                this.blankGroupLabel,
+                this.showBlankGroup,
+                this.showEmptyGroups
+            ],
+            () => {
+                if (!this.groupSpec) {
+                    return null;
+                }
+                return groupRows(this.matchedRows, this.groupSpec, {
+                    timeZone: this._metadata?.userTimeZone || USER_TIME_ZONE,
+                    locale: USER_LOCALE,
+                    fiscal: this._fiscalYear,
+                    order: this.groupOrder,
+                    customOrder: parseCustomOrder(this.groupCustomOrder),
+                    blankLabel: this.blankGroupLabel,
+                    hideBlank: this.showBlankGroup === false,
+                    includeEmpty: Boolean(this.showEmptyGroups)
+                });
             }
-            return groupRows(this.matchedRows, this.groupSpec, {
-                timeZone: this._metadata?.userTimeZone || USER_TIME_ZONE,
-                locale: USER_LOCALE,
-                fiscal: this._fiscalYear
-            });
-        });
+        );
     }
 
     /** Keys of the collapsed groups. */
@@ -1298,10 +1340,10 @@ export default class FgridFlowGrid extends LightningElement {
     get collapsedGroups() {
         return this.memoized(
             "collapsedGroups",
-            [this._toggledGroups, this.groupsStartCollapsed, this.groups],
+            [this._toggledGroups, this.groupsStartCollapsed, this.groups, this.allowGroupCollapse],
             () =>
                 new Set(
-                    (this.groups || [])
+                    (this.allowGroupCollapse === false ? [] : this.groups || [])
                         .map((group) => group.key)
                         .filter((key) => Boolean(this.groupsStartCollapsed) !== this._toggledGroups.has(key))
                 )
@@ -1395,7 +1437,9 @@ export default class FgridFlowGrid extends LightningElement {
                 this.groups,
                 this.collapsedGroups,
                 this.columns,
-                this.showGrandTotal
+                this.showGrandTotal,
+                this.showGroupCounts,
+                this.linkGroupHeaders
             ],
             () => this.computePageState()
         );
@@ -1434,7 +1478,7 @@ export default class FgridFlowGrid extends LightningElement {
         // Every group collapsed: no record takes a slot, but every matched record
         // is on screen in a collapsed group, so the counts say so rather than
         // "No rows" (Chris). pagedRecordCount stays 0 for loading.
-        const matched = this.matchedRows.length;
+        const matched = state.recordCount;
         state.allCollapsed = Boolean(this.groups?.length) && !state.pagedRecordCount && matched > 0;
         if (state.allCollapsed) {
             state.totalRows = matched;
@@ -1468,6 +1512,8 @@ export default class FgridFlowGrid extends LightningElement {
             perPage: this.isPaginated ? this.effectiveRecordsPerPage : this._visibleCount,
             totalColumns: this.totalColumns,
             showGrandTotal: this.showGrandTotal !== false,
+            showCounts: this.showGroupCounts !== false,
+            groupUrls: Boolean(this.linkGroupHeaders) && this.groupSpec?.kind === "lookup",
             syntheticFields: syntheticRowFields(this.columns)
         });
     }
@@ -1516,8 +1562,11 @@ export default class FgridFlowGrid extends LightningElement {
         return firstRow > 0 ? firstRow - 1 : 0;
     }
 
+    /** True when there are records to show. A grouped grid counts records, not
+     *  drawn rows: empty headers (Show Groups with No Records) alone give way to the empty
+     *  state (Chris, 2026-12-28). */
     get hasRows() {
-        return this.rows.length > 0;
+        return this.isGrouped ? this.pageState.recordCount > 0 : this.rows.length > 0;
     }
 
     /** True when rows exist but search or filters hid them all. */
@@ -2314,7 +2363,7 @@ export default class FgridFlowGrid extends LightningElement {
             // Records on the page; a grouped grid's header and total rows aren't items.
             // With every group collapsed, the matched records they hold.
             const total = this.pageState.allCollapsed
-                ? this.matchedRows.length
+                ? this.pageState.recordCount
                 : this.rows.filter((row) => !isSyntheticKey(row?.[this.keyField])).length;
             parts.push(`${total} ${total === 1 ? "item" : "items"}`);
         }

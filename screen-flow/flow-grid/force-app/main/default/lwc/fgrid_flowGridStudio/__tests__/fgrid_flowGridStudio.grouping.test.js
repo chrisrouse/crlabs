@@ -3,6 +3,7 @@ import FgridFlowGridStudio from "c/fgrid_flowGridStudio";
 import { SECTIONS } from "c/fgrid_propertySchema";
 import getPreviewRecords from "@salesforce/apex/FlowGridController.getPreviewRecords";
 import getFiscalYearInfo from "@salesforce/apex/FlowGridController.getFiscalYearInfo";
+import getGridMetadata from "@salesforce/apex/FlowGridController.getGridMetadata";
 
 jest.mock(
     "@salesforce/apex/FlowGridController.getGridMetadata",
@@ -121,5 +122,81 @@ describe("Studio grouping", () => {
 
         const controls = element.shadowRoot.querySelector("c-fgrid_property-controls");
         expect(controls.context.fiscalAvailable).toBe(true);
+    });
+});
+
+describe("Studio grouping options", () => {
+    const INDUSTRIES = [
+        { label: "Banking", value: "Banking" },
+        { label: "Energy", value: "Energy" }
+    ];
+
+    beforeEach(() => {
+        getPreviewRecords.mockImplementation(() =>
+            Promise.resolve([...RECORDS, { Id: "001D", Name: "Hooli", Industry: null, AnnualRevenue: 40 }])
+        );
+        getFiscalYearInfo.mockImplementation(() => Promise.resolve(null));
+    });
+
+    afterEach(() => {
+        getGridMetadata.mockImplementation(() => Promise.resolve({ objectInfo: {}, columns: [] }));
+        while (document.body.firstChild) {
+            document.body.removeChild(document.body.firstChild);
+        }
+    });
+
+    const groupLabels = (element) =>
+        datatable(element)
+            .data.filter((row) => row.fgridRowKind === "group")
+            .map((row) => row.fgridGroupLabel);
+
+    it("orders the preview's groups as Group Order says", async () => {
+        const element = build({ groupByField: "Industry", groupOrder: "Descending" });
+        await flushPromises();
+        expect(groupLabels(element)).toEqual(["Energy (2)", "Banking (1)", "- (1)"]);
+    });
+
+    it("hides the preview's blank group", async () => {
+        const element = build({ groupByField: "Industry", showBlankGroup: false });
+        await flushPromises();
+        expect(groupLabels(element)).toEqual(["Banking (1)", "Energy (2)"]);
+        expect(datatable(element).data.map((row) => row.Name)).not.toContain("Hooli");
+    });
+
+    it("draws the preview's headers without counts or a chevron, all expanded, when those are off", async () => {
+        const element = build({
+            groupByField: "Industry",
+            showGroupCounts: false,
+            allowGroupCollapse: false,
+            groupsStartCollapsed: true
+        });
+        await flushPromises();
+        expect(groupLabels(element)).toEqual(["Banking", "Energy", "-"]);
+        expect(datatable(element).data.map((row) => row.Name)).toContain("Acme");
+        expect(datatable(element).columns[0].typeAttributes.collapsible).toBe(false);
+    });
+
+    it("passes picklist values to the property controls", async () => {
+        getGridMetadata.mockImplementation(() =>
+            Promise.resolve({
+                objectInfo: { apiName: "Account" },
+                columns: [
+                    {
+                        fieldPath: "Industry",
+                        label: "Industry",
+                        dataType: "picklist",
+                        displayType: "PICKLIST",
+                        isAccessible: true,
+                        picklistOptions: INDUSTRIES
+                    }
+                ]
+            })
+        );
+        const element = build();
+        await flushPromises();
+
+        const controls = element.shadowRoot.querySelector("c-fgrid_property-controls");
+        const industry = controls.context.groupableColumns.find((option) => option.value === "Industry");
+        expect(industry).toMatchObject({ isPicklist: true, isLookup: false, picklistOptions: INDUSTRIES });
     });
 });

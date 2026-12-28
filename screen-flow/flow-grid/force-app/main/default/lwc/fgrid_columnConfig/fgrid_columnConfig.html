@@ -202,6 +202,18 @@
                                     field-level-help="Shown under this column on each group's header row and on the grand-total row."
                                     onchange={handleSelectChange}
                                 ></lightning-combobox>
+                                <template lwc:if={row.offersBlanksAsZero}>
+                                    <lightning-input
+                                        class="slds-m-top_x-small"
+                                        type="checkbox"
+                                        label="Treat Blanks as Zero"
+                                        field-level-help="Counts records with no value as zero in this column's average and count."
+                                        data-field={row.field}
+                                        data-attribute="totalBlanksAsZero"
+                                        checked={row.totalBlanksAsZero}
+                                        onchange={handleCheckboxChange}
+                                    ></lightning-input>
+                                </template>
                             </template>
                             <lightning-input
                                 class="slds-m-top_x-small"

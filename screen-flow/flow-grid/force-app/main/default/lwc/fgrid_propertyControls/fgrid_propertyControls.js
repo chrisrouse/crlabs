@@ -121,6 +121,20 @@ export default class FgridPropertyControls extends LightningElement {
         this.publish(property, String(Math.trunc(parsed)), DATA_TYPE_FOR[CONTROL.INTEGER]);
     }
 
+    /** A dual listbox reports the chosen values in order; saved as one JSON string.
+     *  An empty list is never saved: the listbox shows its required error and the
+     *  last list stays (Chris, 2026-12-28). */
+    handleOrderedValues(event) {
+        if (!event.detail.value?.length) {
+            return;
+        }
+        this.publish(
+            event.target.dataset.property,
+            JSON.stringify(event.detail.value || []),
+            DATA_TYPE_FOR[CONTROL.ORDERED_VALUES]
+        );
+    }
+
     handleSelect(event) {
         this.publish(event.target.dataset.property, event.detail.value, DATA_TYPE_FOR[CONTROL.SELECT]);
     }

@@ -186,12 +186,18 @@ function pad(number) {
  *
  * @param {unknown[]} values the column's values
  * @param {"Sum"|"Average"|"Count"|"Min"|"Max"} kind
+ * @param {{blanksAsZero?: boolean}} [options] blanksAsZero counts a blank as 0
+ *        in Average and Count (the column's Treat Blanks as Zero)
  * @returns {number} 0 when no number is left, for every kind
  * @example
  * aggregate([1, null, 3], "Average"); // => 2
  */
-export function aggregate(values, kind) {
-    const numbers = (values || []).map(toNumber).filter((number) => number !== null);
+export function aggregate(values, kind, { blanksAsZero = false } = {}) {
+    const zeroed = blanksAsZero && (kind === "Average" || kind === "Count");
+    const numbers = (values || [])
+        .map(toNumber)
+        .map((number) => (number === null && zeroed ? 0 : number))
+        .filter((number) => number !== null);
     // Nothing to total reads as zero, as a report's summary shows $0 (Chris).
     if (!numbers.length) {
         return 0;
@@ -223,18 +229,39 @@ function toNumber(value) {
  * Totals for several columns over the same rows.
  *
  * @param {object[]} rows
- * @param {{columnKey: string, path: string, kind: string}[]} totalColumns
+ * @param {{columnKey: string, path: string, kind: string, blanksAsZero?: boolean}[]} totalColumns
  * @returns {Object<string, number|null>} keyed by columnKey
  */
 export function totalsFor(rows, totalColumns) {
     const totals = {};
-    (totalColumns || []).forEach(({ columnKey, path, kind }) => {
+    (totalColumns || []).forEach(({ columnKey, path, kind, blanksAsZero }) => {
         totals[columnKey] = aggregate(
             (rows || []).map((row) => valueAt(row, path)),
-            kind
+            kind,
+            { blanksAsZero }
         );
     });
     return totals;
+}
+
+/**
+ * Reads the saved Custom Group Order: a JSON array of picklist values.
+ * Anything else, including malformed JSON, reads as no list, so the groups
+ * fall back to Ascending rather than all disappearing.
+ *
+ * @param {string|string[]|null|undefined} raw
+ * @returns {string[]|null}
+ */
+export function parseCustomOrder(raw) {
+    if (Array.isArray(raw)) {
+        return raw;
+    }
+    try {
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed.map(String) : null;
+    } catch {
+        return null;
+    }
 }
 
 /**
@@ -247,7 +274,20 @@ export function totalsFor(rows, totalColumns) {
  * @param {object[]} rows
  * @param {{path: string, kind: "picklist"|"text"|"lookup"|"checkbox"|"date",
  *          labelPath?: string, options?: {value: string, label: string}[], dateMode?: string}} spec
- * @param {{timeZone?: string, locale?: string, fiscal?: object|null}} [options] for dates
+ * Options beyond dates:
+ * - `order`: "Ascending" (the order above), "Descending" (reversed, blanks
+ *   still last) or "Custom". Custom applies to picklists only, and only with
+ *   a non-empty `customOrder`; otherwise it is Ascending, so picking Custom
+ *   never empties the grid.
+ * - `customOrder`: picklist values in the order to show. Groups not listed are
+ *   dropped with their rows; the blank group follows `hideBlank` instead.
+ * - `blankLabel` (default "-") and `hideBlank`, which drops the blank group.
+ * - `includeEmpty`: an empty group for each picklist value (each listed value
+ *   under Custom) that has no rows.
+ *
+ * @param {{timeZone?: string, locale?: string, fiscal?: object|null, order?: string,
+ *          customOrder?: string[]|null, blankLabel?: string, hideBlank?: boolean,
+ *          includeEmpty?: boolean}} [options]
  * @returns {{key: string, label: string, rows: object[]}[]}
  */
 export function groupRows(rows, spec, options = {}) {
@@ -265,8 +305,31 @@ export function groupRows(rows, spec, options = {}) {
         group.rows.push(row);
     });
 
+    const isPicklist = spec.kind === "picklist";
+    // A list naming none of this picklist's values was saved for another Group By
+    // column; it reads as no list, rather than hiding every group.
+    const namesAValue = (options.customOrder || []).some((value) => optionIndex.has(value));
+    const custom = isPicklist && options.order === "Custom" && namesAValue ? options.customOrder : null;
+    if (isPicklist && options.includeEmpty) {
+        (spec.options || []).forEach((option, index) => {
+            if (!byKey.has(option.value)) {
+                byKey.set(option.value, { key: option.value, label: option.label, rank: index, sortKey: "", rows: [] });
+            }
+        });
+    }
+    let groups = [...byKey.values()];
+    if (options.hideBlank) {
+        groups = groups.filter((group) => group.key !== BLANK_KEY);
+    }
+    if (custom) {
+        const listed = new Map(custom.map((value, index) => [String(value), index]));
+        groups = groups
+            .filter((group) => group.key === BLANK_KEY || listed.has(group.key))
+            .map((group) => (group.key === BLANK_KEY ? group : { ...group, rank: listed.get(group.key), sortKey: "" }));
+    }
+
     const isDate = spec.kind === "date";
-    return [...byKey.values()]
+    groups = groups
         .sort((a, b) => {
             if (a.rank !== b.rank) {
                 return a.rank - b.rank;
@@ -277,12 +340,22 @@ export function groupRows(rows, spec, options = {}) {
             return a.sortKey.localeCompare(b.sortKey, options.locale, { sensitivity: "base" });
         })
         .map(({ key, label, rows: groupRowsList }) => ({ key, label, rows: groupRowsList }));
+    if (options.order === "Descending") {
+        const blank = groups.filter((group) => group.key === BLANK_KEY);
+        groups = [...groups.filter((group) => group.key !== BLANK_KEY).reverse(), ...blank];
+    }
+    return groups;
 }
 
 /** Which group a row belongs to, and how that group sorts. */
 function placeOf(row, spec, options, optionIndex, optionLabel) {
     const value = valueAt(row, spec.path);
-    const blank = { key: BLANK_KEY, label: BLANK_GROUP_LABEL, rank: Number.MAX_SAFE_INTEGER, sortKey: "" };
+    const blank = {
+        key: BLANK_KEY,
+        label: options.blankLabel || BLANK_GROUP_LABEL,
+        rank: Number.MAX_SAFE_INTEGER,
+        sortKey: ""
+    };
     if (value === null || value === undefined || value === "") {
         return blank;
     }
@@ -353,11 +426,13 @@ export function isSyntheticKey(key) {
  * 2. A page is a slice of those records.
  * 3. A group's header sits above its first record on the page, so a page that
  *    starts mid-group repeats the header.
- * 4. A collapsed group's header goes on the page holding the next record after
- *    it, or on the last page if there is none.
+ * 4. A collapsed group's header, or an empty group's (Show Groups with No Records), goes
+ *    on the page holding the next record after it, or on the last page if
+ *    there is none.
  * 5. The grand total ends every page, when on and anything matched, so it
- *    is always at the bottom of what the user sees. It still covers every
- *    matched row.
+ *    is always at the bottom of what the user sees. It covers every row of
+ *    the groups shown (every matched row when ungrouped), so rows a grouping
+ *    option hides are left out, as a filter would leave them.
  * 6. Totals cover every row of the group (or every matched row), wherever it
  *    is paged and even when collapsed.
  * 7. `renderedOffset` counts every row drawn on earlier pages, so row numbers
@@ -368,9 +443,14 @@ export function isSyntheticKey(key) {
  *
  * @param {{key: string, label: string, rows: object[]}[]|null} groups from groupRows
  * @param {object[]} allRows every matched row, for the grand total
+ * `showCounts` (default true) puts "(count)" on the labels; `groupUrls` gives
+ * each header `fgridGroupUrl`, "/" + the group key, for lookup groups.
+ *
  * @param {{keyField: string, collapsed?: Set<string>, page: number, perPage: number,
- *          totalColumns?: object[], showGrandTotal?: boolean, syntheticFields?: object}} options
- * @returns {object} paginate()'s page state plus renderedOffset and pagedRecordCount
+ *          totalColumns?: object[], showGrandTotal?: boolean, syntheticFields?: object,
+ *          showCounts?: boolean, groupUrls?: boolean}} options
+ * @returns {object} paginate()'s page state plus renderedOffset, pagedRecordCount
+ *          and recordCount (the records in the groups shown)
  */
 export function layoutGroupedPage(groups, allRows, options) {
     const {
@@ -378,14 +458,21 @@ export function layoutGroupedPage(groups, allRows, options) {
         collapsed = new Set(),
         totalColumns = [],
         showGrandTotal = false,
-        syntheticFields = {}
+        syntheticFields = {},
+        showCounts = true,
+        groupUrls = false
     } = options;
+    const shownRows = groups ? groups.flatMap((group) => group.rows) : allRows || [];
+    const counted = (label, count) => (showCounts ? `${label} (${count})` : label);
     const sections = (groups ?? [{ key: null, rows: allRows || [] }]).map((group) => ({
         group,
         isCollapsed: group.key !== null && collapsed.has(group.key),
+        // No records take slots: a collapsed group, or an empty one (Show Empty
+        // Groups). Its header places by rule 4.
+        isHeaderOnly: group.key !== null && (collapsed.has(group.key) || !group.rows.length),
         hasHeader: group.key !== null
     }));
-    const count = sections.reduce((sum, section) => sum + (section.isCollapsed ? 0 : section.group.rows.length), 0);
+    const count = sections.reduce((sum, section) => sum + (section.isHeaderOnly ? 0 : section.group.rows.length), 0);
     const size = Number(options.perPage);
     const perPage = Number.isFinite(size) && size >= 1 ? size : Math.max(count, 1);
     const totalPages = Math.max(1, Math.ceil(count / perPage));
@@ -407,7 +494,9 @@ export function layoutGroupedPage(groups, allRows, options) {
             [keyField]: `${GROUP_ROW_PREFIX}${encodeURIComponent(group.key)}`,
             fgridRowKind: "group",
             fgridGroupKey: group.key,
-            fgridGroupLabel: `${group.label} (${group.rows.length})`,
+            fgridGroupLabel: counted(group.label, group.rows.length),
+            // The blank group has no record to open.
+            ...(groupUrls && group.key !== BLANK_KEY ? { fgridGroupUrl: `/${group.key}` } : {}),
             fgridGroupName: group.label,
             fgridCollapsed: isCollapsed,
             ...totalsAsFields(group.rows)
@@ -420,7 +509,7 @@ export function layoutGroupedPage(groups, allRows, options) {
         const rows = [];
         let index = 0;
         sections.forEach((section) => {
-            if (section.isCollapsed) {
+            if (section.isHeaderOnly) {
                 if ((index >= start && index < end) || (index >= count && isLast)) {
                     rows.push(header(section));
                 }
@@ -437,13 +526,13 @@ export function layoutGroupedPage(groups, allRows, options) {
             }
             index += groupRowsList.length;
         });
-        if (showGrandTotal && (allRows || []).length) {
+        if (showGrandTotal && shownRows.length) {
             rows.push(
                 synthetic({
                     [keyField]: TOTAL_ROW_KEY,
                     fgridRowKind: "total",
-                    fgridGroupLabel: `Grand Total (${allRows.length})`,
-                    ...totalsAsFields(allRows)
+                    fgridGroupLabel: counted("Grand Total", shownRows.length),
+                    ...totalsAsFields(shownRows)
                 })
             );
         }
@@ -466,6 +555,7 @@ export function layoutGroupedPage(groups, allRows, options) {
         isFirstPage: page === 1,
         isLastPage: page === totalPages,
         renderedOffset,
-        pagedRecordCount: count
+        pagedRecordCount: count,
+        recordCount: shownRows.length
     };
 }

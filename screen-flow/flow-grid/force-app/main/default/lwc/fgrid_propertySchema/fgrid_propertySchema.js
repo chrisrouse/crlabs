@@ -24,7 +24,7 @@
  */
 
 import { parseRowActions, parseHeaderActions } from "c/fgrid_gridModel";
-import { DATE_GROUPINGS } from "c/fgrid_grouping";
+import { DATE_GROUPINGS, parseCustomOrder } from "c/fgrid_grouping";
 
 /** Control types `fgrid_propertyControls` knows how to render. */
 export const CONTROL = {
@@ -51,7 +51,10 @@ export const CONTROL = {
     /** The row action list, edited by `c/fgrid_rowActionList` and stored as one
      *  JSON string. A component of its own because each action carries a flow
      *  picker, which needs Apex. */
-    ROW_ACTIONS: "rowActions"
+    ROW_ACTIONS: "rowActions",
+    /** Choose and order values from a list, on a dual listbox; saved as a JSON
+     *  array string. Unset reads as every option, in option order. */
+    ORDERED_VALUES: "orderedValues"
 };
 
 /** Flow `valueDataType` each control type writes. */
@@ -71,7 +74,8 @@ export const DATA_TYPE_FOR = {
     [CONTROL.INTEGER]: "Number",
     // A CSS length is composed into a string before it is published.
     [CONTROL.DIMENSION]: "String",
-    [CONTROL.ROW_ACTIONS]: "String"
+    [CONTROL.ROW_ACTIONS]: "String",
+    [CONTROL.ORDERED_VALUES]: "String"
     // TEXT and NUMBER take their data type from the picker's event, because the
     // admin may supply either a literal or a Flow reference.
 };
@@ -234,7 +238,12 @@ export const DEFAULTS = {
     rowActionFlowModalHeader: "Edit Record",
     rowActionFlowModalSize: "Medium",
     headerActionsVisibleCount: 3,
-    showGrandTotal: true
+    showGrandTotal: true,
+    groupOrder: "Ascending",
+    blankGroupLabel: "-",
+    showGroupCounts: true,
+    allowGroupCollapse: true,
+    showBlankGroup: true
 };
 
 /**
@@ -256,6 +265,13 @@ export const VISIBILITY = {
     /** The Group By column is a date. Reads the Studio's context, which knows column types. */
     groupedByDate: (v, context) =>
         (context?.groupableColumns || []).some((column) => column.value === v.groupByField && column.isDate),
+    groupedByPicklist: (v, context) => Boolean(groupColumnOf(v, context)?.isPicklist),
+    groupedByLookup: (v, context) => Boolean(groupColumnOf(v, context)?.isLookup),
+    customGroupOrder: (v, context) => v.groupOrder === "Custom" && VISIBILITY.groupedByPicklist(v, context),
+    /** Grouped, with the no-value group shown: its label means nothing without it. */
+    blankGroupShown: (v) => VISIBILITY.grouped(v) && v.showBlankGroup !== false,
+    /** Grouped, with the chevron on: Start Groups Collapsed means nothing without it. */
+    collapsible: (v) => VISIBILITY.grouped(v) && v.allowGroupCollapse !== false,
     // parseRowActions drops unknown types, so an action left over from the
     // removed Standard action does not show sub-options.
     hasRowAction: (v) => parseRowActions(v.rowActions).length > 0,
@@ -302,8 +318,20 @@ export const OPTIONS = {
         DATE_GROUPINGS.filter((option) => !option.fiscal || context?.fiscalAvailable).map(({ label, value }) => ({
             label,
             value
-        }))
+        })),
+    /** Custom needs the values a picklist lists, so only a picklist offers it. */
+    groupOrders: (v, context) => [
+        { label: "Ascending", value: "Ascending" },
+        { label: "Descending", value: "Descending" },
+        ...(VISIBILITY.groupedByPicklist(v, context) ? [{ label: "Custom", value: "Custom" }] : [])
+    ],
+    groupPicklistValues: (v, context) => groupColumnOf(v, context)?.picklistOptions || []
 };
+
+/** The Studio context's entry for the Group By column, if it is one. */
+function groupColumnOf(v, context) {
+    return (context?.groupableColumns || []).find((column) => column.value === v.groupByField);
+}
 
 export const SECTIONS = [
     {
@@ -555,11 +583,69 @@ export const SECTIONS = [
                 help: "The same choices as a report's Group Dates By. Day when not set."
             },
             {
+                property: "groupOrder",
+                type: CONTROL.SELECT,
+                label: "Group Order",
+                optionsFrom: "groupOrders",
+                when: ["grouped"],
+                help: "Custom lets you choose the order and hide values. Available for picklist columns."
+            },
+            {
+                property: "groupCustomOrder",
+                type: CONTROL.ORDERED_VALUES,
+                label: "Custom Group Order",
+                optionsFrom: "groupPicklistValues",
+                when: ["customGroupOrder"],
+                help: "Groups show in this order. A value moved to Hidden leaves its records out."
+            },
+            {
+                property: "showBlankGroup",
+                type: CONTROL.CHECKBOX,
+                label: "Show Records with No Group Value",
+                when: ["grouped"],
+                help: "Turn off to leave out records with nothing in the Group By column, as a filter would."
+            },
+            {
+                property: "blankGroupLabel",
+                type: CONTROL.TEXT,
+                label: "Label for No Group Value",
+                when: ["blankGroupShown"],
+                help: "The header of the group of records with no value."
+            },
+            {
+                property: "showGroupCounts",
+                type: CONTROL.CHECKBOX,
+                label: "Show Group Counts",
+                when: ["grouped"],
+                help: "Shows each group's record count in its header."
+            },
+            {
+                property: "allowGroupCollapse",
+                type: CONTROL.CHECKBOX,
+                label: "Allow Collapsing",
+                when: ["grouped"],
+                help: "Shows the chevron that collapses and expands a group."
+            },
+            {
                 property: "groupsStartCollapsed",
                 type: CONTROL.CHECKBOX,
                 label: "Start Groups Collapsed",
-                when: ["grouped"],
+                when: ["collapsible"],
                 help: "Every group opens collapsed, showing only its header row and totals."
+            },
+            {
+                property: "showEmptyGroups",
+                type: CONTROL.CHECKBOX,
+                label: "Show Groups with No Records",
+                when: ["groupedByPicklist"],
+                help: "Adds a header for every picklist value, even ones with no records."
+            },
+            {
+                property: "linkGroupHeaders",
+                type: CONTROL.CHECKBOX,
+                label: "Link Lookup Headers",
+                when: ["groupedByLookup"],
+                help: "Links each group's header to its record."
             },
             {
                 property: "showGrandTotal",
@@ -869,6 +955,18 @@ export function resolveSection(section, values, context = {}) {
             isResource: control.type === CONTROL.RESOURCE,
             isField: control.type === CONTROL.FIELD,
             isFields: control.type === CONTROL.FIELDS,
-            isRowActions: control.type === CONTROL.ROW_ACTIONS
-        }));
+            isRowActions: control.type === CONTROL.ROW_ACTIONS,
+            isOrderedValues: control.type === CONTROL.ORDERED_VALUES
+        }))
+        .map((control) => {
+            if (!control.isOrderedValues) {
+                return control;
+            }
+            // Unset, or saved for another picklist, reads as every option in option
+            // order, as the grid reads it.
+            const known = control.options.map((option) => option.value);
+            const saved = parseCustomOrder(control.value);
+            const orderedValues = saved?.some((value) => known.includes(value)) ? saved : known;
+            return { ...control, orderedValues };
+        });
 }

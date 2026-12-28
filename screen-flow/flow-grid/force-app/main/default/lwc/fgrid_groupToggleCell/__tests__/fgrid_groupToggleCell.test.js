@@ -66,4 +66,24 @@ describe("c-fgrid_group-toggle-cell", () => {
         expect(element.shadowRoot.textContent.trim()).toBe("");
         expect(element.shadowRoot.querySelector("lightning-button-icon")).toBeNull();
     });
+
+    it("links the label when given a url", () => {
+        const element = mount({
+            rowKind: "group",
+            label: "Acme (2)",
+            groupName: "Acme",
+            url: "/001A",
+            target: "_blank"
+        });
+        const link = element.shadowRoot.querySelector('a[href="/001A"]');
+        expect(link.textContent).toContain("Acme (2)");
+        expect(link.target).toBe("_blank");
+        expect(link.rel).toBe("noopener noreferrer");
+    });
+
+    it("shows no chevron when collapsing is off", () => {
+        const element = mount({ rowKind: "group", label: "Acme (2)", groupName: "Acme", collapsible: false });
+        expect(element.shadowRoot.querySelector("lightning-button-icon")).toBeNull();
+        expect(element.shadowRoot.textContent).toContain("Acme (2)");
+    });
 });

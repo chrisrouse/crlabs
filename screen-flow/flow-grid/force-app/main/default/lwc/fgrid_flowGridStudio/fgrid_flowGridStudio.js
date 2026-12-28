@@ -68,7 +68,7 @@ import {
     syntheticRowFields,
     dataRowClassFields
 } from "c/fgrid_gridModel";
-import { DATE_GROUPINGS, groupRows, isSyntheticKey, layoutGroupedPage } from "c/fgrid_grouping";
+import { DATE_GROUPINGS, groupRows, isSyntheticKey, layoutGroupedPage, parseCustomOrder } from "c/fgrid_grouping";
 import getFiscalYearInfo from "@salesforce/apex/FlowGridController.getFiscalYearInfo";
 import USER_TIME_ZONE from "@salesforce/i18n/timeZone";
 import USER_LOCALE from "@salesforce/i18n/locale";
@@ -704,7 +704,10 @@ export default class FgridFlowGridStudio extends LightningModal {
             buttonIconPosition: this.values?.rowActionButtonIconPosition,
             buttonVariant: this.values?.rowActionButtonVariant
         });
-        return withGrouping(withActions, this.columnConfigObject, { active: this.wantsGrouping(columns) });
+        return withGrouping(withActions, this.columnConfigObject, {
+            active: this.wantsGrouping(columns),
+            collapsible: this.values?.allowGroupCollapse !== false
+        });
     }
 
     /** The runtime's test for the group column: a usable Group By column, or a
@@ -730,7 +733,10 @@ export default class FgridFlowGridStudio extends LightningModal {
             .map(({ column, spec }) => ({
                 label: column.label,
                 value: column.fgridField,
-                isDate: spec.kind === "date"
+                isDate: spec.kind === "date",
+                isPicklist: spec.kind === "picklist",
+                isLookup: spec.kind === "lookup",
+                picklistOptions: spec.kind === "picklist" ? spec.options : []
             }));
         return { groupableColumns, fiscalAvailable: Boolean(this._fiscalYear) };
     }
@@ -760,16 +766,31 @@ export default class FgridFlowGridStudio extends LightningModal {
         if (!spec && !totalColumns.length) {
             return rows;
         }
+        const values = this.values || {};
+        // The runtime's options, so the preview groups as the grid will.
         const groups = spec
-            ? groupRows(rows, spec, { timeZone: USER_TIME_ZONE, locale: USER_LOCALE, fiscal: this._fiscalYear })
+            ? groupRows(rows, spec, {
+                  timeZone: USER_TIME_ZONE,
+                  locale: USER_LOCALE,
+                  fiscal: this._fiscalYear,
+                  order: values.groupOrder,
+                  customOrder: parseCustomOrder(values.groupCustomOrder),
+                  blankLabel: values.blankGroupLabel,
+                  hideBlank: values.showBlankGroup === false,
+                  includeEmpty: Boolean(values.showEmptyGroups)
+              })
             : null;
+        const startCollapsed = values.groupsStartCollapsed && values.allowGroupCollapse !== false;
         const state = layoutGroupedPage(groups, rows, {
             keyField: this.previewKeyField,
-            collapsed: new Set(this.values?.groupsStartCollapsed ? (groups || []).map((group) => group.key) : []),
+            collapsed: new Set(startCollapsed ? (groups || []).map((group) => group.key) : []),
             page: 1,
             perPage: Math.max(rows.length, 1),
             totalColumns,
-            showGrandTotal: this.values?.showGrandTotal !== false,
+            showGrandTotal: values.showGrandTotal !== false,
+            showCounts: values.showGroupCounts !== false,
+            // Preview links stay inert, so lookup headers are never linked here.
+            groupUrls: false,
             syntheticFields: syntheticRowFields(columns)
         });
         const dataFields = dataRowClassFields(columns);
