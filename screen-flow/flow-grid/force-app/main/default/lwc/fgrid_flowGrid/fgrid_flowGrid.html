@@ -63,6 +63,47 @@
                             </template>
                         </div>
                     </template>
+                    <!-- Header actions act on the ticked rows, so they sit with the
+                         search rather than with the title. -->
+                    <template lwc:if={hasHeaderActions}>
+                        <!-- The record page's action ribbon: one joined group of
+                             neutral buttons, the menu as its last segment. -->
+                        <ul class="slds-button-group-list grid__header-actions">
+                            <template for:each={headerButtons} for:item="action">
+                                <li key={action.name}>
+                                    <lightning-button
+                                        class="grid__header-action"
+                                        label={action.label}
+                                        icon-name={action.iconName}
+                                        title={action.title}
+                                        disabled={action.disabled}
+                                        data-action={action.name}
+                                        onclick={handleHeaderActionClick}
+                                    ></lightning-button>
+                                </li>
+                            </template>
+                            <template lwc:if={hasHeaderOverflow}>
+                                <li class="slds-dropdown-trigger slds-dropdown-trigger_click slds-button_last">
+                                    <lightning-button-menu
+                                        class="grid__header-more"
+                                        variant="border-filled"
+                                        alternative-text="More Actions"
+                                        menu-alignment="right"
+                                        onselect={handleHeaderMenuSelect}
+                                    >
+                                        <template for:each={headerOverflow} for:item="action">
+                                            <lightning-menu-item
+                                                key={action.name}
+                                                value={action.name}
+                                                label={action.label}
+                                                disabled={action.disabled}
+                                            ></lightning-menu-item>
+                                        </template>
+                                    </lightning-button-menu>
+                                </li>
+                            </template>
+                        </ul>
+                    </template>
                 </div>
             </div>
         </template>

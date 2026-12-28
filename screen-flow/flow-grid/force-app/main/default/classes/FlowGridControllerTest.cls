@@ -161,6 +161,26 @@ private class FlowGridControllerTest {
     }
 
     @IsTest
+    static void runFlowForRecordsTranslatesAFailureIntoAnAuraException() {
+        Boolean threw = false;
+        try {
+            FlowGridController.runFlowForRecords(
+                'No_Such_Flow_Anywhere',
+                'Account',
+                '[]',
+                'records',
+                'recordIds',
+                new List<String>()
+            );
+        } catch (Exception error) {
+            threw = true;
+            Assert.isInstanceOfType(error, AuraHandledException.class, 'Aura callers need an AuraHandledException');
+        }
+
+        Assert.isTrue(threw, 'An unknown flow should not fail silently');
+    }
+
+    @IsTest
     static void getFlowsTranslatesAQueryFailureForAUserWhoCannotReadFlows() {
         // FlowDefinitionView throws System.QueryException for a user without access to
         // it, which is what makes this catch worth having — the editor shows a reason
@@ -228,5 +248,15 @@ private class FlowGridControllerTest {
         );
         insert restricted;
         return restricted;
+    }
+
+    @IsTest
+    static void getRecordNamesDelegatesToTheRecordService() {
+        Account account = new Account(Name = 'Controller Name Lookup');
+        insert account;
+
+        Map<String, String> names = FlowGridController.getRecordNames(new List<String>{ account.Id });
+
+        Assert.areEqual('Controller Name Lookup', names.get(account.Id), 'The name comes back by Id');
     }
 }

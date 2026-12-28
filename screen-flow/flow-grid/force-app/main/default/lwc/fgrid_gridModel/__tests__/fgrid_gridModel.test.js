@@ -1,5 +1,10 @@
 import {
     buildColumns,
+    parseHeaderActions,
+    headerActionState,
+    splitHeaderActions,
+    HEADER_ACTION_DEFAULT_LABELS,
+    flowOutcomeMessage,
     plainTextOf,
     buildSampleRows,
     inferType,
@@ -2509,5 +2514,129 @@ describe("image columns", () => {
         expect(row.Logo__c__fgridImageUrl).toBe("/resource/Logo");
         expect(row.Logo__c__fgridImageAlt).toBe("Acme");
         expect(columns[0].fgridTextField).toBe("Logo__c__fgridImageUrl");
+    });
+});
+
+describe("flowOutcomeMessage", () => {
+    it("uses Salesforce's own wording for success and error, whatever the count", () => {
+        expect(flowOutcomeMessage("success")).toBe("Your changes are saved.");
+        expect(flowOutcomeMessage("success", { count: 4 })).toBe("Your changes are saved.");
+        expect(flowOutcomeMessage("error")).toBe("Your changes couldn't be saved.");
+        expect(flowOutcomeMessage("error", { count: 4 })).toBe("Your changes couldn't be saved.");
+    });
+
+    it("names the object and record for one deletion", () => {
+        expect(
+            flowOutcomeMessage("deleted", { count: 1, objectLabel: "Account", recordName: "Schroeder and Sons" })
+        ).toBe('Account "Schroeder and Sons" was deleted.');
+    });
+
+    it("counts several deletions with the plural label", () => {
+        expect(flowOutcomeMessage("deleted", { count: 3, pluralLabel: "Accounts" })).toBe("3 Accounts were deleted.");
+    });
+
+    it("falls back to plain wording without a label or name", () => {
+        expect(flowOutcomeMessage("deleted")).toBe("The record was deleted.");
+        expect(flowOutcomeMessage("deleted", { count: 1, objectLabel: "Account" })).toBe("The record was deleted.");
+        expect(flowOutcomeMessage("deleted", { count: 2 })).toBe("2 records were deleted.");
+    });
+});
+
+describe("parseHeaderActions", () => {
+    it("fills labels and names from the header types and drops row-only ones", () => {
+        const parsed = parseHeaderActions(
+            JSON.stringify([{ type: "Flow" }, { type: "RemoveSelected" }, { type: "Remove" }, { type: "Next" }])
+        );
+        expect(parsed.map((action) => action.label)).toEqual(["Run Flow", "Remove Selected", "Next"]);
+        expect(parsed.map((action) => action.name)).toEqual(["run_flow", "remove_selected", "next"]);
+        expect(HEADER_ACTION_DEFAULT_LABELS).toEqual({
+            Flow: "Run Flow",
+            Next: "Next",
+            RemoveSelected: "Remove Selected"
+        });
+    });
+
+    it("keeps names unique and tolerates bad input", () => {
+        expect(parseHeaderActions([{ type: "Next" }, { type: "Next" }]).map((a) => a.name)).toEqual(["next", "next_2"]);
+        expect(parseHeaderActions("{not json")).toEqual([]);
+        expect(parseHeaderActions(null)).toEqual([]);
+    });
+});
+
+describe("headerActionState", () => {
+    const flow = (record, id) => ({
+        type: "Flow",
+        flowRecordVariable: record === undefined ? undefined : "rec",
+        flowRecordIsCollection: record,
+        flowIdVariable: id === undefined ? undefined : "ids",
+        flowIdIsCollection: id
+    });
+    const state = (action, count) => headerActionState(action, count);
+    const ONE = { disabled: true, reason: "Select one row." };
+    const ANY = { disabled: true, reason: "Select at least one row." };
+    const OK = { disabled: false, reason: null };
+
+    it("needs at least one ticked row to remove", () => {
+        expect(state({ type: "RemoveSelected" }, 0)).toEqual(ANY);
+        expect(state({ type: "RemoveSelected" }, 3)).toEqual(OK);
+    });
+
+    it("takes any number of rows when a mapped variable is a collection", () => {
+        expect(state(flow(true), 0)).toEqual(ANY);
+        expect(state(flow(true), 1)).toEqual(OK);
+        expect(state(flow(true), 2)).toEqual(OK);
+        expect(state(flow(false, true), 2)).toEqual(OK);
+    });
+
+    it("takes exactly one row when every mapped variable is single", () => {
+        expect(state(flow(false), 0)).toEqual(ONE);
+        expect(state(flow(false), 1)).toEqual(OK);
+        expect(state(flow(false), 2)).toEqual(ONE);
+        expect(state(flow(false, false), 2)).toEqual(ONE);
+        expect(state(flow(undefined, false), 2)).toEqual(ONE);
+    });
+
+    it("still needs a row for a flow with nothing mapped", () => {
+        expect(state(flow(), 0)).toEqual(ANY);
+        expect(state(flow(), 2)).toEqual(OK);
+    });
+
+    it("requires selected rows for Next unless that is turned off", () => {
+        expect(state({ type: "Next" }, 0)).toEqual(ANY);
+        expect(state({ type: "Next" }, 1)).toEqual(OK);
+        expect(state({ type: "Next", requiresSelection: false }, 0)).toEqual(OK);
+    });
+});
+
+describe("splitHeaderActions", () => {
+    const list = ["a", "b", "c", "d", "e"].map((name) => ({ name }));
+    const names = ({ buttons, overflow }) => [buttons.map((a) => a.name), overflow.map((a) => a.name)];
+
+    it("shows the visible count as buttons and the rest in the menu", () => {
+        expect(names(splitHeaderActions(list, 3))).toEqual([
+            ["a", "b", "c"],
+            ["d", "e"]
+        ]);
+        expect(names(splitHeaderActions(list, 0))).toEqual([[], ["a", "b", "c", "d", "e"]]);
+        expect(names(splitHeaderActions(list, 9))).toEqual([["a", "b", "c", "d", "e"], []]);
+    });
+
+    it("treats a blank or non-numeric count as three", () => {
+        expect(names(splitHeaderActions(list, ""))).toEqual([
+            ["a", "b", "c"],
+            ["d", "e"]
+        ]);
+        expect(names(splitHeaderActions(list, undefined))).toEqual([
+            ["a", "b", "c"],
+            ["d", "e"]
+        ]);
+        expect(names(splitHeaderActions(list, "two"))).toEqual([
+            ["a", "b", "c"],
+            ["d", "e"]
+        ]);
+        expect(names(splitHeaderActions(list, "2"))).toEqual([
+            ["a", "b"],
+            ["c", "d", "e"]
+        ]);
     });
 });

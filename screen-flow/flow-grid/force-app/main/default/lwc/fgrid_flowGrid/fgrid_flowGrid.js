@@ -31,7 +31,9 @@ import ToastContainer from "lightning/toastContainer";
 import FgridFlowActionModal from "c/fgrid_flowActionModal";
 import getGridMetadata from "@salesforce/apex/FlowGridController.getGridMetadata";
 import runFlow from "@salesforce/apex/FlowGridController.runFlow";
+import runFlowForRecords from "@salesforce/apex/FlowGridController.runFlowForRecords";
 import getRecordsByIds from "@salesforce/apex/FlowGridController.getRecordsByIds";
+import getRecordNames from "@salesforce/apex/FlowGridController.getRecordNames";
 import getFlowVariables from "@salesforce/apex/FlowGridController.getFlowVariables";
 import { loadStyle } from "lightning/platformResourceLoader";
 import FGRID_FORMAT_STYLES from "@salesforce/resourceUrl/fgridFormatStyles";
@@ -45,6 +47,9 @@ import {
     paginate,
     withRowActionColumn,
     parseRowActions,
+    parseHeaderActions,
+    headerActionState,
+    splitHeaderActions,
     parseFieldList,
     parseColumnConfig,
     joinMultiPicklist,
@@ -56,6 +61,7 @@ import {
     PICKLIST_SELECTED_SUFFIX,
     MASTER_RECORD_TYPE_ID,
     ROW_ACTION_NAME,
+    flowOutcomeMessage,
     visibleColumns
 } from "c/fgrid_gridModel";
 import { colorSlotsFor, colorVarsFor } from "c/fgrid_formatRules";
@@ -171,7 +177,31 @@ export default class FgridFlowGrid extends LightningElement {
     @api objectApiName;
     @api keyField = "Id";
     @api isUserDefinedObject = false;
-    @api recordsJson;
+    /**
+     * A user-defined grid's rows, as JSON. Treated like Records: a genuine change
+     * -- compared by the rows, not the text -- discards unsaved edits and sends
+     * Remaining Records again.
+     */
+    @api
+    get recordsJson() {
+        return this._recordsJson;
+    }
+    set recordsJson(value) {
+        this._recordsJson = value;
+        const signature = recordSignature(parseRecordJson(value), this.signatureFields);
+        const changed = this._recordsJsonSignature !== null && this._recordsJsonSignature !== signature;
+        this._recordsJsonSignature = signature;
+        if (changed && this.isUserDefinedObject) {
+            this.discardUnsavedEdits();
+            this.resetVisibleRows();
+            if (this._publishedOnLoad) {
+                this.publishRemoval();
+            }
+            this.applyPreSelection();
+        }
+    }
+    _recordsJson;
+    _recordsJsonSignature = null;
     /* No accessor needed, unlike preSelectedRecords: this is not user-mutable, so
        there is no local selection for an incoming value to fight over. The getter
        below simply reads whatever the Flow currently supplies. */
@@ -257,6 +287,18 @@ export default class FgridFlowGrid extends LightningElement {
      * first; Menu shows them all.
      */
     @api rowActions;
+    /** Header actions on the ticked rows, as a JSON list set by the property editor. */
+    @api
+    get headerActions() {
+        return this._headerActions;
+    }
+    set headerActions(value) {
+        this._headerActions = value;
+        this.loadHeaderVariables();
+    }
+    _headerActions;
+    /** How many header actions show as buttons; the rest go in a menu. */
+    @api headerActionsVisibleCount = 3;
     @api rowActionDisplay = "Icon";
     @api rowActionPosition = "Left";
     /** Where Icon and Menu, or Button and Menu, put the menu. Blank follows rowActionPosition. */
@@ -283,42 +325,17 @@ export default class FgridFlowGrid extends LightningElement {
      */
     @api rowActionFlowPreventClose = false;
 
-    /* ----- Row-action outcome messages -----
+    /* ----- Outcome messages -----
      *
-     * The wording a SITE VISITOR reads, so it is the admin's to set. The defaults
-     * these replace -- "Flow action completed", "Row action failed" -- described
-     * our internals to someone who has no idea a flow was involved.
+     * Fixed, in Salesforce's own wording (see `flowOutcomeMessage`), rather than
+     * three admin properties. Every reason the grid authors itself reports as the
+     * error wording; only the flow's own fault text still gets a detail line, on
+     * the row, because that is the one message we cannot write better.
      *
-     * Each is the WHOLE toast, and the error one is also the row error's title, so
-     * a failure reads the same however it surfaces. Every reason the grid authors
-     * itself is folded into it; only the flow's own fault text still gets a detail
-     * line, on the row, because that is the one message we cannot write better.
-     *
-     * BLANK SUPPRESSES the toast, including the error one. Defensible because a
-     * failure still marks the row, so silence here is not silence everywhere.
-     *
-     * Declared as `type="String"` and rendered through the kit's value input, so
-     * each one accepts a Flow resource -- a text template, formula or variable --
-     * as well as a literal.
-     *
-     * PLAIN TEXT ONLY. A template in rich-text mode shows its markup as literal
-     * `<p><strong>` characters. Supplying `labelLinks` is what the docs describe as
-     * switching on `lightning-formatted-rich-text`, and it was tried both empty and
-     * with a real link in the template; neither rendered the markup. Treat rich
-     * text as unsupported rather than as something a future tweak will unlock.
-     *
-     * Merge fields in a text template work fine, because Flow resolves them before
-     * the value reaches this component -- which is the point of keeping these
-     * resource-capable.
-     *
-     * Each message goes in `label`, and this is REQUIRED rather than stylistic:
-     * on small screens and in the mobile app the toast drops its icon and its
-     * `message`, keeping only `label`. Putting the admin's wording in `message`
-     * would show mobile users nothing at all.
+     * Each message goes in the toast's `label`, and this is REQUIRED rather than
+     * stylistic: on small screens and in the mobile app the toast drops its icon
+     * and its `message`, keeping only `label`.
      */
-    @api rowActionFlowSuccessMessage = "The record was successfully updated.";
-    @api rowActionFlowErrorMessage = "There was an error updating this record.";
-    @api rowActionFlowDeleteMessage = "The selected record was deleted.";
 
     // ----- Links and formatting -----
     @api hideNameFieldLink = false;
@@ -418,6 +435,8 @@ export default class FgridFlowGrid extends LightningElement {
      * that no longer exists.
      */
     _undoableRemovedKeys = [];
+    /** Rows taken out by each removal, newest last, so Undo puts back a whole batch. */
+    _removalBatchSizes = [];
     /**
      * Unsaved edits of removed rows, by key, set aside so the Save bar never
      * holds an edit to a row that is not in the grid. Undo puts them back.
@@ -451,7 +470,7 @@ export default class FgridFlowGrid extends LightningElement {
      *
      * A FLAG, not the message it used to be. Every reason the grid itself can give
      * -- no flow configured, the record is gone, the flow did not complete, it
-     * returned a record with no key -- now reports as `rowActionFlowErrorMessage`,
+     * returned a record with no key -- now reports as Salesforce's fixed error wording,
      * because all four were developer sentences shown to whoever is using the
      * table. They made a failure look worse without telling that person anything
      * they could act on.
@@ -464,28 +483,31 @@ export default class FgridFlowGrid extends LightningElement {
      * Only the autolaunched path sets it, and only from the flow's OWN fault text
      * as Apex surfaces it. That is the single message the grid does not author and
      * cannot improve on -- it says what actually went wrong inside the flow. Every
-     * message we write ourselves is now folded into the configured wording instead.
+     * message we write ourselves is now folded into the fixed error wording instead.
      */
     _flowErrorDetail = null;
 
     /**
-     * True when the row action deleted its record rather than updating it.
+     * How many records the action deleted rather than updated.
      *
-     * Selects `rowActionFlowDeleteMessage` over `rowActionFlowSuccessMessage`, and
+     * Selects the deleted wording over the success wording, and
      * kept apart from `_flowFailed` deliberately. That flag covers four genuine
      * failures -- no flow configured, the flow did not run, it did not complete, it
-     * returned a record with no key -- and puts `rowActionFlowErrorMessage` on the
+     * returned a record with no key -- and puts the error wording on the
      * row as an error. None of that is true of a
      * record the action deleted on purpose: the action finished, and it did exactly
      * what it was asked to.
      *
      * Announced rather than passed over, because a row disappearing is easy to miss
      * -- especially for anyone who cannot see the row count change.
-     *
-     * A FLAG, not the text it used to hold. The wording now belongs to the admin,
-     * so the decision recorded here is "which message", not "what it says".
      */
-    _flowDeletedRecord = false;
+    _flowDeletedCount = 0;
+    /** The last record a flow deleted, for naming it in the message. */
+    _lastDeletedRecord = null;
+    /** The header action being run; null while a row action is. */
+    _activeHeaderAction = null;
+    /** A header action's flow is open or running. */
+    _headerBusy = false;
     _flowVariables = [];
     /** The flow `_flowVariables` describes. See flowVariables. */
     _flowVariablesFor = null;
@@ -630,10 +652,46 @@ export default class FgridFlowGrid extends LightningElement {
      * This also covers a variable being edited out of a flow after the row action
      * was configured.
      */
-    @wire(getFlowVariables, { flowApiName: "$rowActionFlowApiName" })
+    @wire(getFlowVariables, { flowApiName: "$rowFlowApiName" })
     wiredFlowVariables({ data }) {
         this._flowVariables = data || [];
-        this._flowVariablesFor = this.rowActionFlowApiName;
+        this._flowVariablesFor = this.rowFlowApiName;
+    }
+
+    /**
+     * The row action's flow, for the wire above. Header actions never steer it:
+     * they look their variables up themselves, so switching between the two
+     * cannot file one flow's list under the other.
+     */
+    get rowFlowApiName() {
+        const items = this.rowActionItems;
+        const action = items.find((item) => item.name === this._activeActionName) || items[0];
+        return action?.flowApiName || null;
+    }
+
+    /** Each header flow's declared variables, by flow API name, once looked up. */
+    _headerVariables = {};
+
+    /** Looks up the variables of every header flow not looked up yet. */
+    loadHeaderVariables() {
+        parseHeaderActions(this._headerActions)
+            .filter((action) => action.type === "Flow" && action.flowApiName)
+            .forEach((action) => this.headerVariablesFor(action.flowApiName));
+    }
+
+    /** One header flow's declared variables; [] when the lookup fails or gives nothing. */
+    async headerVariablesFor(flowApiName) {
+        if (this._headerVariables[flowApiName]) {
+            return this._headerVariables[flowApiName];
+        }
+        let list = [];
+        try {
+            list = (await getFlowVariables({ flowApiName })) || [];
+        } catch {
+            list = [];
+        }
+        this._headerVariables = { ...this._headerVariables, [flowApiName]: list };
+        return list;
     }
 
     /* ----- the action being run -----
@@ -646,6 +704,9 @@ export default class FgridFlowGrid extends LightningElement {
     }
 
     get activeRowAction() {
+        if (this._activeHeaderAction) {
+            return this._activeHeaderAction;
+        }
         const items = this.rowActionItems;
         return items.find((item) => item.name === this._activeActionName) || items[0] || null;
     }
@@ -684,6 +745,9 @@ export default class FgridFlowGrid extends LightningElement {
      * treated as not loaded yet, they are sent as configured.
      */
     get flowVariables() {
+        if (this._activeHeaderAction) {
+            return this._headerVariables[this.rowActionFlowApiName] || [];
+        }
         return this._flowVariablesFor === this.rowActionFlowApiName ? this._flowVariables : [];
     }
 
@@ -1059,13 +1123,21 @@ export default class FgridFlowGrid extends LightningElement {
                 // Rows carry per-row option lists once picklists are narrowed, so the
                 // arriving payloads have to invalidate them.
                 this._picklistValues,
+                // Names the grid looked up for lookup columns.
+                this._lookupNames,
                 // And so does an unsaved change to a controlling field — but only
                 // where a dependent picklist exists to care. Otherwise every draft
                 // would rebuild every row for nothing.
                 this.hasDependentPicklistColumns ? this._draftValues : null
             ],
             () => {
-                const rows = buildRows(this.remainingRecords, this.columns, this.keyField, this.picklistContext);
+                const rows = buildRows(
+                    this.remainingRecords,
+                    this.columns,
+                    this.keyField,
+                    this.picklistContext,
+                    this._lookupNames
+                );
                 const cap = Number(this.maxNumberOfRows);
                 return Number.isFinite(cap) && cap > 0 ? rows.slice(0, cap) : rows;
             }
@@ -1384,7 +1456,111 @@ export default class FgridFlowGrid extends LightningElement {
      * all be met and the button still never rendered.
      */
     get showToolbar() {
-        return Boolean(this.showHeader) || Boolean(this.showSearchBar);
+        return Boolean(this.showHeader) || Boolean(this.showSearchBar) || this.hasHeaderActions;
+    }
+
+    /* ----- header actions ----- */
+
+    get headerActionItems() {
+        return this.memoized("headerActionItems", [this.headerActions], () => parseHeaderActions(this.headerActions));
+    }
+
+    get hasHeaderActions() {
+        return this.headerActionItems.length > 0;
+    }
+
+    /** The ticked rows, removed ones excluded -- including any search, filters or paging hide. */
+    get selectedRemainingRecords() {
+        const keys = new Set(this._selectedKeys.map(String));
+        return this.remainingRecords.filter((record) => keys.has(String(record?.[this.keyField])));
+    }
+
+    /** Each header action with its button state for the current selection. */
+    get headerActionStates() {
+        const count = this.selectedRemainingRecords.length;
+        const busy = this._headerBusy || this._isRunningFlow;
+        return this.headerActionItems.map((action) => {
+            // A user-defined grid sends its rows to a Text variable as one JSON
+            // array, so even a single variable takes them all.
+            const effective = this.withDeclaredKinds(action);
+            const state = headerActionState(effective, count);
+            return {
+                action,
+                name: action.name,
+                label: action.label,
+                iconName: action.iconName || undefined,
+                disabled: busy || state.disabled,
+                title: state.reason || action.label
+            };
+        });
+    }
+
+    /**
+     * The action with its collection flags taken from the flow's declared
+     * variables once they are known -- the editor's stored flags can be stale.
+     */
+    withDeclaredKinds(action) {
+        const declared = this._headerVariables[action.flowApiName] || [];
+        const kind = (name, stored) => {
+            const variable = declared.find((candidate) => candidate?.apiName === name);
+            return variable ? Boolean(variable.isCollection) : Boolean(stored);
+        };
+        return {
+            ...action,
+            // A user-defined grid sends its rows to a Text variable as one JSON
+            // array, so even a single variable takes them all.
+            flowRecordIsCollection:
+                (this.isUserDefinedObject && Boolean(action.flowRecordVariable)) ||
+                kind(action.flowRecordVariable, action.flowRecordIsCollection),
+            flowIdIsCollection: kind(action.flowIdVariable, action.flowIdIsCollection)
+        };
+    }
+
+    get headerActionGroups() {
+        return splitHeaderActions(this.headerActionStates, this.headerActionsVisibleCount);
+    }
+
+    get headerButtons() {
+        return this.headerActionGroups.buttons;
+    }
+
+    get headerOverflow() {
+        return this.headerActionGroups.overflow;
+    }
+
+    get hasHeaderOverflow() {
+        return this.headerOverflow.length > 0;
+    }
+
+    handleHeaderActionClick(event) {
+        this.runHeaderAction(event.currentTarget.dataset.action);
+    }
+
+    handleHeaderMenuSelect(event) {
+        this.runHeaderAction(event.detail.value);
+    }
+
+    /** Runs a header action on the ticked rows, if its button is enabled. */
+    runHeaderAction(name) {
+        const state = this.headerActionStates.find((candidate) => candidate.name === name);
+        if (!state || state.disabled) {
+            return;
+        }
+        const records = this.selectedRemainingRecords;
+        this._activeHeaderAction = state.action;
+        this.publish("outputClickedActionName", state.action.name);
+
+        if (state.action.type === "Next") {
+            this._activeHeaderAction = null;
+            this.navigateFromRow();
+            return;
+        }
+        if (state.action.type === "RemoveSelected") {
+            this._activeHeaderAction = null;
+            this.removeRows(records.map((record) => record[this.keyField]));
+            return;
+        }
+        this.openHeaderFlow(records);
     }
 
     /* ----- header ----- */
@@ -1629,9 +1805,8 @@ export default class FgridFlowGrid extends LightningElement {
      * Success and failure are now separate variants, and neither occupies layout
      * space in the grid.
      *
-     * `message` is the whole toast and comes from an admin-set property, so a blank
-     * one means "say nothing" rather than "say something empty". Returning early is
-     * what makes clearing the field in the panel suppress the toast.
+     * `message` is the whole toast. A blank one says nothing rather than showing
+     * an empty toast.
      */
     toast(variant, message) {
         if (!message) {
@@ -1654,7 +1829,7 @@ export default class FgridFlowGrid extends LightningElement {
         // already exist, so it renders in LWR too. `label` is its title; there is
         // no `title` property.
         //
-        // The admin's message goes in `label`, and `message` is left unset, so the
+        // The message goes in `label`, and `message` is left unset, so the
         // toast is one line. Splitting it would reintroduce the title/detail shape
         // the wording change was meant to remove -- and `message` is dropped
         // entirely on small screens and in the mobile app, so it is the wrong slot
@@ -1744,12 +1919,12 @@ export default class FgridFlowGrid extends LightningElement {
      * `detail` is optional and only passed for the flow's own fault text.
      *
      * Called with nothing for every reason the grid authors itself, so those report
-     * as the configured message and nothing else.
+     * as the fixed error wording and nothing else.
      */
     reportFlowError(detail) {
         this._flowFailed = true;
         this._flowErrorDetail = detail || null;
-        this.toast("error", this.rowActionFlowErrorMessage);
+        this.toast("error", flowOutcomeMessage("error"));
     }
 
     /**
@@ -1765,10 +1940,23 @@ export default class FgridFlowGrid extends LightningElement {
         if (this._flowFailed) {
             return;
         }
-        this.toast(
-            "success",
-            this._flowDeletedRecord ? this.rowActionFlowDeleteMessage : this.rowActionFlowSuccessMessage
-        );
+        this.toast("success", this._flowDeletedCount ? this.deletedMessage() : flowOutcomeMessage("success"));
+    }
+
+    /**
+     * Salesforce's deletion wording for the record this action deleted, naming the
+     * object and the record when the metadata gives both.
+     */
+    deletedMessage() {
+        const info = this._metadata?.objectInfo || {};
+        const record = this._lastDeletedRecord || this._flowRecord;
+        const name = info.nameField ? record?.[info.nameField] : null;
+        return flowOutcomeMessage("deleted", {
+            count: this._flowDeletedCount,
+            objectLabel: info.label,
+            pluralLabel: info.pluralLabel,
+            recordName: name
+        });
     }
 
     get isRunningFlow() {
@@ -1800,10 +1988,13 @@ export default class FgridFlowGrid extends LightningElement {
 
     /** Puts back the row removed last. */
     handleUndoRemove() {
-        this.restoreRemoved(this._undoableRemovedKeys.slice(-1));
+        const size = this._removalBatchSizes[this._removalBatchSizes.length - 1] || 1;
+        this._removalBatchSizes = this._removalBatchSizes.slice(0, -1);
+        this.restoreRemoved(this._undoableRemovedKeys.slice(-size));
     }
 
     handleRestoreAllRemoved() {
+        this._removalBatchSizes = [];
         this.restoreRemoved(this._undoableRemovedKeys);
     }
 
@@ -1937,21 +2128,14 @@ export default class FgridFlowGrid extends LightningElement {
      */
     get tableErrors() {
         const errors = {};
-        // Same wording as the toast, deliberately. The title used to read "This
-        // row's action did not finish", which is our voice in the most prominent
-        // spot a site visitor looks. One configured string now covers both, so a
-        // failure reads the same however it surfaces.
-        //
-        // A blank message therefore silences the row error as well as the toast.
-        // That is the admin saying "do not announce this", and it is consistent
-        // rather than a gap -- but it does mean a cleared Error Message leaves the
-        // grid showing nothing at all on failure.
-        if (this._flowFailed && this._flowRecord && this.rowActionFlowErrorMessage) {
+        // Same wording as the toast, deliberately, so a failure reads the same
+        // however it surfaces.
+        if (this._flowFailed && this._flowRecord) {
             const key = this._flowRecord[this.keyField];
             if (key !== null && key !== undefined) {
                 errors.rows = {
                     [key]: {
-                        title: this.rowActionFlowErrorMessage,
+                        title: flowOutcomeMessage("error"),
                         // Only the flow's own fault text ever gets a detail line.
                         messages: this._flowErrorDetail ? [this._flowErrorDetail] : []
                     }
@@ -1998,8 +2182,68 @@ export default class FgridFlowGrid extends LightningElement {
      * Without it, moving to page two leaves the viewport where it was, so the user
      * lands mid-table on rows they have not seen the start of.
      */
+    /** Parent names looked up for lookup columns, by Id. */
+    _lookupNames = {};
+    /** Ids already asked for, so each is looked up once. */
+    _requestedLookupIds = new Set();
+    /** The records and columns last scanned, so a re-render does not rescan. */
+    _lookupScan = null;
+
+    /**
+     * Looks up the parent names a lookup column would otherwise show as Ids.
+     *
+     * Get Records stores a record's own fields only, so `Account.Name` is usually
+     * missing on records from a flow. Only Ids without a name on the record are
+     * asked for, once each, in one call. A failed lookup leaves the Id showing.
+     */
+    fetchMissingLookupNames() {
+        if (this.isUserDefinedObject) {
+            return;
+        }
+        const records = this.remainingRecords;
+        const columns = this.columns;
+        if (this._lookupScan?.records === records && this._lookupScan?.columns === columns) {
+            return;
+        }
+        this._lookupScan = { records, columns };
+        const lookups = (columns || []).filter(
+            (column) => column.type === "fgridLookup" && column.fgridLookupRelationship
+        );
+        if (!lookups.length) {
+            return;
+        }
+        const missing = new Set();
+        records.forEach((record) =>
+            lookups.forEach((column) => {
+                const id = record?.[column.fieldName];
+                if (!id || this._requestedLookupIds.has(String(id))) {
+                    return;
+                }
+                if (record?.[column.fgridLookupRelationship]?.Name != null) {
+                    return;
+                }
+                missing.add(String(id));
+            })
+        );
+        if (!missing.size) {
+            return;
+        }
+        const recordIds = [...missing];
+        recordIds.forEach((id) => this._requestedLookupIds.add(id));
+        getRecordNames({ recordIds })
+            .then((names) => {
+                if (names && Object.keys(names).length) {
+                    this._lookupNames = { ...this._lookupNames, ...names };
+                }
+            })
+            .catch(() => {
+                // The Id keeps showing, as it did before the lookup existed.
+            });
+    }
+
     renderedCallback() {
         this.loadFormatStyles();
+        this.fetchMissingLookupNames();
 
         // The starting outputs go out here, not from the setters: Flow does not
         // hear an event dispatched before the component is connected, and
@@ -2251,6 +2495,10 @@ export default class FgridFlowGrid extends LightningElement {
      * removed and remaining collections.
      */
     handleRowAction(event) {
+        // A header flow is open or running, and still reads its own settings.
+        if (this._headerBusy) {
+            return;
+        }
         // A button or icon reports the column's own name; a menu item reports
         // the action's.
         const clicked = event.detail.action?.name;
@@ -2261,6 +2509,7 @@ export default class FgridFlowGrid extends LightningElement {
         if (!action) {
             return;
         }
+        this._activeHeaderAction = null;
         this._activeActionName = action.name;
         this.publish("outputClickedActionName", action.name);
         const key = event.detail.row?.[this.keyField];
@@ -2291,26 +2540,38 @@ export default class FgridFlowGrid extends LightningElement {
             return;
         }
 
-        if (this.rowActionType !== "Remove") {
-            return;
+        if (this.rowActionType === "Remove") {
+            this.removeRows([key]);
         }
+    }
 
+    /**
+     * Takes rows out of the grid as one undoable batch -- or none of them, when
+     * they would pass Maximum Rows That Can Be Removed.
+     */
+    removeRows(keys) {
         // maxRemovedRows of 0 or blank means no limit.
         const cap = Number(this.maxRemovedRows);
-        if (Number.isFinite(cap) && cap > 0 && this._removedKeys.length >= cap) {
+        if (Number.isFinite(cap) && cap > 0 && this._removedKeys.length + keys.length > cap) {
             this._removalBlockedMessage = `You can only remove ${cap} ${cap === 1 ? "row" : "rows"} at once.`;
             return;
         }
         this._removalBlockedMessage = null;
-        this._removedKeys = [...this._removedKeys, key];
-        this._undoableRemovedKeys = [...this._undoableRemovedKeys, key];
-        const draft = this.takeDraft(key);
-        if (draft) {
-            this._parkedDrafts = { ...this._parkedDrafts, [key]: draft };
-        }
+        this._removedKeys = [...this._removedKeys, ...keys];
+        this._undoableRemovedKeys = [...this._undoableRemovedKeys, ...keys];
+        this._removalBatchSizes = [...this._removalBatchSizes, keys.length];
+        const parked = { ...this._parkedDrafts };
+        keys.forEach((key) => {
+            const draft = this.takeDraft(key);
+            if (draft) {
+                parked[key] = draft;
+            }
+        });
+        this._parkedDrafts = parked;
         // A removed row cannot stay selected, and the current page may no longer
         // exist once the result set shrinks.
-        this._selectedKeys = this._selectedKeys.filter((selected) => selected !== key);
+        const removed = new Set(keys.map(String));
+        this._selectedKeys = this._selectedKeys.filter((selected) => !removed.has(String(selected)));
         this.publishRemoval();
         // A removed row is not reported as edited (editedRecords), so the edited
         // output changes too; without this it kept the row until the next edit.
@@ -2361,7 +2622,8 @@ export default class FgridFlowGrid extends LightningElement {
         }
         this._flowFailed = false;
         this._flowErrorDetail = null;
-        this._flowDeletedRecord = false;
+        this._flowDeletedCount = 0;
+        this._lastDeletedRecord = null;
 
         // Confirm the record is still there BEFORE launching.
         //
@@ -2387,9 +2649,7 @@ export default class FgridFlowGrid extends LightningElement {
         this._flowRecord = { ...record };
 
         if (!(await this.recordStillExists(record))) {
-            // No detail. "Refresh to update the grid" was the one genuinely
-            // actionable sentence here, so an admin who wants to keep that advice
-            // should put it in the Error Message itself.
+            // No detail: the fixed error wording, as for every grid-authored failure.
             this.reportFlowError();
             return;
         }
@@ -2469,6 +2729,136 @@ export default class FgridFlowGrid extends LightningElement {
         }
     }
 
+    /**
+     * Launches a header action's flow on the ticked rows: in the modal for a
+     * screen flow, in Apex for an autolaunched one. Afterward the rows come from
+     * the flow's returned collection, or are re-read.
+     */
+    async openHeaderFlow(records) {
+        this._flowRecord = null;
+        if (!this.rowActionFlowApiName) {
+            this.reportFlowError();
+            return;
+        }
+        this._flowFailed = false;
+        this._flowErrorDetail = null;
+        this._flowDeletedCount = 0;
+        this._lastDeletedRecord = null;
+        this._headerBusy = true;
+        try {
+            // Its declared variables decide what each input gets.
+            await this.headerVariablesFor(this.rowActionFlowApiName);
+            let outputs;
+            if (this.isHeadlessFlowAction) {
+                this._isRunningFlow = true;
+                const result = await runFlowForRecords({
+                    flowApiName: this.rowActionFlowApiName,
+                    objectApiName: this.isUserDefinedObject ? null : this.objectApiName,
+                    recordsJson: JSON.stringify(records),
+                    recordVariable: this.acceptsInput(this.rowActionFlowRecordVariable)
+                        ? this.rowActionFlowRecordVariable
+                        : null,
+                    idVariable: this.acceptsInput(this.rowActionFlowIdVariable) ? this.rowActionFlowIdVariable : null,
+                    recordIds: this.keysOf(records)
+                });
+                outputs = Object.entries(result || {}).map(([name, value]) => ({ name, value }));
+            } else {
+                const outcome = await FgridFlowActionModal.open({
+                    size: String(this.rowActionFlowModalSize || "Medium").toLowerCase(),
+                    label: this.flowModalHeader,
+                    headerLabel: this.flowModalHeader,
+                    description: "Header action flow",
+                    flowApiName: this.rowActionFlowApiName,
+                    flowInputVariables: this.buildHeaderFlowInputs(records),
+                    disableClose: this.rowActionFlowPreventClose
+                });
+                if (!outcome) {
+                    return;
+                }
+                if (outcome.status === "ERROR") {
+                    this.reportFlowError();
+                    return;
+                }
+                outputs = outcome.outputVariables;
+            }
+            const returned = this.readReturnedRecords(outputs);
+            if (returned) {
+                returned.forEach((record) => this.upsertRecord(record));
+            }
+            await this.reconcileRows(records, Boolean(returned));
+            this.reportFlowSuccess();
+        } catch (error) {
+            this.reportFlowError(error?.body?.message);
+        } finally {
+            this._headerBusy = false;
+            this._isRunningFlow = false;
+            this._activeHeaderAction = null;
+        }
+    }
+
+    /**
+     * Header flow inputs. A collection variable gets every ticked row; a single
+     * one gets a value only when exactly one row is ticked. A Text record
+     * variable -- all a user-defined row can use -- gets them as one JSON array.
+     */
+    buildHeaderFlowInputs(records) {
+        const inputs = [];
+        const kindOf = (name, configured) => {
+            const declared = this.flowVariables.find((variable) => variable?.apiName === name);
+            return {
+                isCollection: declared ? Boolean(declared.isCollection) : Boolean(configured),
+                wantsSObject: declared ? declared.dataType === SOBJECT_DATA_TYPE : !this.isUserDefinedObject
+            };
+        };
+        const action = this.activeRowAction || {};
+
+        const recordName = this.rowActionFlowRecordVariable;
+        if (this.acceptsInput(recordName)) {
+            const kind = kindOf(recordName, action.flowRecordIsCollection);
+            if (!kind.wantsSObject) {
+                inputs.push({ name: recordName, type: "String", value: JSON.stringify(records) });
+            } else if (kind.isCollection) {
+                inputs.push({ name: recordName, type: "SObject", value: records });
+            } else if (records.length === 1) {
+                inputs.push({ name: recordName, type: "SObject", value: records[0] });
+            }
+        }
+
+        const idName = this.rowActionFlowIdVariable;
+        if (this.acceptsInput(idName)) {
+            const ids = this.keysOf(records);
+            if (kindOf(idName, action.flowIdIsCollection).isCollection) {
+                inputs.push({ name: idName, type: "String", value: ids });
+            } else if (ids.length === 1) {
+                inputs.push({ name: idName, type: "String", value: ids[0] });
+            }
+        }
+        return inputs;
+    }
+
+    /** Each row's Id, or its key when it has none -- what a header flow's Id variable gets. */
+    keysOf(records) {
+        return records
+            .map((record) => record?.Id || record?.[this.keyField])
+            .filter((id) => id !== undefined && id !== null && id !== "")
+            .map(String);
+    }
+
+    /** The records a header flow handed back in its record variable, or null. */
+    readReturnedRecords(outputVariables) {
+        const name = this.rowActionFlowRecordVariable;
+        const output = (Array.isArray(outputVariables) ? outputVariables : []).find(
+            (candidate) => name && candidate?.name === name && candidate?.value
+        );
+        if (!output) {
+            return null;
+        }
+        const value = output.value;
+        const list = typeof value === "string" || Array.isArray(value) ? parseRecordJson(value) : [value];
+        const records = list.filter((record) => record && typeof record === "object");
+        return records.length ? records : null;
+    }
+
     /** Runs an autolaunched flow and applies whatever it returns. */
     async runHeadlessFlow(record) {
         this._isRunningFlow = true;
@@ -2539,8 +2929,14 @@ export default class FgridFlowGrid extends LightningElement {
      * @param hadPatch whether the flow returned usable data
      */
     async reconcileRow(record, hadPatch) {
-        const id = record?.Id || record?.[this.keyField];
-        if (this.isUserDefinedObject || !this.objectApiName || !id) {
+        await this.reconcileRows([record], hadPatch);
+    }
+
+    /** `reconcileRow` for several rows, in one query. */
+    async reconcileRows(records, hadPatch) {
+        const idOf = (record) => record?.Id || record?.[this.keyField];
+        const withIds = records.filter((record) => idOf(record));
+        if (this.isUserDefinedObject || !this.objectApiName || !withIds.length) {
             return;
         }
 
@@ -2549,32 +2945,46 @@ export default class FgridFlowGrid extends LightningElement {
             fetched = await getRecordsByIds({
                 objectApiName: this.objectApiName,
                 fieldPaths: this._columnPaths,
-                recordIds: [String(id)]
+                recordIds: withIds.map((record) => String(idOf(record)))
             });
         } catch {
             // Not being able to re-read is never a reason to drop or rewrite a row.
             return;
         }
+        const list = Array.isArray(fetched) ? fetched : [];
 
-        const current = Array.isArray(fetched) ? fetched[0] : null;
-        if (current) {
-            if (!hadPatch) {
-                this.upsertRecord({ ...current, [this.keyField]: record[this.keyField] });
-            } else if (this.rowActionFlowSavesChanges) {
-                this.settleSavedEdits(record?.[this.keyField], current);
+        const deleted = [];
+        withIds.forEach((record) => {
+            // One row: whatever came back is it, as it always was.
+            const current =
+                withIds.length === 1
+                    ? list[0]
+                    : list.find((candidate) => String(candidate?.Id) === String(idOf(record)));
+            if (current) {
+                if (!hadPatch) {
+                    this.upsertRecord({ ...current, [this.keyField]: record[this.keyField] });
+                } else if (this.rowActionFlowSavesChanges) {
+                    this.settleSavedEdits(record?.[this.keyField], current);
+                }
+                return;
             }
+            const key = record?.[this.keyField];
+            if (key === undefined || key === null || this._removedKeys.some((seen) => String(seen) === String(key))) {
+                return;
+            }
+            deleted.push(record);
+        });
+        if (!deleted.length) {
             return;
         }
 
-        const key = record?.[this.keyField];
-        if (key === undefined || key === null || this._removedKeys.some((seen) => String(seen) === String(key))) {
-            return;
-        }
-        this._removedKeys = [...this._removedKeys, key];
-        this._selectedKeys = this._selectedKeys.filter((selected) => String(selected) !== String(key));
-        this._flowDeletedRecord = true;
+        const gone = new Set(deleted.map((record) => String(record[this.keyField])));
+        this._removedKeys = [...this._removedKeys, ...deleted.map((record) => record[this.keyField])];
+        this._selectedKeys = this._selectedKeys.filter((selected) => !gone.has(String(selected)));
+        this._flowDeletedCount += deleted.length;
+        this._lastDeletedRecord = deleted[deleted.length - 1];
         // Deleted in Salesforce, so an unsaved edit to it can never be saved.
-        this.takeDraft(key);
+        deleted.forEach((record) => this.takeDraft(record[this.keyField]));
         this.publishRemoval();
         this.publishEdits();
         this.publishSelection();

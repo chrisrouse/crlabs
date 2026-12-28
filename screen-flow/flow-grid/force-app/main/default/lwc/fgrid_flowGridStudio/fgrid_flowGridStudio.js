@@ -44,6 +44,8 @@
 import { api } from "lwc";
 import LightningModal from "lightning/modal";
 import {
+    parseHeaderActions,
+    splitHeaderActions,
     buildColumns,
     buildRows,
     buildSampleRows,
@@ -782,7 +784,37 @@ export default class FgridFlowGridStudio extends LightningModal {
      * `filterActions`, so no Filter item appears there either.
      */
     get showPreviewToolbar() {
-        return this.showPreviewHeader || this.showSearchBar;
+        return this.showPreviewHeader || this.showSearchBar || this.hasPreviewHeaderActions;
+    }
+
+    /* ----- preview header actions -----
+       Shown as the runtime lays them out, but inert: the preview has no ticked
+       rows to act on. */
+
+    get previewHeaderActionGroups() {
+        return splitHeaderActions(
+            parseHeaderActions(this.values?.headerActions).map((action) => ({
+                ...action,
+                iconName: action.iconName || undefined
+            })),
+            this.values?.headerActionsVisibleCount
+        );
+    }
+
+    get hasPreviewHeaderActions() {
+        return this.previewHeaderActionGroups.buttons.length + this.previewHeaderActionGroups.overflow.length > 0;
+    }
+
+    get previewHeaderButtons() {
+        return this.previewHeaderActionGroups.buttons;
+    }
+
+    get previewHeaderOverflow() {
+        return this.previewHeaderActionGroups.overflow;
+    }
+
+    get hasPreviewHeaderOverflow() {
+        return this.previewHeaderOverflow.length > 0;
     }
 
     /* ----- preview filters -----

@@ -13,15 +13,18 @@
  * Emits the same `propertychange` shape as `c/fgrid_flowActionConfig`, whose
  * flow picker it embeds, so `c/fgrid_propertyControls` passes it straight on.
  */
-import { LightningElement, api } from "lwc";
+import { LightningElement, api, wire } from "lwc";
+import getFlowVariables from "@salesforce/apex/FlowGridController.getFlowVariables";
 import {
     parseRowActions,
+    parseHeaderActions,
+    HEADER_ACTION_DEFAULT_LABELS,
     actionNameFrom,
     MENU_DISPLAYS,
     ROW_ACTION_DEFAULT_ICONS,
     ROW_ACTION_DEFAULT_LABELS
 } from "c/fgrid_gridModel";
-import { ROW_ACTION_TYPES } from "c/fgrid_propertySchema";
+import { ROW_ACTION_TYPES, HEADER_ACTION_TYPES } from "c/fgrid_propertySchema";
 
 const DRAG_TYPE = "application/x-fgrid-row-action";
 
@@ -33,10 +36,30 @@ const FLOW_FIELDS = {
     rowActionFlowIdVariable: "flowIdVariable"
 };
 
-const TYPE_LABELS = Object.fromEntries(ROW_ACTION_TYPES.map((type) => [type.value, type.label]));
+const TYPE_LABELS = Object.fromEntries(
+    [...ROW_ACTION_TYPES, ...HEADER_ACTION_TYPES].map((type) => [type.value, type.label])
+);
+
+/** Where each flow variable's collection flag is stored on an action. */
+const COLLECTION_FLAGS = { flowRecordVariable: "flowRecordIsCollection", flowIdVariable: "flowIdIsCollection" };
 
 export default class FgridRowActionList extends LightningElement {
     @api label = "Row Actions";
+
+    /**
+     * "row" for Row Actions; "header" for Header Actions, which act on the ticked
+     * rows, take any number of actions, and record whether each flow variable
+     * takes a collection.
+     */
+    @api
+    get kind() {
+        return this._kind;
+    }
+    set kind(next) {
+        this._kind = next === "header" ? "header" : "row";
+        this._items = this.parse(this._value);
+    }
+    _kind = "row";
 
     /** Row Action Display. Icon and Button show one action; a display with a menu shows them all. */
     @api display = "Icon";
@@ -52,8 +75,98 @@ export default class FgridRowActionList extends LightningElement {
         if (next === this._published) {
             return;
         }
-        this._items = parseRowActions(next);
+        this._items = this.parse(next);
         this._editingIndex = null;
+    }
+
+    get isHeader() {
+        return this._kind === "header";
+    }
+
+    parse(value) {
+        return this.isHeader ? parseHeaderActions(value) : parseRowActions(value);
+    }
+
+    get defaultLabels() {
+        return this.isHeader ? HEADER_ACTION_DEFAULT_LABELS : ROW_ACTION_DEFAULT_LABELS;
+    }
+
+    /** The icon a type falls back to; Remove Selected borrows Remove's. */
+    defaultIcon(type) {
+        return ROW_ACTION_DEFAULT_ICONS[type === "RemoveSelected" ? "Remove" : type];
+    }
+
+    get emptyText() {
+        return this.isHeader
+            ? "No header actions. Add one to act on the selected record(s)."
+            : "No row actions. Add one to show it on each row.";
+    }
+
+    get flowHelp() {
+        return this.isHeader
+            ? "Select an active flow to run for the selected record(s)."
+            : "Select an active flow to run for the clicked row.";
+    }
+
+    /* ----- the edited flow's variables, for a header action's collection flags ----- */
+
+    get editingFlowApiName() {
+        const item = this._items[this._editingIndex];
+        return this.isHeader && item?.type === "Flow" && item.flowApiName ? item.flowApiName : undefined;
+    }
+
+    _variables = { for: null, list: [] };
+
+    @wire(getFlowVariables, { flowApiName: "$editingFlowApiName" })
+    wiredVariables({ data }) {
+        if (!data) {
+            return;
+        }
+        this._variables = { for: this.editingFlowApiName, list: data };
+        this.syncCollectionFlags();
+    }
+
+    /** Stores each mapped variable's collection flag on the action being edited. */
+    syncCollectionFlags() {
+        const item = this._items[this._editingIndex];
+        if (!this.isHeader || !item || item.flowApiName !== this._variables.for) {
+            return;
+        }
+        const next = { ...item };
+        Object.entries(COLLECTION_FLAGS).forEach(([variableField, flag]) => {
+            const declared = this._variables.list.find((variable) => variable?.apiName === item[variableField]);
+            if (declared?.isCollection) {
+                next[flag] = true;
+            } else {
+                delete next[flag];
+            }
+        });
+        if (
+            Object.keys(COLLECTION_FLAGS).every(
+                (field) => Boolean(next[COLLECTION_FLAGS[field]]) === Boolean(item[COLLECTION_FLAGS[field]])
+            )
+        ) {
+            return;
+        }
+        this.updateEditing(() => next);
+    }
+
+    /** A note under each mapped variable on what it takes. */
+    get variableNotes() {
+        const item = this._items[this._editingIndex];
+        if (!this.isHeader || item?.type !== "Flow" || item.flowApiName !== this._variables.for) {
+            return [];
+        }
+        return Object.entries(COLLECTION_FLAGS)
+            .filter(([variableField]) => item[variableField])
+            .map(([variableField, flag]) => ({
+                key: variableField,
+                text: `${item[variableField]}: ${
+                    item[flag]
+                        ? "Takes a collection, so it gets every selected record."
+                        : "Takes one record, so this button works only when one record is selected."
+                }`
+            }));
     }
 
     _value;
@@ -69,16 +182,19 @@ export default class FgridRowActionList extends LightningElement {
 
     /** Any display with a menu, which is where a second action goes. */
     get allowsMany() {
-        return MENU_DISPLAYS.includes(this.display);
+        return this.isHeader || MENU_DISPLAYS.includes(this.display);
     }
 
     /** Icon and Menu, or Button and Menu: the first action is on the row, the rest in the menu. */
     get isCombined() {
-        return this.display === "IconMenu" || this.display === "ButtonMenu";
+        return !this.isHeader && (this.display === "IconMenu" || this.display === "ButtonMenu");
     }
 
     /** True when this action is drawn as an icon, so a blank icon falls back to the type's. */
     showsAsIcon(index) {
+        if (this.isHeader) {
+            return false;
+        }
         const display = this.display || "Icon";
         return (display === "Icon" || display === "IconMenu") && index === 0;
     }
@@ -106,7 +222,7 @@ export default class FgridRowActionList extends LightningElement {
                 index,
                 label: item.label,
                 meta: `${TYPE_LABELS[item.type]}${flow}${place}`,
-                iconName: item.iconName || ROW_ACTION_DEFAULT_ICONS[item.type],
+                iconName: item.iconName || this.defaultIcon(item.type),
                 rowClass,
                 editTitle: `Edit ${item.label}. Drag, or press Alt and an arrow key, to move it.`,
                 deleteLabel: `Delete ${item.label}`
@@ -135,13 +251,15 @@ export default class FgridRowActionList extends LightningElement {
         return {
             ...item,
             isFlow: item.type === "Flow",
-            iconPlaceholder: this.showsAsIcon(this._editingIndex) ? ROW_ACTION_DEFAULT_ICONS[item.type] : "No icon",
+            isNext: this.isHeader && item.type === "Next",
+            requiresSelection: item.requiresSelection !== false,
+            iconPlaceholder: this.showsAsIcon(this._editingIndex) ? this.defaultIcon(item.type) : "No icon",
             flowSavesChanges: Boolean(item.flowSavesChanges)
         };
     }
 
     get typeOptions() {
-        return ROW_ACTION_TYPES;
+        return this.isHeader ? HEADER_ACTION_TYPES : ROW_ACTION_TYPES;
     }
 
     /* ------------------------------------------------------------------ *
@@ -163,7 +281,9 @@ export default class FgridRowActionList extends LightningElement {
                 return `Choose a flow for "${item.label}".`;
             }
             if (item.type === "Flow" && !item.flowRecordVariable && !item.flowIdVariable) {
-                return `Enter a Record Input Variable, a Record ID Input Variable, or both for "${item.label}", so its flow knows which row was clicked.`;
+                return `Enter a Record Input Variable, a Record ID Input Variable, or both for "${item.label}", so its flow knows ${
+                    this.isHeader ? "which records are selected" : "which row was clicked"
+                }.`;
             }
         }
         return "";
@@ -185,8 +305,8 @@ export default class FgridRowActionList extends LightningElement {
      * ------------------------------------------------------------------ */
 
     handleAdd() {
-        const type = "Remove";
-        const label = ROW_ACTION_DEFAULT_LABELS[type];
+        const type = this.isHeader ? "RemoveSelected" : "Remove";
+        const label = this.defaultLabels[type];
         this._items = [...this._items, { type, label, name: this.uniqueName(actionNameFrom(label)) }];
         this._editingIndex = this._items.length - 1;
         this.publish();
@@ -220,13 +340,17 @@ export default class FgridRowActionList extends LightningElement {
         const type = event.detail.value;
         this.updateEditing((item) => {
             const next = { ...item, type };
-            if (item.label === ROW_ACTION_DEFAULT_LABELS[item.type]) {
-                next.label = ROW_ACTION_DEFAULT_LABELS[type];
+            if (item.label === this.defaultLabels[item.type]) {
+                next.label = this.defaultLabels[type];
                 next.name = this.followLabel(item, next.label);
             }
             if (type !== "Flow") {
                 Object.values(FLOW_FIELDS).forEach((field) => delete next[field]);
+                Object.values(COLLECTION_FLAGS).forEach((flag) => delete next[flag]);
                 delete next.flowSavesChanges;
+            }
+            if (type !== "Next") {
+                delete next.requiresSelection;
             }
             return next;
         });
@@ -255,6 +379,12 @@ export default class FgridRowActionList extends LightningElement {
             return;
         }
         this.updateEditing((item) => ({ ...item, [field]: event.detail.value || null }));
+        this.syncCollectionFlags();
+    }
+
+    handleRequiresSelection(event) {
+        const checked = event.target.checked;
+        this.updateEditing((item) => ({ ...item, requiresSelection: checked }));
     }
 
     handleSavesChanges(event) {
@@ -365,7 +495,7 @@ export default class FgridRowActionList extends LightningElement {
         this._value = value;
         this.dispatchEvent(
             new CustomEvent("propertychange", {
-                detail: { property: "rowActions", value, dataType: "String" }
+                detail: { property: this.isHeader ? "headerActions" : "rowActions", value, dataType: "String" }
             })
         );
     }
@@ -375,7 +505,12 @@ export default class FgridRowActionList extends LightningElement {
 function withoutBlanks(item) {
     return Object.fromEntries(
         Object.entries(item).filter(
-            ([, value]) => value !== null && value !== undefined && value !== "" && value !== false
+            // Requires Selected Rows defaults on, so its false is the one worth keeping.
+            ([key, value]) =>
+                value !== null &&
+                value !== undefined &&
+                value !== "" &&
+                (value !== false || key === "requiresSelection")
         )
     );
 }

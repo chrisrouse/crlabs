@@ -57,6 +57,14 @@
     margin-left: auto;
 }
 
+/* Header actions sit beside the search as one joined group, like a record
+   page's actions. They keep their width, so a long label stays on one line
+   rather than wrapping inside a shrunken button. */
+.grid__header-actions {
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
 /* Elastic between a usable floor and its old fixed width, so it is the first
    thing to give up space. Once the row wraps it sits on its own line, still
    right-aligned by the actions' auto margin. */

@@ -103,6 +103,75 @@ public with sharing class FlowGridRecordService {
     }
 
     /** Filters a list of strings down to the ones that are valid ids. */
+    /**
+     * The display name of each record, by Id, read from each object's own name
+     * field -- Name for most, CaseNumber for Case, and so on.
+     *
+     * For lookup columns: Flow's Get Records stores a record's own fields only, so
+     * the parent's name is usually missing and the grid would show the Id.
+     *
+     * One query per object type among the Ids, which is a handful at most -- a
+     * grid has few lookup columns -- and stops short of the query limit. An
+     * object the user cannot read is skipped, so its cells keep showing the Id.
+     *
+     * @param recordIds the Ids to name; anything that is not an Id is ignored
+     * @return each readable record's name, keyed by its Id
+     *
+     * @example
+     * Map<String, String> names = FlowGridRecordService.fetchRecordNames(
+     *     new List<String>{ '001...' });
+     */
+    public static Map<String, String> fetchRecordNames(List<String> recordIds) {
+        Map<String, String> names = new Map<String, String>();
+        Map<Schema.SObjectType, Set<Id>> idsByType = new Map<Schema.SObjectType, Set<Id>>();
+        for (Id recordId : toIdSet(recordIds)) {
+            Schema.SObjectType type = recordId.getSObjectType();
+            if (!idsByType.containsKey(type)) {
+                idsByType.put(type, new Set<Id>());
+            }
+            idsByType.get(type).add(recordId);
+        }
+
+        for (Schema.SObjectType type : idsByType.keySet()) {
+            String nameField = nameFieldOf(type);
+            if (nameField == null || Limits.getQueries() >= Limits.getLimitQueries() - 1) {
+                continue;
+            }
+            // The object and field names come from describe, never from the caller.
+            String soql = 'SELECT Id, ' + nameField + ' FROM ' + type.getDescribe().getName() + ' WHERE Id IN :ids';
+            try {
+                for (
+                    SObject record : Database.queryWithBinds(
+                        soql,
+                        new Map<String, Object>{ 'ids' => idsByType.get(type) },
+                        AccessLevel.USER_MODE
+                    )
+                ) {
+                    names.put(record.Id, String.valueOf(record.get(nameField)));
+                }
+            } catch (Exception unreadable) {
+                // No access to the object or its name field: those cells keep the Id.
+                continue;
+            }
+        }
+        return names;
+    }
+
+    /** The object's name field, or null when it has none the user can read. */
+    private static String nameFieldOf(Schema.SObjectType type) {
+        Schema.DescribeSObjectResult describe = type.getDescribe();
+        if (!describe.isAccessible()) {
+            return null;
+        }
+        for (Schema.SObjectField field : describe.fields.getMap().values()) {
+            Schema.DescribeFieldResult fieldDescribe = field.getDescribe();
+            if (fieldDescribe.isNameField() && fieldDescribe.isAccessible()) {
+                return fieldDescribe.getName();
+            }
+        }
+        return null;
+    }
+
     private static Set<Id> toIdSet(List<String> recordIds) {
         Set<Id> ids = new Set<Id>();
         for (String candidate : recordIds == null ? new List<String>() : recordIds) {

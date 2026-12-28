@@ -172,6 +172,43 @@ public with sharing class FlowGridController {
     }
 
     /**
+     * Runs an autolaunched flow for a header action on the ticked rows and
+     * returns its outputs.
+     *
+     * Not cacheable: this performs work.
+     *
+     * @param flowApiName API name of the autolaunched flow
+     * @param objectApiName object type of the records; blank for a user-defined grid
+     * @param recordsJson the ticked rows, as a JSON array
+     * @param recordVariable flow input variable receiving the records
+     * @param idVariable flow input variable receiving the record Ids
+     * @param recordIds the rows' keys
+     * @return the flow's output variables, keyed by API name
+     */
+    @AuraEnabled
+    public static Map<String, Object> runFlowForRecords(
+        String flowApiName,
+        String objectApiName,
+        String recordsJson,
+        String recordVariable,
+        String idVariable,
+        List<String> recordIds
+    ) {
+        try {
+            return FlowGridFlowService.runFlowForRecords(
+                flowApiName,
+                objectApiName,
+                recordsJson,
+                recordVariable,
+                idVariable,
+                recordIds
+            );
+        } catch (Exception error) {
+            throw new AuraHandledException('The flow ' + flowApiName + ' did not run: ' + error.getMessage());
+        }
+    }
+
+    /**
      * Fetches the current state of the given records.
      *
      * Called after a row action. A launched flow can update the record without
@@ -194,6 +231,24 @@ public with sharing class FlowGridController {
             return FlowGridRecordService.fetchRecords(objectApiName, fieldPaths, recordIds);
         } catch (Exception error) {
             throw new AuraHandledException('Unable to refresh records: ' + error.getMessage());
+        }
+    }
+
+    /**
+     * The display name of each record, for lookup columns whose parent name the
+     * flow did not query.
+     *
+     * Cacheable: a name shown in a lookup cell does not need to be live.
+     *
+     * @param recordIds the Ids to name
+     * @return each readable record's name, keyed by its Id
+     */
+    @AuraEnabled(cacheable=true)
+    public static Map<String, String> getRecordNames(List<String> recordIds) {
+        try {
+            return FlowGridRecordService.fetchRecordNames(recordIds);
+        } catch (Exception error) {
+            throw new AuraHandledException('Unable to read record names: ' + error.getMessage());
         }
     }
 

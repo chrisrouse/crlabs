@@ -101,18 +101,6 @@ describe("schema integrity", () => {
         expect(color()).toBe("Black");
     });
 
-    it("seeds the row-action messages, whose blank state means something else", () => {
-        // A default in the component's `@api` initialiser only affects the RUNTIME.
-        // This map is what fills the editor's fields, and omitting these three
-        // showed the admin empty boxes whose own help text says a blank hides the
-        // message -- so the panel implied "no toast" while the component would have
-        // shown one. Any property where blank is a MEANINGFUL setting has to be
-        // seeded here or the editor misrepresents it.
-        expect(DEFAULTS.rowActionFlowSuccessMessage).toBeTruthy();
-        expect(DEFAULTS.rowActionFlowErrorMessage).toBeTruthy();
-        expect(DEFAULTS.rowActionFlowDeleteMessage).toBeTruthy();
-    });
-
     it("keeps editor-managed properties out of the declarative controls", () => {
         // Each of these is owned by a dedicated component, so a control for it
         // would fight that component for the same value.
@@ -309,14 +297,16 @@ describe("row action visibility", () => {
         ).toContain("maxRemovedRows");
     });
 
-    it("shows the shared flow settings once any flow is chosen, and the modal ones only for a screen flow", () => {
+    it("offers no message settings, and the modal ones only for a screen flow", () => {
+        // The outcome wording is fixed to Salesforce's own; there is nothing to set.
         const unchosen = visible("rowaction", { rowActions: actions({ type: "Flow" }) });
-        expect(unchosen).not.toContain("rowActionFlowSuccessMessage");
+        expect(unchosen.filter((name) => /Message$/.test(name))).toEqual([]);
+        expect(unchosen).not.toContain("rowActionFlowModalHeader");
 
         const headless = visible("rowaction", {
             rowActions: actions({ type: "Flow", flowApiName: "A", flowLaunchMode: "Headless" })
         });
-        expect(headless).toContain("rowActionFlowSuccessMessage");
+        expect(headless.filter((name) => /Message$/.test(name))).toEqual([]);
         expect(headless).not.toContain("rowActionFlowModalHeader");
 
         const screen = visible("rowaction", {
@@ -478,5 +468,39 @@ describe("dimensions", () => {
         // Blank has a meaning of its own here -- fit the rows -- so an empty
         // number field must not become "0rem" or a bare unit.
         [null, undefined, ""].forEach((value) => expect(formatDimension(value, "rem")).toBeNull());
+    });
+});
+
+describe("header actions section", () => {
+    const actions = (...list) => JSON.stringify(list);
+
+    it("shows Visible Header Actions only once there is a header action", () => {
+        expect(visible("headeractions", {})).toEqual(["headerActions"]);
+        expect(visible("headeractions", { headerActions: actions({ type: "Next" }) })).toEqual([
+            "headerActions",
+            "headerActionsVisibleCount"
+        ]);
+    });
+
+    it("offers the removal cap and the modal settings to a grid with only header actions", () => {
+        const remover = visible("rowaction", { headerActions: actions({ type: "RemoveSelected" }) });
+        expect(remover).toContain("maxRemovedRows");
+
+        const screenFlow = visible("rowaction", { headerActions: actions({ type: "Flow", flowApiName: "A" }) });
+        expect(screenFlow).toContain("rowActionFlowModalHeader");
+        expect(screenFlow).toContain("rowActionFlowPreventClose");
+
+        const headless = visible("rowaction", {
+            headerActions: actions({ type: "Flow", flowApiName: "A", flowLaunchMode: "Headless" })
+        });
+        expect(headless).not.toContain("rowActionFlowModalHeader");
+    });
+
+    it("edits header actions with the list in its header kind, three buttons by default", () => {
+        const [list] = resolveSection(section("headeractions"), {});
+        expect(list.isRowActions).toBe(true);
+        expect(list.kind).toBe("header");
+        expect(list.label).toBe("Header Actions");
+        expect(DEFAULTS.headerActionsVisibleCount).toBe(3);
     });
 });

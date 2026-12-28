@@ -38,6 +38,8 @@ jest.mock(
     { virtual: true }
 );
 jest.mock("@salesforce/apex/FlowGridController.runFlow", () => ({ default: jest.fn() }), { virtual: true });
+jest.mock("@salesforce/apex/FlowGridController.runFlowForRecords", () => ({ default: jest.fn() }), { virtual: true });
+jest.mock("@salesforce/apex/FlowGridController.getRecordNames", () => ({ default: jest.fn() }), { virtual: true });
 jest.mock("@salesforce/apex/FlowGridController.getRecordsByIds", () => ({ default: jest.fn() }), { virtual: true });
 // An emittable wire so a test can declare what the launched flow's variables
 // actually are. Left un-emitted it provisions nothing, which is the
@@ -575,16 +577,16 @@ describe("row-action outcomes are toasts, not banners", () => {
         expect(FgridFlowActionModal.open).not.toHaveBeenCalled();
         expect(seen).toHaveLength(1);
         expect(seen[0].variant).toBe("error");
-        // The toast carries the ADMIN's wording, not the diagnostic. "That record
+        // The toast carries Salesforce's wording, not the diagnostic. "That record
         // no longer exists" was a developer's sentence; a site visitor could not act
         // on it and should not have had to read it.
-        expect(seen[0].label).toBe("There was an error updating this record.");
+        expect(seen[0].label).toBe("Your changes couldn't be saved.");
         expect(seen[0].message).toBeUndefined();
         // Same wording on the row, and no detail line -- the row error's title used
         // to be our own "This row's action did not finish".
         const rows = element.shadowRoot.querySelector("c-fgrid_custom-datatable").errors.rows;
         const rowError = rows[target.Id];
-        expect(rowError.title).toBe("There was an error updating this record.");
+        expect(rowError.title).toBe("Your changes couldn't be saved.");
         expect(rowError.messages).toEqual([]);
     });
 
@@ -779,7 +781,7 @@ describe("row-action outcomes are toasts, not banners", () => {
 
     it("reports a deletion with the delete message, not the success message", async () => {
         // "Updated" is wrong for a row that has gone, so a deletion gets its own
-        // admin-set wording -- still the success variant, because the action did
+        // wording -- still the success variant, because the action did
         // what it was asked to.
         getRecordsByIds.mockResolvedValueOnce([{ ...target }]).mockResolvedValue([]);
         stubFlowModal({ status: "FINISHED", outputVariables: [] });
@@ -792,7 +794,33 @@ describe("row-action outcomes are toasts, not banners", () => {
 
         expect(seen).toHaveLength(1);
         expect(seen[0].variant).toBe("success");
-        expect(seen[0].label).toBe("The selected record was deleted.");
+        // No metadata here, so no object label or record name to give.
+        expect(seen[0].label).toBe("The record was deleted.");
+    });
+
+    it("names the object and the record it deleted, as Salesforce does", async () => {
+        // eslint-disable-next-line no-undef
+        const metadata = require("@salesforce/apex/FlowGridController.getGridMetadata").default;
+        getRecordsByIds.mockResolvedValueOnce([{ ...target }]).mockResolvedValue([]);
+        stubFlowModal({ status: "FINISHED", outputVariables: [] });
+        const element = build_();
+        metadata.emit({
+            objectInfo: {
+                apiName: "Account",
+                isAccessible: true,
+                label: "Account",
+                pluralLabel: "Accounts",
+                nameField: "Name"
+            },
+            columns: []
+        });
+        const seen = toasts();
+
+        clickAction(element);
+        await settle();
+        await settle();
+
+        expect(seen[0].label).toBe(`Account "${target.Name}" was deleted.`);
     });
 
     it("offers no Undo for a record the flow deleted", async () => {
@@ -824,12 +852,12 @@ describe("row-action outcomes are toasts, not banners", () => {
         await settle();
 
         const rows = element.shadowRoot.querySelector("c-fgrid_custom-datatable").errors.rows;
-        expect(rows[target.Id].title).toBe("There was an error updating this record.");
+        expect(rows[target.Id].title).toBe("Your changes couldn't be saved.");
         expect(rows[target.Id].messages).toEqual([]);
     });
 
     it("keeps the flow's own fault text as the one detail line", async () => {
-        // The single exception to folding everything into the configured wording.
+        // The single exception to folding everything into the fixed error wording.
         // `error.body.message` is the flow's own fault, wrapped by
         // FlowGridController -- the one error here the grid does not author, and the
         // most useful thing it ever gets. It goes on the row, never in the toast.
@@ -850,43 +878,19 @@ describe("row-action outcomes are toasts, not banners", () => {
         await settle();
         await settle();
 
-        expect(seen[0].label).toBe("There was an error updating this record.");
+        expect(seen[0].label).toBe("Your changes couldn't be saved.");
         const rows = element.shadowRoot.querySelector("c-fgrid_custom-datatable").errors.rows;
-        expect(rows[target.Id].title).toBe("There was an error updating this record.");
+        expect(rows[target.Id].title).toBe("Your changes couldn't be saved.");
         expect(rows[target.Id].messages).toEqual(["The flow Delete_It did not run: DML failed."]);
     });
 
-    it("shows nothing on the row either when the error message is blank", async () => {
-        // The same string drives both, so clearing it silences both. A documented
-        // consequence of an explicit choice rather than a gap -- but it does mean a
-        // blank Error Message leaves the grid showing nothing at all on failure.
-        getRecordsByIds.mockResolvedValue([]);
-        stubFlowModal(undefined);
-        const element = build({
-            records: records(2),
-            rowActions: actions({ type: "Flow", flowApiName: "Some_Flow", flowRecordVariable: "record" }),
-            rowActionFlowErrorMessage: ""
-        });
-        const seen = toasts();
-
-        clickAction(element);
-        await settle();
-
-        expect(seen).toHaveLength(0);
-        // `errors` is undefined rather than `{}` when nothing is wrong: an empty
-        // object makes the datatable switch on its own row number column, because
-        // that is where it draws the row error indicator.
-        expect(element.shadowRoot.querySelector("c-fgrid_custom-datatable").errors).toBeUndefined();
-    });
-
-    it("uses the admin's wording for each outcome", async () => {
-        // The whole point of the properties: nothing in a toast should be ours.
+    it("uses Salesforce's own wording for success", async () => {
+        // Fixed, to match the platform's toasts; there are no message properties.
         getRecordsByIds.mockResolvedValue([{ ...target }]);
         stubFlowModal({ status: "FINISHED", outputVariables: [] });
         const element = build({
             records: records(2),
-            rowActions: actions({ type: "Flow", flowApiName: "Some_Flow", flowRecordVariable: "record" }),
-            rowActionFlowSuccessMessage: "Your booking is confirmed."
+            rowActions: actions({ type: "Flow", flowApiName: "Some_Flow", flowRecordVariable: "record" })
         });
         const seen = toasts();
 
@@ -895,7 +899,7 @@ describe("row-action outcomes are toasts, not banners", () => {
         await settle();
 
         expect(seen).toHaveLength(1);
-        expect(seen[0].label).toBe("Your booking is confirmed.");
+        expect(seen[0].label).toBe("Your changes are saved.");
     });
 
     it("sends no links and no mode, so rich text stays off and dismissal is the platform's", async () => {
@@ -916,25 +920,6 @@ describe("row-action outcomes are toasts, not banners", () => {
         expect(seen[0].labelLinks).toBeUndefined();
         expect(seen[0].mode).toBeUndefined();
         expect(Object.keys(seen[0]).sort()).toEqual(["label", "variant"]);
-    });
-
-    it("says nothing at all when the message is blank", async () => {
-        // Blank means "do not announce this", which is how an admin turns a toast
-        // off without a second property to disagree with the first.
-        getRecordsByIds.mockResolvedValue([{ ...target }]);
-        stubFlowModal({ status: "FINISHED", outputVariables: [] });
-        const element = build({
-            records: records(2),
-            rowActions: actions({ type: "Flow", flowApiName: "Some_Flow", flowRecordVariable: "record" }),
-            rowActionFlowSuccessMessage: ""
-        });
-        const seen = toasts();
-
-        clickAction(element);
-        await settle();
-        await settle();
-
-        expect(seen).toHaveLength(0);
     });
 
     it("reports a flow that errored as an error, and stays silent on cancel", async () => {
@@ -2523,5 +2508,528 @@ describe("a menu of row actions", () => {
         await settle();
 
         expect(element.outputClickedActionName).toBe("drop");
+    });
+});
+
+describe("header actions", () => {
+    // eslint-disable-next-line no-undef
+    const runFlowForRecords = require("@salesforce/apex/FlowGridController.runFlowForRecords").default;
+    const rows = records(5);
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+    const table = (element) => element.shadowRoot.querySelector("c-fgrid_custom-datatable");
+    const buttons = (element) => [...element.shadowRoot.querySelectorAll("lightning-button.grid__header-action")];
+    const button = (element, label) => buttons(element).find((candidate) => candidate.label === label);
+    const menuItems = (element) => [...element.shadowRoot.querySelectorAll(".grid__header-more lightning-menu-item")];
+
+    function toasts() {
+        const seen = [];
+        Toast.show = jest.fn((config) => seen.push(config));
+        return seen;
+    }
+
+    async function tick(element, picked) {
+        table(element).dispatchEvent(new CustomEvent("rowselection", { detail: { selectedRows: picked } }));
+        await Promise.resolve();
+    }
+
+    async function click(element, label) {
+        const target = button(element, label);
+        if (target) {
+            target.click();
+        } else {
+            const item = menuItems(element).find((candidate) => candidate.label === label);
+            element.shadowRoot
+                .querySelector(".grid__header-more")
+                .dispatchEvent(new CustomEvent("select", { detail: { value: item.value } }));
+        }
+        await settle();
+        await settle();
+    }
+
+    const massFlow = (extra = {}) => ({
+        type: "Flow",
+        label: "Change Owner",
+        flowApiName: "Mass_Update",
+        flowRecordVariable: "records",
+        flowRecordIsCollection: true,
+        flowIdVariable: "ids",
+        flowIdIsCollection: true,
+        ...extra
+    });
+
+    function build_(list, props = {}) {
+        return build({ records: rows, selectionMode: "Multiple", headerActions: actions(...list), ...props });
+    }
+
+    // eslint-disable-next-line no-undef
+    const getFlowVariables = require("@salesforce/apex/FlowGridController.getFlowVariables").default;
+
+    beforeEach(() => {
+        getRecordsByIds.mockReset();
+        runFlowForRecords.mockReset();
+        getFlowVariables.mockReset();
+    });
+
+    it("follows the flow's declared variables over a stale stored flag", async () => {
+        // Stored as single, but the flow now takes a collection.
+        getFlowVariables.mockResolvedValue([
+            { apiName: "records", isInput: true, isCollection: true, dataType: "SObject" }
+        ]);
+        const opened = stubFlowModal({ status: "FINISHED", outputVariables: [] });
+        getRecordsByIds.mockResolvedValue([rows[0], rows[1]]);
+        const element = build_([massFlow({ flowRecordIsCollection: false, flowIdVariable: null })]);
+        await settle();
+        await tick(element, [rows[0], rows[1]]);
+
+        expect(button(element, "Change Owner").disabled).toBe(false);
+        await click(element, "Change Owner");
+
+        expect(getFlowVariables).toHaveBeenCalledWith({ flowApiName: "Mass_Update" });
+        expect(opened[0].flowInputVariables).toEqual([{ name: "records", type: "SObject", value: [rows[0], rows[1]] }]);
+    });
+
+    it("ignores row actions while a header flow is open, and lets go of it afterward", async () => {
+        let finish;
+        FgridFlowActionModal.open = jest.fn(
+            () =>
+                new Promise((resolve) => {
+                    finish = resolve;
+                })
+        );
+        getRecordsByIds.mockResolvedValue([rows[0]]);
+        const element = build_([massFlow()], {
+            rowActions: actions({ type: "Flow", flowApiName: "Row_Flow", flowRecordVariable: "record" })
+        });
+        await tick(element, [rows[0]]);
+        await click(element, "Change Owner");
+
+        const rowClick = () =>
+            table(element).dispatchEvent(
+                new CustomEvent("rowaction", { detail: { action: { name: "fgridRowAction" }, row: rows[1] } })
+            );
+        rowClick();
+        await settle();
+        expect(FgridFlowActionModal.open).toHaveBeenCalledTimes(1);
+        expect(element.outputClickedActionName).toBe("change_owner");
+
+        finish({ status: "FINISHED", outputVariables: [] });
+        await settle();
+        await settle();
+        FgridFlowActionModal.open = jest.fn(() => Promise.resolve(undefined));
+        rowClick();
+        await settle();
+        await settle();
+
+        expect(FgridFlowActionModal.open).toHaveBeenCalledTimes(1);
+        expect(FgridFlowActionModal.open.mock.calls[0][0].flowApiName).toBe("Row_Flow");
+    });
+
+    it("reads a user-defined grid's rows back from its Text variable", async () => {
+        stubFlowModal({
+            status: "FINISHED",
+            outputVariables: [{ name: "rowsText", value: '[{"Id":"1","Name":"Acme Renamed"}]' }]
+        });
+        const element = build({
+            isUserDefinedObject: true,
+            columnFields: "Id, Name",
+            recordsJson: '[{"Id":"1","Name":"Acme"},{"Id":"2","Name":"Globex"}]',
+            selectionMode: "Multiple",
+            headerActions: actions(massFlow({ flowRecordVariable: "rowsText", flowIdVariable: null }))
+        });
+        await tick(element, [{ Id: "1", Name: "Acme" }]);
+
+        await click(element, "Change Owner");
+
+        expect(table(element).data.map((row) => row.Name)).toEqual(["Acme Renamed", "Globex"]);
+    });
+
+    it("shows the buttons right of the search, in order, with the rest in a menu", async () => {
+        const element = build_(
+            [{ type: "Next" }, { type: "RemoveSelected" }, massFlow(), massFlow({ label: "Fourth" })],
+            { showSearchBar: true, headerActionsVisibleCount: 2 }
+        );
+        await Promise.resolve();
+
+        const group = element.shadowRoot.querySelector(".grid__toolbar-actions");
+        const order = [...group.children].map((child) => child.className);
+        expect(order.findIndex((name) => name.includes("grid__search"))).toBeLessThan(
+            order.findIndex((name) => name.includes("grid__header-actions"))
+        );
+        expect(buttons(element).map((candidate) => candidate.label)).toEqual(["Next", "Remove Selected"]);
+        expect(menuItems(element).map((item) => item.label)).toEqual(["Change Owner", "Fourth"]);
+        expect(element.shadowRoot.querySelector(".grid__header-more").alternativeText).toBe("More Actions");
+    });
+
+    it("joins the buttons and the menu into one group, as a record page's actions are", async () => {
+        const element = build_([{ type: "Next" }, { type: "RemoveSelected" }, massFlow()], {
+            headerActionsVisibleCount: 2
+        });
+        await Promise.resolve();
+
+        const list = element.shadowRoot.querySelector("ul.grid__header-actions");
+        expect(list.classList).toContain("slds-button-group-list");
+        const items = [...list.children];
+        expect(items.map((item) => item.tagName)).toEqual(["LI", "LI", "LI"]);
+        expect(items[0].querySelector("lightning-button").label).toBe("Next");
+        expect(items[1].querySelector("lightning-button").label).toBe("Remove Selected");
+        const more = items[2].querySelector("lightning-button-menu");
+        expect(more.variant).toBe("border-filled");
+        expect(items[2].classList).toContain("slds-button_last");
+    });
+
+    it("shows the toolbar for header actions even with the header and search off", async () => {
+        const element = build_([{ type: "RemoveSelected" }]);
+        await Promise.resolve();
+
+        expect(button(element, "Remove Selected")).toBeTruthy();
+    });
+
+    it("enables each button by the ticked rows, and says why it is off", async () => {
+        const element = build_([
+            { type: "RemoveSelected" },
+            massFlow({ label: "One Only", flowRecordIsCollection: false, flowIdVariable: null })
+        ]);
+        await Promise.resolve();
+
+        expect(button(element, "Remove Selected").disabled).toBe(true);
+        expect(button(element, "Remove Selected").title).toBe("Select at least one row.");
+
+        await tick(element, [rows[0]]);
+        expect(button(element, "Remove Selected").disabled).toBe(false);
+        expect(button(element, "One Only").disabled).toBe(false);
+
+        await tick(element, [rows[0], rows[1]]);
+        expect(button(element, "One Only").disabled).toBe(true);
+        expect(button(element, "One Only").title).toBe("Select one row.");
+    });
+
+    it("removes every ticked row, and Undo puts the whole batch back", async () => {
+        const element = build_([{ type: "RemoveSelected" }]);
+        await tick(element, [rows[0], rows[2]]);
+
+        await click(element, "Remove Selected");
+
+        expect(element.removedCount).toBe(2);
+        expect(element.outputClickedActionName).toBe("remove_selected");
+        expect(element.selectedCount).toBe(0);
+        const undo = [...element.shadowRoot.querySelectorAll("lightning-button")].find((b) => b.label === "Undo");
+        undo.click();
+        await Promise.resolve();
+        expect(element.removedCount).toBe(0);
+    });
+
+    it("removes nothing when the ticked rows would pass the removal cap", async () => {
+        const element = build_([{ type: "RemoveSelected" }], { maxRemovedRows: 1 });
+        await tick(element, [rows[0], rows[1]]);
+
+        await click(element, "Remove Selected");
+
+        expect(element.removedCount).toBe(0);
+        expect(element.shadowRoot.textContent).toContain("You can only remove 1 row at once.");
+    });
+
+    it("goes to the next screen, and the selection rule still applies", async () => {
+        const element = build_([{ type: "Next", requiresSelection: false }], {
+            availableActions: ["NEXT"],
+            minSelection: 1
+        });
+        const fired = [];
+        element.addEventListener("lightning__flownavigationnext", (event) => fired.push(event));
+        await Promise.resolve();
+
+        await click(element, "Next");
+
+        expect(fired).toHaveLength(1);
+        expect(element.outputClickedActionName).toBe("next");
+        // Flow validates before it moves on, exactly as for the Next button.
+        expect(element.validate().isValid).toBe(false);
+    });
+
+    it("hands a screen flow every ticked row through its collection variables", async () => {
+        const opened = stubFlowModal({ status: "FINISHED", outputVariables: [] });
+        getRecordsByIds.mockResolvedValue([rows[0], rows[1]]);
+        const element = build_([massFlow()]);
+        await tick(element, [rows[0], rows[1]]);
+
+        await click(element, "Change Owner");
+
+        expect(opened).toHaveLength(1);
+        expect(opened[0].flowApiName).toBe("Mass_Update");
+        expect(opened[0].label).toBe("Edit Record");
+        expect(opened[0].flowInputVariables).toEqual([
+            { name: "records", type: "SObject", value: [rows[0], rows[1]] },
+            { name: "ids", type: "String", value: [rows[0].Id, rows[1].Id] }
+        ]);
+    });
+
+    it("fills a single variable when exactly one row is ticked", async () => {
+        const opened = stubFlowModal({ status: "FINISHED", outputVariables: [] });
+        getRecordsByIds.mockResolvedValue([rows[3]]);
+        const element = build_([
+            massFlow({ flowRecordVariable: "record", flowRecordIsCollection: false, flowIdVariable: null })
+        ]);
+        await tick(element, [rows[3]]);
+
+        await click(element, "Change Owner");
+
+        expect(opened[0].flowInputVariables).toEqual([{ name: "record", type: "SObject", value: rows[3] }]);
+    });
+
+    it("acts on ticked rows the search is hiding", async () => {
+        const opened = stubFlowModal({ status: "FINISHED", outputVariables: [] });
+        getRecordsByIds.mockResolvedValue([rows[0], rows[1]]);
+        const element = build_([massFlow()], { showSearchBar: true });
+        await tick(element, [rows[0], rows[1]]);
+        const search = element.shadowRoot.querySelector(".grid__search lightning-input");
+        search.value = "Account 4";
+        search.dispatchEvent(new CustomEvent("change"));
+        await Promise.resolve();
+        expect(table(element).data.map((row) => row.Name)).toEqual(["Account 4"]);
+
+        await click(element, "Change Owner");
+
+        expect(opened[0].flowInputVariables[0].value.map((row) => row.Name)).toEqual(["Account 0", "Account 1"]);
+    });
+
+    it("runs an autolaunched flow on the ticked rows in Apex", async () => {
+        runFlowForRecords.mockResolvedValue({});
+        getRecordsByIds.mockResolvedValue([rows[0], rows[1]]);
+        const element = build_([massFlow({ flowLaunchMode: "Headless" })]);
+        await tick(element, [rows[0], rows[1]]);
+
+        await click(element, "Change Owner");
+
+        expect(runFlowForRecords).toHaveBeenCalledTimes(1);
+        const args = runFlowForRecords.mock.calls[0][0];
+        expect(args).toMatchObject({
+            flowApiName: "Mass_Update",
+            objectApiName: "Account",
+            recordVariable: "records",
+            idVariable: "ids"
+        });
+        expect(JSON.parse(args.recordsJson).map((row) => row.Id)).toEqual([rows[0].Id, rows[1].Id]);
+    });
+
+    it("sends the same keys to an autolaunched flow as to a screen flow", async () => {
+        // A user-defined grid keyed on something other than Id: the modal already
+        // sent these keys, and Apex used to find no Id and send nothing.
+        runFlowForRecords.mockResolvedValue({});
+        const element = build({
+            isUserDefinedObject: true,
+            keyField: "Code",
+            columnFields: "Code, Name",
+            recordsJson: '[{"Code":"A","Name":"Alpha"},{"Code":"B","Name":"Beta"}]',
+            selectionMode: "Multiple",
+            headerActions: actions(massFlow({ flowLaunchMode: "Headless", flowRecordVariable: null }))
+        });
+        await tick(element, [
+            { Code: "A", Name: "Alpha" },
+            { Code: "B", Name: "Beta" }
+        ]);
+
+        await click(element, "Change Owner");
+
+        expect(runFlowForRecords.mock.calls[0][0].recordIds).toEqual(["A", "B"]);
+    });
+
+    it("re-reads the ticked rows afterward and reports one success", async () => {
+        stubFlowModal({ status: "FINISHED", outputVariables: [] });
+        getRecordsByIds.mockResolvedValue([
+            { ...rows[0], Industry: "Banking" },
+            { ...rows[1], Industry: "Banking" }
+        ]);
+        const element = build_([massFlow()]);
+        const seen = toasts();
+        await tick(element, [rows[0], rows[1]]);
+
+        await click(element, "Change Owner");
+
+        expect(getRecordsByIds).toHaveBeenCalledTimes(1);
+        expect(getRecordsByIds.mock.calls[0][0].recordIds).toEqual([rows[0].Id, rows[1].Id]);
+        const shown = table(element).data;
+        expect(shown.find((row) => row.Id === rows[0].Id).Industry).toBe("Banking");
+        expect(shown.find((row) => row.Id === rows[1].Id).Industry).toBe("Banking");
+        expect(seen.map((toast) => toast.label)).toEqual(["Your changes are saved."]);
+    });
+
+    it("uses a returned collection instead, adding records the grid did not hold", async () => {
+        stubFlowModal({
+            status: "FINISHED",
+            outputVariables: [
+                {
+                    name: "records",
+                    value: [
+                        { Id: rows[0].Id, Name: "Returned" },
+                        { Id: "001x999999999999", Name: "Brand New" }
+                    ]
+                }
+            ]
+        });
+        getRecordsByIds.mockResolvedValue([rows[0], rows[1]]);
+        const element = build_([massFlow()]);
+        await tick(element, [rows[0], rows[1]]);
+
+        await click(element, "Change Owner");
+
+        const names = table(element).data.map((row) => row.Name);
+        expect(names).toContain("Returned");
+        expect(names).toContain("Brand New");
+    });
+
+    it("counts the rows a header flow deleted", async () => {
+        stubFlowModal({ status: "FINISHED", outputVariables: [] });
+        getRecordsByIds.mockResolvedValue([]);
+        const element = build_([massFlow()]);
+        const seen = toasts();
+        await tick(element, [rows[0], rows[1]]);
+
+        await click(element, "Change Owner");
+
+        expect(element.removedCount).toBe(2);
+        expect(seen.map((toast) => toast.label)).toEqual(["2 records were deleted."]);
+    });
+
+    it("does not launch twice while its flow is still open", async () => {
+        FgridFlowActionModal.open = jest.fn(() => new Promise(() => {}));
+        const element = build_([massFlow()]);
+        await tick(element, [rows[0]]);
+
+        await click(element, "Change Owner");
+        expect(button(element, "Change Owner").disabled).toBe(true);
+        button(element, "Change Owner").click();
+        await settle();
+
+        expect(FgridFlowActionModal.open).toHaveBeenCalledTimes(1);
+    });
+
+    it("sends a user-defined grid's rows to a Text variable as one JSON array", async () => {
+        const opened = stubFlowModal({ status: "FINISHED", outputVariables: [] });
+        const element = build({
+            isUserDefinedObject: true,
+            columnFields: "Id, Name",
+            recordsJson: '[{"Id":"1","Name":"Acme"},{"Id":"2","Name":"Globex"}]',
+            selectionMode: "Multiple",
+            headerActions: actions(
+                massFlow({ flowRecordVariable: "rowsText", flowRecordIsCollection: false, flowIdVariable: null })
+            )
+        });
+        await tick(element, [
+            { Id: "1", Name: "Acme" },
+            { Id: "2", Name: "Globex" }
+        ]);
+        // A Text variable takes the whole array, so two rows are allowed.
+        expect(button(element, "Change Owner").disabled).toBe(false);
+
+        await click(element, "Change Owner");
+
+        expect(opened[0].flowInputVariables).toEqual([
+            { name: "rowsText", type: "String", value: '[{"Id":"1","Name":"Acme"},{"Id":"2","Name":"Globex"}]' }
+        ]);
+    });
+});
+
+describe("lookup names the flow did not query", () => {
+    // eslint-disable-next-line no-undef
+    const metadata = require("@salesforce/apex/FlowGridController.getGridMetadata").default;
+    // eslint-disable-next-line no-undef
+    const getRecordNames = require("@salesforce/apex/FlowGridController.getRecordNames").default;
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+    const ACME = "001x00000000000AAA";
+    const GLOBEX = "001x00000000000BBB";
+
+    // Get Records stores the Contact's own fields only, so AccountId comes with no Account.Name.
+    const contacts = [
+        { Id: "003x1", Name: "Ann", AccountId: ACME },
+        { Id: "003x2", Name: "Bob", AccountId: ACME },
+        { Id: "003x3", Name: "Cy", AccountId: GLOBEX, Account: { Name: "Globex Corp" } },
+        { Id: "003x4", Name: "Di", AccountId: null }
+    ];
+
+    async function buildWithLookup() {
+        const element = build({ objectApiName: "Contact", columnFields: '["Name","AccountId"]', records: contacts });
+        metadata.emit({
+            objectInfo: { apiName: "Contact", isAccessible: true },
+            columns: [
+                { fieldPath: "Name", label: "Name", dataType: "string", displayType: "STRING", isAccessible: true },
+                {
+                    fieldPath: "AccountId",
+                    label: "Account",
+                    dataType: "reference",
+                    displayType: "REFERENCE",
+                    relationshipName: "Account",
+                    referenceTo: "Account",
+                    isAccessible: true
+                }
+            ]
+        });
+        await settle();
+        await settle();
+        return element;
+    }
+
+    beforeEach(() => getRecordNames.mockReset());
+
+    it("looks up the missing names once and shows them", async () => {
+        getRecordNames.mockResolvedValue({ [ACME]: "Acme" });
+        const element = await buildWithLookup();
+
+        expect(getRecordNames).toHaveBeenCalledTimes(1);
+        // Only the Id with no name on the record, and only once for two rows.
+        expect(getRecordNames.mock.calls[0][0]).toEqual({ recordIds: [ACME] });
+        const table = element.shadowRoot.querySelector("c-fgrid_custom-datatable");
+        const column = table.columns.find((candidate) => candidate.type === "fgridLookup");
+        const label = column.typeAttributes.label.fieldName;
+        expect(table.data.map((row) => row[label])).toEqual(["Acme", "Acme", "Globex Corp", ""]);
+    });
+
+    it("keeps showing the Id when the name cannot be read", async () => {
+        getRecordNames.mockRejectedValue(new Error("no access"));
+        const element = await buildWithLookup();
+
+        const table = element.shadowRoot.querySelector("c-fgrid_custom-datatable");
+        const column = table.columns.find((candidate) => candidate.type === "fgridLookup");
+        expect(table.data[0][column.typeAttributes.label.fieldName]).toBe(ACME);
+    });
+});
+
+describe("a user-defined grid's Records JSON changing on the screen", () => {
+    // Records follows "incoming data is authoritative"; Records JSON had no setter,
+    // so its grid showed the new rows while its outputs and edits stayed stale.
+    const first = '[{"Id":"1","Name":"Acme"},{"Id":"2","Name":"Globex"}]';
+    const build_ = () => build({ isUserDefinedObject: true, columnFields: "Id, Name", recordsJson: first });
+
+    it("sends Remaining Records JSON again when the JSON changes", async () => {
+        const element = build_();
+        await Promise.resolve();
+        expect(JSON.parse(element.outputRemainingRecordsJson)).toHaveLength(2);
+
+        element.recordsJson = '[{"Id":"1","Name":"Acme"},{"Id":"2","Name":"Globex"},{"Id":"3","Name":"Initech"}]';
+        await Promise.resolve();
+
+        expect(JSON.parse(element.outputRemainingRecordsJson).map((row) => row.Name)).toEqual([
+            "Acme",
+            "Globex",
+            "Initech"
+        ]);
+        expect(element.recordCount).toBe(3);
+    });
+
+    it("discards unsaved edits when the rows change, and keeps them when only the text does", async () => {
+        const element = build_();
+        await Promise.resolve();
+        element.shadowRoot
+            .querySelector("c-fgrid_custom-datatable")
+            .dispatchEvent(new CustomEvent("save", { detail: { draftValues: [{ Id: "1", Name: "Edited" }] } }));
+        await Promise.resolve();
+        expect(element.editedCount).toBe(1);
+
+        // Same rows, different spacing: not a change.
+        element.recordsJson = '[ {"Id":"1", "Name":"Acme"}, {"Id":"2", "Name":"Globex"} ]';
+        await Promise.resolve();
+        expect(element.editedCount).toBe(1);
+
+        element.recordsJson = '[{"Id":"1","Name":"Acme"}]';
+        await Promise.resolve();
+        expect(element.editedCount).toBe(0);
     });
 });

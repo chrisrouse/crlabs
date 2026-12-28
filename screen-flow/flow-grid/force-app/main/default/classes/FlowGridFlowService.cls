@@ -165,9 +165,8 @@ public with sharing class FlowGridFlowService {
         String idVariable,
         String recordId
     ) {
-        Map<String, Object> outputs = new Map<String, Object>();
         if (String.isBlank(flowApiName)) {
-            return outputs;
+            return new Map<String, Object>();
         }
 
         Map<String, Object> inputs = new Map<String, Object>();
@@ -181,12 +180,148 @@ public with sharing class FlowGridFlowService {
             inputs.put(idVariable, recordId);
         }
 
+        return startAndReadOutputs(flowApiName, inputs, listFlowVariables(flowApiName));
+    }
+
+    /**
+     * Runs an autolaunched flow on several records -- a header action on the
+     * ticked rows -- and returns its output variables.
+     *
+     * Each mapped variable is filled by its own kind, read from the flow's
+     * declaration: a collection gets every record (or every Id), a single variable
+     * gets a value only when exactly one record was sent.
+     *
+     * @param flowApiName API name of the autolaunched flow
+     * @param objectApiName object type of the records; blank for a user-defined grid
+     * @param recordsJson the ticked rows, as a JSON array
+     * @param recordVariable flow input variable receiving the records
+     * @param idVariable flow input variable receiving the record Ids
+     * @param recordIds the rows' keys, as the component sends a screen flow
+     * @return every output variable the flow declares, keyed by API name
+     *
+     * @example
+     * Map<String, Object> outputs = FlowGridFlowService.runFlowForRecords(
+     *     'Change_Owner', 'Account', JSON.serialize(accounts), 'records', null, null);
+     */
+    public static Map<String, Object> runFlowForRecords(
+        String flowApiName,
+        String objectApiName,
+        String recordsJson,
+        String recordVariable,
+        String idVariable,
+        List<String> recordIds
+    ) {
+        if (String.isBlank(flowApiName)) {
+            return new Map<String, Object>();
+        }
+        List<FlowVariable> variables = listFlowVariables(flowApiName);
+        Map<String, Boolean> isCollectionByName = new Map<String, Boolean>();
+        for (FlowVariable variable : variables) {
+            isCollectionByName.put(variable.apiName, variable.isCollection == true);
+        }
+        Map<String, Object> inputs = buildRecordsInputs(
+            objectApiName,
+            recordsJson,
+            recordVariable,
+            idVariable,
+            recordIds,
+            isCollectionByName
+        );
+        return startAndReadOutputs(flowApiName, inputs, variables);
+    }
+
+    /**
+     * Maps several records onto a flow's record and Id variables by each
+     * variable's kind. Kept apart from the interview so the decision is testable
+     * without a real flow.
+     *
+     * A user-defined grid has no object to type the rows as, so its record
+     * variable is a Text one and receives the JSON array unchanged. The Ids are
+     * the keys the component sends -- the same ones a screen flow gets -- so a
+     * grid keyed on something other than Id still passes them.
+     */
+    @TestVisible
+    private static Map<String, Object> buildRecordsInputs(
+        String objectApiName,
+        String recordsJson,
+        String recordVariable,
+        String idVariable,
+        List<String> recordIds,
+        Map<String, Boolean> isCollectionByName
+    ) {
+        Map<String, Object> inputs = new Map<String, Object>();
+        if (String.isNotBlank(idVariable) && recordIds != null) {
+            putByKind(inputs, idVariable, new List<String>(recordIds), isCollectionByName.get(idVariable) == true);
+        }
+        if (readRows(recordsJson) == null) {
+            return inputs;
+        }
+        if (String.isNotBlank(recordVariable)) {
+            Object records = String.isBlank(objectApiName)
+                ? (Object) recordsJson
+                : (Object) deserializeRecords(objectApiName, recordsJson);
+            putByKind(inputs, recordVariable, records, isCollectionByName.get(recordVariable) == true);
+        }
+        return inputs;
+    }
+
+    /** The whole list for a collection; its only element for a single variable. */
+    private static void putByKind(Map<String, Object> inputs, String name, Object values, Boolean isCollection) {
+        if (values == null) {
+            return;
+        }
+        if (values instanceof String) {
+            // A user-defined grid's rows as JSON text, for a Text variable.
+            inputs.put(name, values);
+            return;
+        }
+        List<Object> items = (List<Object>) values;
+        if (isCollection) {
+            inputs.put(name, values);
+        } else if (items.size() == 1) {
+            inputs.put(name, items[0]);
+        }
+    }
+
+    /** The rows as untyped maps, or null when the JSON is not an array. */
+    private static List<Object> readRows(String recordsJson) {
+        if (String.isBlank(recordsJson)) {
+            return null;
+        }
+        try {
+            Object parsed = JSON.deserializeUntyped(recordsJson);
+            return parsed instanceof List<Object> ? (List<Object>) parsed : null;
+        } catch (Exception error) {
+            return null;
+        }
+    }
+
+    /** Rebuilds typed SObjects from the JSON array the component sent. */
+    private static List<SObject> deserializeRecords(String objectApiName, String recordsJson) {
+        Type listType = Type.forName('List<' + objectApiName.trim() + '>');
+        if (listType == null) {
+            return null;
+        }
+        try {
+            return (List<SObject>) JSON.deserialize(recordsJson, listType);
+        } catch (Exception error) {
+            return null;
+        }
+    }
+
+    /** Starts the interview and reads back whatever the flow declares as output. */
+    private static Map<String, Object> startAndReadOutputs(
+        String flowApiName,
+        Map<String, Object> inputs,
+        List<FlowVariable> variables
+    ) {
         Flow.Interview interview = Flow.Interview.createInterview(flowApiName, inputs);
         interview.start();
 
         // Read back whatever the flow declares as output, so the caller does not
         // have to know the names in advance.
-        for (FlowVariable variable : listFlowVariables(flowApiName)) {
+        Map<String, Object> outputs = new Map<String, Object>();
+        for (FlowVariable variable : variables) {
             if (variable.isOutput == true) {
                 outputs.put(variable.apiName, interview.getVariableValue(variable.apiName));
             }

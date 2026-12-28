@@ -135,6 +135,43 @@
                                                 </template>
                                             </div>
                                         </template>
+                                        <!-- Inert: the preview has no ticked rows to act on. -->
+                                        <template lwc:if={hasPreviewHeaderActions}>
+                                            <ul class="slds-button-group-list preview__header-actions">
+                                                <template for:each={previewHeaderButtons} for:item="action">
+                                                    <li key={action.name}>
+                                                        <lightning-button
+                                                            class="preview__header-action"
+                                                            label={action.label}
+                                                            icon-name={action.iconName}
+                                                        ></lightning-button>
+                                                    </li>
+                                                </template>
+                                                <template lwc:if={hasPreviewHeaderOverflow}>
+                                                    <li
+                                                        class="slds-dropdown-trigger slds-dropdown-trigger_click slds-button_last"
+                                                    >
+                                                        <lightning-button-menu
+                                                            class="preview__header-more"
+                                                            variant="border-filled"
+                                                            alternative-text="More Actions"
+                                                            menu-alignment="right"
+                                                        >
+                                                            <template
+                                                                for:each={previewHeaderOverflow}
+                                                                for:item="action"
+                                                            >
+                                                                <lightning-menu-item
+                                                                    key={action.name}
+                                                                    value={action.name}
+                                                                    label={action.label}
+                                                                ></lightning-menu-item>
+                                                            </template>
+                                                        </lightning-button-menu>
+                                                    </li>
+                                                </template>
+                                            </ul>
+                                        </template>
                                     </div>
                                 </div>
                             </template>

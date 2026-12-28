@@ -5,7 +5,7 @@ the `screen-flow/flow-grid` branch. Everything below is deployed to the **Previe
 (`chris-b4pw@force.com`). Paths written `flowgrid/...` further down are from the old
 repo and now sit under `screen-flow/flow-grid/`.
 
-Local checks: **788 Jest tests** (2026-12-27), 69 Flow Grid Apex tests passing in the org, ESLint and Prettier clean, full-package deploy
+Local checks: **835 Jest tests** (2026-12-27), FlowGridFlowServiceTest, FlowGridControllerTest and FlowGridRecordServiceTest 44/44 in the org (coverage 91%, 94% and 93%), ESLint and Prettier clean, full-package deploy
 succeeds. The SLDS linter (2.0.0) reports **0 errors and 55 warnings** (2026-12-26),
 down from 227. Every hardcoded color now goes through a hook, with the old value as
 the fallback (the filter dialog's #080707 backdrop has no hook and stays). Choices,
@@ -443,9 +443,8 @@ Grid, and properties can never be removed once it ships in a managed package.
   `rowActionFlowIdVariable`, `rowActionFlowSavesChanges`.
 - **What stayed shared.** Display (now Icon, Button or **Menu**), position, icon
   color, button variant and icon position, Maximum Rows That Can Be Removed, and,
-  by Chris's choice, Modal Header, Modal Size, Prevent Closing and the three
-  messages. Those four text settings still take Flow resources, which a value
-  inside the JSON could not.
+  by Chris's choice, Modal Header, Modal Size and Prevent Closing. (The three
+  message settings were removed later the same day; see Header actions below.)
 - **Icon and Button show one action**; the editor refuses a second (Add is
   disabled, and Done is blocked if Display is switched back with several). **Menu**
   uses lightning-datatable's own row menu: an item can carry an icon and be
@@ -472,9 +471,7 @@ Grid, and properties can never be removed once it ships in a managed package.
   Active**. Salesforce refuses to remove a component property a flow version uses,
   and refuses a meta property the component code does not declare, so there was no
   in-between deploy.
-- **Header actions later** (discussed, not built): the same list editor and launch
-  code, plus Records/Record Ids collection pickers. A header flow can take a single
-  record or Id variable too, enabled only when exactly one row is ticked.
+- **Header actions**: built later the same day; see the next section.
 
 - [ ] **Check:** the smoke flow still shows the green priority icon, and removing a
       row works as before.
@@ -486,6 +483,104 @@ Grid, and properties can never be removed once it ships in a managed package.
       of Action Column Position and Menu Column Position.
 - [ ] **Check:** Menu with two flows and a Remove: each item runs its own flow with
       its own variables, Remove removes, and Clicked Action Name shows the item.
+
+**Header actions, and Salesforce's own outcome messages — built and deployed 2026-12-27, CONFIRMED BY CHRIS 2026-12-27**
+
+Plan: `docs/superpowers/plans/2026-12-27-header-actions.md`.
+
+- **Messages are fixed now.** Success, Error and Deleted Record Message are gone, at
+  Chris's request to match Salesforce: "Your changes are saved.", "Your changes
+  couldn't be saved.", `Account "Acme" was deleted.` (object label and the record's
+  Name field), `3 Accounts were deleted.`, and "The record was deleted." / "N records
+  were deleted." when there is no label or name. The smoke flow did not reference
+  them, so the deploy went through without touching it.
+- **Header Actions** (`headerActions`, JSON from the same list editor in a header
+  kind) sit right of the search. **Visible Header Actions** (`headerActionsVisibleCount`,
+  default 3) show as buttons; the rest go in a "More Actions" menu. The toolbar row
+  shows whenever there is a header action, even with the header and search off.
+  Types: **Run a Flow**, **Go to Next Screen** (with **Requires Selected Rows**, on by
+  default) and **Remove Selected**. Clicks fill Clicked Action Name; they do not set
+  Actioned Record.
+- **Which rows.** Every ticked row the grid still holds, including ones the search,
+  a filter or paging hides. Removed rows are excluded.
+- **Enablement.** Remove Selected needs a ticked row. A flow whose mapped variables
+  are all single records needs exactly one; any collection variable takes them all.
+  A disabled button's tooltip says "Select one row." or "Select at least one row."
+  While a header flow is open or running, every header button is disabled.
+- **Flow inputs.** A collection variable gets every ticked row (records, or Ids as
+  Text); a single one gets a value only when one row is ticked. A user-defined grid
+  sends the rows to a Text variable as one JSON array. The editor records whether
+  each variable is a collection when the action is opened, and shows a note under
+  each: "Takes a collection, so it gets every ticked row." or "Takes one record, so
+  this button works only when one row is ticked." At run time the flow's declared
+  variables win over the stored flag.
+- **Autolaunched flows** run through the new `FlowGridController.runFlowForRecords`,
+  which fills each variable by its declared kind.
+- **Afterward.** A returned collection in the record variable is upserted (records
+  the grid did not hold are added); otherwise the ticked rows are re-read in one
+  query. Rows that no longer exist are removed and reported as deleted. One message
+  covers the whole action.
+- **Remove Selected** removes all of them or, past Maximum Rows That Can Be Removed,
+  none. **Undo now puts back a whole removal batch**, so after Remove Selected it
+  restores every row it took; a single row removal is unchanged.
+- **Grid Studio** shows the buttons and menu in its preview, inert.
+- **After review, same day.** Maximum Rows That Can Be Removed and the modal
+  settings now also show for a grid whose only remover or screen flow is a header
+  action. Row actions are ignored while a header flow is open or running. The grid
+  looks up each header flow's own variables, so the button rules and inputs follow
+  the flow even when the editor's stored flags are stale.
+- **Header actions look like a record page's actions** (Chris, 2026-12-27, with
+  screenshots of the Account action ribbon). They were separate buttons with gaps,
+  and a long label wrapped onto two lines. Now one `slds-button-group-list`, the
+  ribbon's own markup: an `li` per neutral `lightning-button`, the overflow
+  `lightning-button-menu` (`border-filled`) as the last segment. The group keeps
+  its width, so labels stay on one line. Same in the Studio preview.
+  **Confirmed by Chris 2026-12-27:** joined, one line each, menu attached.
+- **Header-mode copy** (Chris, same day): the flow picker's variable help and its
+  validation, the list's notes and its empty text all say "selected record(s)"
+  rather than "clicked row".
+
+- [x] (confirmed by Chris 2026-12-27) **Check:** a row Flow action's toasts read "Your changes are saved." and, when
+      the flow deletes the record, `Account "<name>" was deleted.`; the three message
+      fields are gone from the Row Action section (re-add the element if Flow Builder
+      still shows them).
+- [x] (confirmed by Chris 2026-12-27, "header actions all work") **Check:** in Flow Builder, the new Header Actions section: Add Action starts
+      with Remove Selected, types are the three above, Requires Selected Rows shows for
+      Go to Next Screen, and a Flow action shows the collection note under each mapped
+      variable. Visible Header Actions appears once there is an action.
+- [x] (confirmed by Chris 2026-12-27, "header actions all work") **Check:** at run time, buttons right of the search, the rest in More Actions;
+      disabled with the tooltip until rows are ticked; Remove Selected and Undo.
+- [x] (confirmed by Chris 2026-12-27, "header actions all work") **Check:** a mass update flow (for example Change Owner taking a record
+      collection) updates every ticked row, including one hidden by the search, and
+      the grid shows the new values; one success message.
+- [x] (Chris 2026-12-27: it works, and changes nothing for what we built) **Check:** whether lightning-datatable's own mass inline edit (tick rows, edit
+      Status on one, "Update N selected items") already covers simple status changes.
+
+**Follow-ups Chris chose, 2026-12-27 — built, deployed and CONFIRMED BY CHRIS 2026-12-27**
+
+- **Header flow Ids are the same in both launch paths.** The grid now sends the
+  keys (each row's Id, or its key when it has none) to `runFlowForRecords`, so an
+  autolaunched header flow on a user-defined grid keyed on, say, a code gets the
+  same values a screen flow does. Apex no longer reads `Id` itself.
+- **Lookup columns show the parent's name even when the flow did not query it.**
+  Get Records stores a record's own fields only, so `AccountId` came with no
+  `Account.Name` and the cell showed the Id. The grid now asks the new
+  `FlowGridController.getRecordNames` for just the Ids without a name, once each.
+  It reads each object's own name field (CaseNumber for Case), one query per object
+  type, in user mode. An object the user cannot read keeps showing the Id.
+- **Records JSON is treated like Records.** On a user-defined grid, a real change
+  to the rows (not just the text's spacing) now discards unsaved edits and sends
+  Remaining Records JSON and Number of Records again.
+- **Clip/Wrap at run time already works** (Chris, 2026-12-27): the datatable's own
+  column menu offers it unless Hide Column Header Actions is ticked. §2.5 gap 5 is
+  closed.
+- **Currency conversion is on hold** until a multi-currency org is available. The
+  Preview Org is not multi-currency, and turning it on cannot be undone.
+
+- [x] (confirmed by Chris 2026-12-27 on an Account grid: Parent Account and Owner show names) **Check:** a Contact grid from Get Records with an Account lookup column
+      shows account names, not Ids.
+- [x] (confirmed by Chris 2026-12-27 with the org-only test flow FlowGrid_Header_Ids_Test, "Mark Hot": every ticked row turned Hot, one correct success toast) **Check:** an autolaunched header flow with a Text collection Id variable gets
+      every selected Id.
 
 **Search box, 2026-12-27**
 
@@ -508,17 +603,17 @@ Grid, and properties can never be removed once it ships in a managed package.
   left it drops its tab bar. The selector is 18rem wide, up from 14rem, to fit
   the Hex, R, G and B fields. Flow Grid's picker tests went from 16 to 12.
 
-- [ ] **Check:** a column color and a rule color in the Studio: the selector opens
+- [x] **Check:** a column color and a rule color in the Studio: the selector opens
       under the swatch with Spectrum, Palette and Saved, no opacity; Done sets the
       color, Cancel and Escape do not; it fits the drawer without clipping.
       **Confirmed by Chris 2026-12-27 on a rule color:** Spectrum, Palette and Saved
       showing, no opacity, fits the drawer, Done sets the color, saved colors work.
-      Cancel confirmed too. Still open: Escape leaves the color unchanged.
+      Cancel and Escape confirmed too ("picker is correct", 2026-12-27).
 - [x] **The shared picker's other flags, confirmed by Chris 2026-12-27** with a
       temporary build (removed again, not committed): `hide-spectrum` showed the
       Palette alone with no tab bar; `hide-palette` with `hide-saved` showed the
       Spectrum alone with no tab bar and no Saved row.
-- [ ] **Check:** the Search Bar and Accordion appearance editors still show the
+- [x] (confirmed by Chris 2026-12-27) **Check:** the Search Bar and Accordion appearance editors still show the
       opacity slider and both tabs.
 
 **From the Avonni Data Table comparison, 2026-12-26 — built and deployed, NOT YET CONFIRMED**
@@ -548,8 +643,8 @@ Grid, and properties can never be removed once it ships in a managed package.
       (not in the records setter: Is User-Defined Object shapes the output and may
       arrive after records), and again when the incoming Records change. **Check:**
       show `{!FlowGrid.outputRemainingRecords}` on the next screen without removing
-      anything — it holds every row. Not covered: a change to Records JSON does not
-      republish it (that input has no setter, and never reset edits either).
+      anything — it holds every row. A change to Records JSON now republishes it
+      too (built 2026-12-27; see the follow-ups above).
 - [x] (confirmed 2026-12-26) **Go to Next Screen row action** (`rowActionType` = `Next`, forward icon,
       "Next"). The click goes to Actioned Record, then the screen advances; on a
       last screen it finishes the flow instead. A Required selection still blocks
@@ -1097,7 +1192,7 @@ falls through to the field-level outputs rather than losing the result.
   staleness detection and no post-action database refresh. Correct: there is no
   record to re-read. A flow that wants the row updated must return it.
 
-### 2.3d Conditional cell formatting — DESIGNED 2026-09-19, NOT BUILT
+### 2.3d Conditional cell formatting — DESIGNED 2026-09-19, BUILT SINCE (`fgrid_formatRules`; this section is the design record)
 
 Declarative per-column formatting rules: when a condition matches, colour the
 cell and optionally add an icon. Replaces the Cell Attributes JSON box, which is
@@ -2327,7 +2422,8 @@ Nothing here is scheduled. Deferred by decision, not oversight.
 4. **Rich text — BUILT 2026-09-28, see 2.3m (check in the org still open).** Originally:
    **Rich text renders as escaped markup.** The baseline ships a dedicated rich
    text cell type; Flow Grid maps TEXTAREA to `text`.
-5. **No runtime Clip/Wrap per column.** The baseline lets the user toggle
+5. **CLOSED 2026-12-27: it already works** through the datatable's own column menu.
+   Originally: **No runtime Clip/Wrap per column.** The baseline lets the user toggle
    wrap/clip from the column header menu at runtime. Flow Grid has only the
    design-time `wrap` attribute.
 6. **Percent fields untested.** The baseline documents `.25 = 25%` and locale

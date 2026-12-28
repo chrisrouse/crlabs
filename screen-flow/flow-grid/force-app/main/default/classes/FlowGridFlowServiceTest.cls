@@ -209,4 +209,144 @@ private class FlowGridFlowServiceTest {
             Assert.isTrue(threw, 'Reached the interview for: ' + attempt[0]);
         }
     }
+
+    /** Two Accounts as the component sends them: a JSON array of plain records. */
+    private static String twoAccountsJson() {
+        return JSON.serialize(
+            new List<Account>{
+                new Account(Id = '001000000000001AAA', Name = 'First'),
+                new Account(Id = '001000000000002AAA', Name = 'Second')
+            }
+        );
+    }
+
+    @IsTest
+    static void buildRecordsInputsGivesCollectionsEveryRecord() {
+        Map<String, Object> inputs = FlowGridFlowService.buildRecordsInputs(
+            'Account',
+            twoAccountsJson(),
+            'records',
+            'recordIds',
+            new List<String>{ '001000000000001AAA', '001000000000002AAA' },
+            new Map<String, Boolean>{ 'records' => true, 'recordIds' => true }
+        );
+
+        List<SObject> records = (List<SObject>) inputs.get('records');
+        Assert.areEqual(2, records.size(), 'A collection variable gets every ticked row');
+        Assert.areEqual('Second', records[1].get('Name'), 'Records arrive in order, typed');
+        Assert.areEqual(
+            new List<String>{ '001000000000001AAA', '001000000000002AAA' },
+            (List<String>) inputs.get('recordIds'),
+            'A collection Id variable gets every Id'
+        );
+    }
+
+    @IsTest
+    static void buildRecordsInputsFillsSingleVariablesOnlyForOneRecord() {
+        Map<String, Boolean> single = new Map<String, Boolean>{ 'record' => false, 'recordId' => false };
+
+        Map<String, Object> two = FlowGridFlowService.buildRecordsInputs(
+            'Account',
+            twoAccountsJson(),
+            'record',
+            'recordId',
+            new List<String>{ '001000000000001AAA', '001000000000002AAA' },
+            single
+        );
+        Assert.isFalse(two.containsKey('record'), 'Two records cannot go into one record variable');
+        Assert.isFalse(two.containsKey('recordId'), 'Two Ids cannot go into one Id variable');
+
+        String oneJson = JSON.serialize(new List<Account>{ new Account(Id = '001000000000001AAA', Name = 'Only') });
+        Map<String, Object> one = FlowGridFlowService.buildRecordsInputs(
+            'Account',
+            oneJson,
+            'record',
+            'recordId',
+            new List<String>{ '001000000000001AAA' },
+            single
+        );
+        Assert.areEqual('Only', ((SObject) one.get('record')).get('Name'), 'One record fills a single variable');
+        Assert.areEqual('001000000000001AAA', one.get('recordId'), 'One Id fills a single Id variable');
+    }
+
+    @IsTest
+    static void buildRecordsInputsSendsAUserDefinedGridAsText() {
+        // No object to type the rows as, so the record variable is a Text one and
+        // gets the rows exactly as the component sent them.
+        String rowsJson = '[{"Name":"A"},{"Name":"B"}]';
+        Map<String, Object> inputs = FlowGridFlowService.buildRecordsInputs(
+            null,
+            rowsJson,
+            'rowsText',
+            null,
+            null,
+            new Map<String, Boolean>{ 'rowsText' => false }
+        );
+
+        Assert.areEqual(rowsJson, inputs.get('rowsText'), 'The JSON array goes through unchanged');
+    }
+
+    @IsTest
+    static void buildRecordsInputsAddsNothingForBlankNamesOrBadJson() {
+        Map<String, Boolean> flags = new Map<String, Boolean>{ 'records' => true };
+        Assert.areEqual(
+            0,
+            FlowGridFlowService.buildRecordsInputs('Account', twoAccountsJson(), null, ' ', null, flags).size(),
+            'Blank variable names map nothing'
+        );
+        Assert.areEqual(
+            0,
+            FlowGridFlowService.buildRecordsInputs('Account', 'not json', 'records', null, null, flags).size(),
+            'Rows that cannot be read map nothing'
+        );
+    }
+
+    @IsTest
+    static void buildRecordsInputsTakesTheKeysTheGridSends() {
+        // A user-defined grid keyed on a code has no Id field to read; the keys
+        // come from the component, the same ones a screen flow is sent.
+        Map<String, Object> inputs = FlowGridFlowService.buildRecordsInputs(
+            null,
+            '[{"Code":"A"},{"Code":"B"}]',
+            null,
+            'codes',
+            new List<String>{ 'A', 'B' },
+            new Map<String, Boolean>{ 'codes' => true }
+        );
+
+        Assert.areEqual(new List<String>{ 'A', 'B' }, (List<String>) inputs.get('codes'), 'Every key, in order');
+    }
+
+    @IsTest
+    static void runFlowForRecordsReturnsEmptyForABlankFlowName() {
+        Map<String, Object> outputs = FlowGridFlowService.runFlowForRecords(
+            ' ',
+            'Account',
+            twoAccountsJson(),
+            'records',
+            null,
+            null
+        );
+
+        Assert.areEqual(0, outputs.size(), 'No flow name means no interview and no outputs');
+    }
+
+    @IsTest
+    static void runFlowForRecordsFailsLoudlyOnAnUnknownFlow() {
+        Boolean threw = false;
+        try {
+            FlowGridFlowService.runFlowForRecords(
+                'No_Such_Flow_Anywhere',
+                'Account',
+                twoAccountsJson(),
+                'records',
+                null,
+                null
+            );
+        } catch (Exception error) {
+            threw = true;
+        }
+
+        Assert.isTrue(threw, 'An unknown flow cannot be started, and that must not pass silently');
+    }
 }

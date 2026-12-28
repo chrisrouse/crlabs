@@ -51,7 +51,7 @@
                 placeholder="Variable name in the launched flow"
                 value={recordVariable}
                 required={variablesRequired}
-                field-level-help="Passes the entire record into the launched flow — enter the variable's API name, or leave blank to omit it. Mark the variable available for output as well if the flow should hand the edited record back, including unsaved changes; input only means the grid re-reads the row from the database instead. With a user-defined object, declare it as a Text variable: the row is sent as JSON, and JSON is what the flow should return."
+                field-level-help={recordVariableHelp}
                 onchange={handleVariableChange}
             ></lightning-input>
 
@@ -62,7 +62,7 @@
                 placeholder="Variable name in the launched flow"
                 value={idVariable}
                 required={variablesRequired}
-                field-level-help="Passes the record Id into the launched flow — enter the variable's API name, or leave blank to omit it. Input only is enough, since nothing is read back from it. Suits a flow that re-queries or updates the record itself."
+                field-level-help={idVariableHelp}
                 onchange={handleVariableChange}
             ></lightning-input>
         </template>

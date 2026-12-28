@@ -194,6 +194,11 @@
 }
 
 /* Mirrors the runtime grid's toolbar: title left, search and Filters right. */
+.preview__header-actions {
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
 .preview__toolbar-actions {
     display: flex;
     align-items: center;

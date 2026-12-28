@@ -49,7 +49,7 @@
             </ul>
         </template>
         <template lwc:else>
-            <p class="slds-text-body_small slds-text-color_weak">No row actions. Add one to show it on each row.</p>
+            <p class="slds-text-body_small slds-text-color_weak">{emptyText}</p>
         </template>
 
         <lightning-button
@@ -100,19 +100,35 @@
                     <c-fgrid_flow-action-config
                         data-reportable
                         label="Flow to Launch"
-                        help="Select an active flow to run for the clicked row."
+                        help={flowHelp}
+                        for-selection={isHeader}
                         required
                         flow-api-name={editing.flowApiName}
                         record-variable={editing.flowRecordVariable}
                         id-variable={editing.flowIdVariable}
                         onpropertychange={handleFlowConfig}
                     ></c-fgrid_flow-action-config>
+                    <template for:each={variableNotes} for:item="note">
+                        <p key={note.key} class="slds-text-body_small slds-text-color_weak actlist__kind">
+                            {note.text}
+                        </p>
+                    </template>
                     <lightning-input
                         type="checkbox"
                         label="The Launched Flow Saves Its Own Changes"
                         checked={editing.flowSavesChanges}
                         field-level-help="Check this when the flow performs its own DML. The grid then compares each change against the record as re-read from the database and reports only what is still unsaved through Edited Records, so the calling flow does not save it twice."
                         onchange={handleSavesChanges}
+                    ></lightning-input>
+                </template>
+
+                <template lwc:if={editing.isNext}>
+                    <lightning-input
+                        type="checkbox"
+                        label="Requires Selected Rows"
+                        checked={editing.requiresSelection}
+                        field-level-help="Leave this on so the button works only once a row is ticked. Turn it off to let it move on with nothing ticked."
+                        onchange={handleRequiresSelection}
                     ></lightning-input>
                 </template>
 

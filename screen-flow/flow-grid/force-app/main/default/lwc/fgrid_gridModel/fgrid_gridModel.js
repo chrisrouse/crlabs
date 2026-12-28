@@ -1161,7 +1161,7 @@ export function buildColumns(fields, config = {}, options = {}) {
  * @param {string} keyField unique row identifier property
  * @returns {object[]} flat rows safe to hand to `lightning-datatable`
  */
-export function buildRows(records, columns, keyField = "Id", picklistContext = null) {
+export function buildRows(records, columns, keyField = "Id", picklistContext = null, lookupNames = null) {
     if (!Array.isArray(records)) {
         return [];
     }
@@ -1229,7 +1229,8 @@ export function buildRows(records, columns, keyField = "Id", picklistContext = n
             const name = column.fgridLookupRelationship
                 ? resolvePath(record, `${column.fgridLookupRelationship}.${LOOKUP_NAME_FIELD}`)
                 : null;
-            row[column.fieldName + LOOKUP_LABEL_SUFFIX] = name ?? id ?? "";
+            // Then a name the grid looked up itself, then the Id.
+            row[column.fieldName + LOOKUP_LABEL_SUFFIX] = name ?? (id ? lookupNames?.[id] : null) ?? id ?? "";
             row[column.fieldName + LINK_SUFFIX] = column.fgridLookupLink && id ? `/${id}` : null;
         });
 
@@ -2297,6 +2298,29 @@ export function paginate(rows, page = 1, perPage = 10) {
 export const ROW_ACTION_NAME = "fgridRowAction";
 
 /**
+ * The toast text for a flow action's outcome, in Salesforce's own wording.
+ *
+ * Fixed rather than configurable: Chris chose to match the platform's messages
+ * over three admin properties that could each disagree with the count.
+ *
+ * @param {"success"|"error"|"deleted"} outcome what happened
+ * @param {{count?: number, objectLabel?: string, pluralLabel?: string, recordName?: string}} [details]
+ * @returns {string} the message
+ */
+export function flowOutcomeMessage(outcome, { count = 1, objectLabel, pluralLabel, recordName } = {}) {
+    if (outcome === "error") {
+        return "Your changes couldn't be saved.";
+    }
+    if (outcome !== "deleted") {
+        return "Your changes are saved.";
+    }
+    if (count > 1) {
+        return `${count} ${pluralLabel || "records"} were deleted.`;
+    }
+    return objectLabel && recordName ? `${objectLabel} "${recordName}" was deleted.` : "The record was deleted.";
+}
+
+/**
  * The label each action type falls back to, and the list of types that exist.
  *
  * Remove, Flow and Next are the only actions. Anything else, including a saved
@@ -2344,6 +2368,24 @@ export function actionNameFrom(text) {
  * @returns {object[]} the actions, in order
  */
 export function parseRowActions(value) {
+    return parseActions(value, ROW_ACTION_DEFAULT_LABELS);
+}
+
+/** The default label for each header action type; also the set of valid types. */
+export const HEADER_ACTION_DEFAULT_LABELS = { Flow: "Run Flow", Next: "Next", RemoveSelected: "Remove Selected" };
+
+/**
+ * Reads the Header Actions property, by the same rules as `parseRowActions`
+ * against the header types.
+ *
+ * @param {string|object[]} value the stored JSON, or an already-parsed list
+ * @returns {object[]} the valid actions, each with a label and a unique name
+ */
+export function parseHeaderActions(value) {
+    return parseActions(value, HEADER_ACTION_DEFAULT_LABELS);
+}
+
+function parseActions(value, defaultLabels) {
     let raw = value;
     if (typeof value === "string") {
         try {
@@ -2357,9 +2399,9 @@ export function parseRowActions(value) {
     }
     const used = new Set([ROW_ACTION_NAME]);
     return raw
-        .filter((item) => item && ROW_ACTION_DEFAULT_LABELS[item.type])
+        .filter((item) => item && defaultLabels[item.type])
         .map((item, index) => {
-            const label = String(item.label ?? "").trim() || ROW_ACTION_DEFAULT_LABELS[item.type];
+            const label = String(item.label ?? "").trim() || defaultLabels[item.type];
             const base = String(item.name ?? "").trim() || actionNameFrom(label) || `action_${index + 1}`;
             let name = base;
             for (let suffix = 2; used.has(name); suffix++) {
@@ -2368,6 +2410,48 @@ export function parseRowActions(value) {
             used.add(name);
             return { ...item, name, label, iconName: item.iconName || null };
         });
+}
+
+/**
+ * Whether a header action can run with this many ticked rows, and why not.
+ *
+ * A flow whose mapped variables are all single records can take only one row;
+ * any collection variable lets it take them all. Next asks for a ticked row
+ * unless `requiresSelection` is false.
+ *
+ * @param {object} action a parsed header action
+ * @param {number} selectedCount ticked rows
+ * @returns {{disabled: boolean, reason: string|null}} the button's state
+ */
+export function headerActionState(action, selectedCount) {
+    const ok = { disabled: false, reason: null };
+    const atLeastOne = selectedCount >= 1 ? ok : { disabled: true, reason: "Select at least one row." };
+    if (action?.type === "Next") {
+        return action.requiresSelection === false ? ok : atLeastOne;
+    }
+    if (action?.type === "Flow") {
+        const mapped = [
+            [action.flowRecordVariable, action.flowRecordIsCollection],
+            [action.flowIdVariable, action.flowIdIsCollection]
+        ].filter(([name]) => name);
+        if (mapped.length && mapped.every(([, isCollection]) => !isCollection)) {
+            return selectedCount === 1 ? ok : { disabled: true, reason: "Select one row." };
+        }
+    }
+    return atLeastOne;
+}
+
+/**
+ * Splits header actions into the buttons shown and the overflow menu.
+ *
+ * @param {object[]} actions parsed header actions, in order
+ * @param {number|string} visibleCount how many show as buttons; blank or not a number means 3
+ * @returns {{buttons: object[], overflow: object[]}} the two groups
+ */
+export function splitHeaderActions(actions, visibleCount) {
+    const parsed = Number.parseInt(visibleCount, 10);
+    const count = Number.isNaN(parsed) || parsed < 0 ? 3 : parsed;
+    return { buttons: actions.slice(0, count), overflow: actions.slice(count) };
 }
 
 /**

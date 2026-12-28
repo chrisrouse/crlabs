@@ -81,6 +81,7 @@ describe("panel layout", () => {
             "find",
             "pagination",
             "editing",
+            "headeractions",
             "rowaction",
             "formatting",
             "picklists"
@@ -91,7 +92,7 @@ describe("panel layout", () => {
         const element = build();
         await Promise.resolve();
 
-        expect(element.shadowRoot.querySelectorAll("c-fgrid_property-controls")).toHaveLength(10);
+        expect(element.shadowRoot.querySelectorAll("c-fgrid_property-controls")).toHaveLength(11);
     });
 
     it("offers a Grid Studio launcher and opens nothing until it is clicked", async () => {
@@ -127,7 +128,7 @@ describe("Grid Studio", () => {
         expect(props.size).toBe("large");
         expect(props.objectApiName).toBe("Account");
         expect(props.values.columnFields).toBe('["Name"]');
-        expect(props.sections).toHaveLength(10);
+        expect(props.sections).toHaveLength(11);
     });
 
     it("relays a column config change from the modal's callback to Flow Builder", async () => {

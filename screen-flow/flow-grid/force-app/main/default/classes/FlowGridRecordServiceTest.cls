@@ -126,4 +126,28 @@ private class FlowGridRecordServiceTest {
         Assert.areEqual(idOnly, FlowGridRecordService.safePaths('Account', null), 'Null paths');
         Assert.areEqual(idOnly, FlowGridRecordService.safePaths('Account', new List<String>()), 'Empty paths');
     }
+
+    @IsTest
+    static void fetchRecordNamesReadsEachObjectsOwnNameField() {
+        // Account has Name; Case has CaseNumber instead. Both come back by Id.
+        Account account = new Account(Name = 'Name Lookup Target');
+        insert account;
+        Case supportCase = new Case(Subject = 'Name lookup');
+        insert supportCase;
+        String caseNumber = [SELECT CaseNumber FROM Case WHERE Id = :supportCase.Id].CaseNumber;
+
+        Map<String, String> names = FlowGridRecordService.fetchRecordNames(
+            new List<String>{ account.Id, supportCase.Id, 'not an id', null }
+        );
+
+        Assert.areEqual('Name Lookup Target', names.get(account.Id), 'An Account by its Name');
+        Assert.areEqual(caseNumber, names.get(supportCase.Id), 'A Case by its CaseNumber');
+        Assert.areEqual(2, names.size(), 'Anything that is not an Id is skipped');
+    }
+
+    @IsTest
+    static void fetchRecordNamesReturnsNothingForNoIds() {
+        Assert.areEqual(0, FlowGridRecordService.fetchRecordNames(null).size(), 'Null is no Ids');
+        Assert.areEqual(0, FlowGridRecordService.fetchRecordNames(new List<String>()).size(), 'Empty is no Ids');
+    }
 }

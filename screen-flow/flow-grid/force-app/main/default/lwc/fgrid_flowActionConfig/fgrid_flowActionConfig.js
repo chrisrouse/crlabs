@@ -26,6 +26,17 @@ import getFlows from "@salesforce/apex/FlowGridController.getFlows";
 
 const MISSING_VARIABLE_MESSAGE =
     "Enter a Record Input Variable, a Record ID Input Variable, or both, so the launched flow knows which row was clicked.";
+const MISSING_SELECTION_VARIABLE_MESSAGE =
+    "Enter a Record Input Variable, a Record ID Input Variable, or both, so the launched flow knows which records are selected.";
+
+const RECORD_HELP =
+    "Passes the entire record into the launched flow — enter the variable's API name, or leave blank to omit it. Mark the variable available for output as well if the flow should hand the edited record back, including unsaved changes; input only means the grid re-reads the row from the database instead. With a user-defined object, declare it as a Text variable: the row is sent as JSON, and JSON is what the flow should return.";
+const SELECTION_RECORD_HELP =
+    "Passes the selected record(s) into the launched flow — enter the variable's API name, or leave blank to omit it. A collection variable gets every selected record; a single record variable gets one only when exactly one is selected. Mark it available for output as well if the flow should hand the edited records back; input only means the grid re-reads them from the database instead. With a user-defined object, declare it as a Text variable: the selected records are sent as one JSON array, and JSON is what the flow should return.";
+const ID_HELP =
+    "Passes the record Id into the launched flow — enter the variable's API name, or leave blank to omit it. Input only is enough, since nothing is read back from it. Suits a flow that re-queries or updates the record itself.";
+const SELECTION_ID_HELP =
+    "Passes the selected record Id(s) into the launched flow — enter the variable's API name, or leave blank to omit it. A Text collection gets every selected Id; a single Text variable gets one only when exactly one record is selected. Input only is enough, since nothing is read back from it.";
 
 export default class FgridFlowActionConfig extends LightningElement {
     @api label = "Flow to launch";
@@ -35,6 +46,16 @@ export default class FgridFlowActionConfig extends LightningElement {
     @api flowApiName;
     @api recordVariable;
     @api idVariable;
+    /** True for a header action, which launches its flow for the selected records. */
+    @api forSelection = false;
+
+    get recordVariableHelp() {
+        return this.forSelection ? SELECTION_RECORD_HELP : RECORD_HELP;
+    }
+
+    get idVariableHelp() {
+        return this.forSelection ? SELECTION_ID_HELP : ID_HELP;
+    }
 
     _flows = [];
     _flowsError;
@@ -99,7 +120,10 @@ export default class FgridFlowActionConfig extends LightningElement {
      */
     @api
     get validationMessage() {
-        return this.variablesRequired ? MISSING_VARIABLE_MESSAGE : "";
+        if (!this.variablesRequired) {
+            return "";
+        }
+        return this.forSelection ? MISSING_SELECTION_VARIABLE_MESSAGE : MISSING_VARIABLE_MESSAGE;
     }
 
     /** Shows the required markers' error on the two fields, as Flow Builder validates. */

@@ -23,7 +23,7 @@
  * descriptions are ordinary sentences and are NOT title-cased.
  */
 
-import { parseRowActions } from "c/fgrid_gridModel";
+import { parseRowActions, parseHeaderActions } from "c/fgrid_gridModel";
 
 /** Control types `fgrid_propertyControls` knows how to render. */
 export const CONTROL = {
@@ -134,6 +134,13 @@ export const SINGLE_SELECT_CONTROLS = [
     { label: "Checkbox", value: "Checkbox" }
 ];
 
+/** Header action types: each acts on the selected records. */
+export const HEADER_ACTION_TYPES = [
+    { label: "Run a Flow", value: "Flow" },
+    { label: "Go to Next Screen", value: "Next" },
+    { label: "Remove Selected", value: "RemoveSelected" }
+];
+
 /** What a row action can do. There is no None: an empty list is no action. */
 export const ROW_ACTION_TYPES = [
     { label: "Remove Row", value: "Remove" },
@@ -225,14 +232,7 @@ export const DEFAULTS = {
     rowActionButtonVariant: "neutral",
     rowActionFlowModalHeader: "Edit Record",
     rowActionFlowModalSize: "Medium",
-    // Must be listed here as well as in the `@api` initializers and js-meta.xml.
-    // A default in the component only affects the RUNTIME; this map is what seeds
-    // the editor's fields, so omitting these three showed the admin three empty
-    // boxes whose help text says a blank hides the message -- exactly backwards
-    // from what the component would actually do.
-    rowActionFlowSuccessMessage: "The record was successfully updated.",
-    rowActionFlowErrorMessage: "There was an error updating this record.",
-    rowActionFlowDeleteMessage: "The selected record was deleted."
+    headerActionsVisibleCount: 3
 };
 
 /**
@@ -253,17 +253,18 @@ export const VISIBILITY = {
     // parseRowActions drops unknown types, so an action left over from the
     // removed Standard action does not show sub-options.
     hasRowAction: (v) => parseRowActions(v.rowActions).length > 0,
+    hasHeaderAction: (v) => parseHeaderActions(v.headerActions).length > 0,
     iconAction: (v) => VISIBILITY.hasRowAction(v) && ["Icon", "IconMenu"].includes(v.rowActionDisplay || "Icon"),
     buttonAction: (v) => VISIBILITY.hasRowAction(v) && ["Button", "ButtonMenu"].includes(v.rowActionDisplay),
     /** Icon and Menu, or Button and Menu: the two columns can sit on different sides. */
     combinedAction: (v) => VISIBILITY.hasRowAction(v) && ["IconMenu", "ButtonMenu"].includes(v.rowActionDisplay),
-    removeAction: (v) => parseRowActions(v.rowActions).some((action) => action.type === "Remove"),
-    /** Waits for a chosen flow, so the shared flow settings do not show for an
-     *  action that has not been pointed at anything yet. */
-    flowAction: (v) => parseRowActions(v.rowActions).some((action) => action.type === "Flow" && action.flowApiName),
-    /** Modal options only mean something for a flow that renders screens. */
+    removeAction: (v) =>
+        parseRowActions(v.rowActions).some((action) => action.type === "Remove") ||
+        parseHeaderActions(v.headerActions).some((action) => action.type === "RemoveSelected"),
+    /** Modal options only mean something for a flow that renders screens, row or
+     *  header, and wait for a chosen flow. */
     screenFlowAction: (v) =>
-        parseRowActions(v.rowActions).some(
+        [...parseRowActions(v.rowActions), ...parseHeaderActions(v.headerActions)].some(
             (action) => action.type === "Flow" && action.flowApiName && action.flowLaunchMode !== "Headless"
         )
 };
@@ -570,6 +571,26 @@ export const SECTIONS = [
         ]
     },
     {
+        name: "headeractions",
+        label: "Header Actions",
+        controls: [
+            {
+                property: "headerActions",
+                type: CONTROL.ROW_ACTIONS,
+                kind: "header",
+                label: "Header Actions"
+            },
+            {
+                property: "headerActionsVisibleCount",
+                type: CONTROL.INTEGER,
+                label: "Visible Header Actions",
+                when: ["hasHeaderAction"],
+                min: 0,
+                help: "How many actions show as buttons. The rest go in a menu."
+            }
+        ]
+    },
+    {
         name: "rowaction",
         label: "Row Action",
         controls: [
@@ -642,40 +663,12 @@ export const SECTIONS = [
                 options: MODAL_SIZES,
                 when: ["screenFlowAction"]
             },
-            /* Outcome wording. `flowAction` rather than `screenFlowAction`, because
-             * an autolaunched row action toasts too -- it has no modal, not no
-             * outcome.
-             *
-             * CONTROL.TEXT rather than a new control type: it renders the kit's
-             * value input, so each of these already accepts a text template,
-             * formula or variable as well as a literal. */
             {
                 property: "rowActionFlowPreventClose",
                 type: CONTROL.CHECKBOX,
                 label: "Prevent Closing Until the Flow Finishes",
                 when: ["screenFlowAction"],
                 help: "Hides the close button and blocks Esc so the flow cannot be dismissed part way through. Only the flow finishing or faulting will close it, so use it only when every branch of the flow reaches an end."
-            },
-            {
-                property: "rowActionFlowSuccessMessage",
-                type: CONTROL.TEXT,
-                label: "Success Message",
-                when: ["flowAction"],
-                help: "Message shown when row action is successful. Leave blank to hide message. Does not support rich text."
-            },
-            {
-                property: "rowActionFlowErrorMessage",
-                type: CONTROL.TEXT,
-                label: "Error Message",
-                when: ["flowAction"],
-                help: "Message shown when there is an error with the row action. Leave blank to hide message. Does not support rich text."
-            },
-            {
-                property: "rowActionFlowDeleteMessage",
-                type: CONTROL.TEXT,
-                label: "Deleted Record Message",
-                when: ["flowAction"],
-                help: "Message shown when record is successfully deleted. Leave blank to hide message. Does not support rich text."
             }
         ]
     },

@@ -947,3 +947,44 @@ describe("sample records follow the Flow", () => {
         expect(element.shadowRoot.querySelector(".preview__match-case-note")).toBeNull();
     });
 });
+
+describe("header actions in the preview", () => {
+    const headerActions = JSON.stringify([
+        { type: "Flow", label: "Change Owner", flowApiName: "Mass_Update" },
+        { type: "RemoveSelected" },
+        { type: "Next" }
+    ]);
+
+    it("shows the buttons and the overflow menu, even with the header and search off", async () => {
+        const element = build({ headerActions, headerActionsVisibleCount: 2 });
+        await flushPromises();
+
+        const buttons = [...element.shadowRoot.querySelectorAll("lightning-button.preview__header-action")];
+        expect(buttons.map((button) => button.label)).toEqual(["Change Owner", "Remove Selected"]);
+        const items = [...element.shadowRoot.querySelectorAll(".preview__header-more lightning-menu-item")];
+        expect(items.map((item) => item.label)).toEqual(["Next"]);
+    });
+
+    it("joins them into one group, as the runtime grid does", async () => {
+        const element = build({ headerActions, headerActionsVisibleCount: 2 });
+        await flushPromises();
+
+        const list = element.shadowRoot.querySelector("ul.preview__header-actions");
+        expect(list.classList).toContain("slds-button-group-list");
+        const items = [...list.children];
+        expect(items.map((item) => item.tagName)).toEqual(["LI", "LI", "LI"]);
+        expect(items[2].classList).toContain("slds-button_last");
+        expect(items[2].querySelector("lightning-button-menu").variant).toBe("border-filled");
+    });
+
+    it("keeps them inert: a click does nothing to the preview", async () => {
+        const element = build({ headerActions });
+        await flushPromises();
+        const before = datatable(element).data.length;
+
+        element.shadowRoot.querySelector("lightning-button.preview__header-action").click();
+        await flushPromises();
+
+        expect(datatable(element).data).toHaveLength(before);
+    });
+});

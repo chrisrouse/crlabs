@@ -11,6 +11,17 @@ jest.mock(
     { virtual: true }
 );
 
+// An emittable wire, so a test can say what the chosen flow's variables are.
+jest.mock(
+    "@salesforce/apex/FlowGridController.getFlowVariables",
+    () => {
+        // eslint-disable-next-line no-undef
+        const { createApexTestWireAdapter } = require("@salesforce/wire-service-jest-util");
+        return { default: createApexTestWireAdapter(jest.fn()) };
+    },
+    { virtual: true }
+);
+
 /** Builds the list, and records every value it publishes. */
 function build({ actions, display = "Menu" } = {}) {
     const element = createElement("c-fgrid_row-action-list", { is: FgridRowActionList });
@@ -234,5 +245,110 @@ describe("validation", () => {
 
         expect(element.validationMessage).toBe("");
         expect(element.reportValidity()).toBe(true);
+    });
+});
+
+describe("header actions", () => {
+    // eslint-disable-next-line no-undef
+    const getFlowVariables = require("@salesforce/apex/FlowGridController.getFlowVariables").default;
+
+    function buildHeader(actions) {
+        const element = createElement("c-fgrid_row-action-list", { is: FgridRowActionList });
+        element.kind = "header";
+        element.label = "Header Actions";
+        element.value = actions ? JSON.stringify(actions) : undefined;
+        const published = [];
+        element.addEventListener("propertychange", (event) => {
+            published.push(event.detail);
+            element.value = event.detail.value;
+        });
+        document.body.appendChild(element);
+        return { element, published, last: () => JSON.parse(published.at(-1).value) };
+    }
+
+    async function openHeader(actions) {
+        const built = buildHeader(actions);
+        await flush();
+        rows(built.element)[0].click();
+        await flush();
+        return built;
+    }
+
+    it("publishes Header Actions, starting from Remove Selected", async () => {
+        const { element, published, last } = buildHeader();
+        await flush();
+        expect(element.shadowRoot.textContent).toContain(
+            "No header actions. Add one to act on the selected record(s)."
+        );
+
+        addButton(element).click();
+        await flush();
+
+        expect(published.at(-1).property).toBe("headerActions");
+        const picker = () => drawer(element).querySelector("c-fgrid_flow-action-config");
+        expect(picker()).toBeNull();
+        expect(last()).toEqual([{ type: "RemoveSelected", label: "Remove Selected", name: "remove_selected" }]);
+    });
+
+    it("puts the flow picker in its selection wording, and names the selected records in validation", async () => {
+        const { element } = await openHeader([{ type: "Flow", label: "Change Owner", flowApiName: "Mass_Update" }]);
+
+        const picker = drawer(element).querySelector("c-fgrid_flow-action-config");
+        expect(picker.forSelection).toBe(true);
+        expect(picker.help).toBe("Select an active flow to run for the selected record(s).");
+        expect(element.validationMessage).toBe(
+            'Enter a Record Input Variable, a Record ID Input Variable, or both for "Change Owner", so its flow knows which records are selected.'
+        );
+    });
+
+    it("offers only the header types", async () => {
+        const { element } = await openHeader([{ type: "Next" }]);
+
+        expect(inputLabeled(element, "Type").options.map((option) => option.value)).toEqual([
+            "Flow",
+            "Next",
+            "RemoveSelected"
+        ]);
+    });
+
+    it("allows any number of actions, whatever the row display", async () => {
+        const { element } = buildHeader([{ type: "Next" }, { type: "RemoveSelected" }]);
+        element.display = "Icon";
+        await flush();
+
+        expect(addButton(element).disabled).toBe(false);
+        expect(element.validationMessage).toBe("");
+    });
+
+    it("keeps Requires Selected Rows off once it is unticked", async () => {
+        const { element, last } = await openHeader([{ type: "Next" }]);
+        const box = inputLabeled(element, "Requires Selected Rows");
+        expect(box.checked).toBe(true);
+
+        box.checked = false;
+        box.dispatchEvent(new CustomEvent("change"));
+        await flush();
+
+        expect(last()[0].requiresSelection).toBe(false);
+    });
+
+    it("stores whether each variable takes a collection, and says what that means", async () => {
+        const { element, last } = await openHeader([
+            { type: "Flow", flowApiName: "Mass_Update", flowRecordVariable: "records", flowIdVariable: "recordId" }
+        ]);
+
+        getFlowVariables.emit([
+            { apiName: "records", isInput: true, isCollection: true, dataType: "SObject" },
+            { apiName: "recordId", isInput: true, isCollection: false, dataType: "String" }
+        ]);
+        await flush();
+
+        expect(last()[0]).toEqual(expect.objectContaining({ flowRecordIsCollection: true }));
+        expect(last()[0].flowIdIsCollection).toBeUndefined();
+        const notes = [...drawer(element).querySelectorAll(".actlist__kind")].map((note) => note.textContent);
+        expect(notes).toEqual([
+            "records: Takes a collection, so it gets every selected record.",
+            "recordId: Takes one record, so this button works only when one record is selected."
+        ]);
     });
 });

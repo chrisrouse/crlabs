@@ -84,4 +84,26 @@ describe("c-fgrid-flow-action-config", () => {
             expect(element.validationMessage).toBe("");
         });
     });
+
+    describe("for header actions", () => {
+        const help = (element, property) =>
+            element.shadowRoot.querySelector(`lightning-input[data-property="${property}"]`).fieldLevelHelp;
+
+        it("talks about the selected record(s), not a clicked row", async () => {
+            const element = await mount("FlowGrid_Edit_Account", { forSelection: true });
+
+            expect(help(element, "rowActionFlowRecordVariable")).toMatch(/^Passes the selected record\(s\)/);
+            expect(help(element, "rowActionFlowIdVariable")).toMatch(/^Passes the selected record Id\(s\)/);
+            expect(element.validationMessage).toBe(
+                "Enter a Record Input Variable, a Record ID Input Variable, or both, so the launched flow knows which records are selected."
+            );
+        });
+
+        it("keeps the row wording for row actions", async () => {
+            const element = await mount("FlowGrid_Edit_Account");
+
+            expect(help(element, "rowActionFlowRecordVariable")).toMatch(/^Passes the entire record/);
+            expect(element.validationMessage).toMatch(/which row was clicked\.$/);
+        });
+    });
 });
