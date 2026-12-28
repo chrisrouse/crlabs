@@ -22,6 +22,7 @@ import {
     normalizeHex
 } from "c/fgrid_formatRules";
 import { DEFAULT_IMAGE_SIZE } from "c/fgrid_columnTypes";
+import { TOTAL_KINDS } from "c/fgrid_grouping";
 import { linkTargetFor, retargetRichText } from "c/fgrid_links";
 import USER_TIME_ZONE from "@salesforce/i18n/timeZone";
 import USER_FIRST_DAY_OF_WEEK from "@salesforce/i18n/firstDayOfWeek";
@@ -1818,7 +1819,8 @@ export function filterKindFor(column) {
     if (type === "date" || type === "date-local") {
         return FILTER_KIND.DATE;
     }
-    if (type === "currency" || type === "number" || type === "percent" || type === PERCENT_TYPE) {
+    // fgridNumber is a totalled currency or number column (withGrouping).
+    if (["currency", "number", "percent", PERCENT_TYPE, "fgridNumber"].includes(type)) {
         return FILTER_KIND.NUMBER;
     }
     if (type === "boolean") {
@@ -2667,4 +2669,193 @@ function onePage(rows) {
         isFirstPage: true,
         isLastPage: true
     };
+}
+
+/** Column types a total can sit under, and the number format each shows it in. */
+const TOTAL_FORMATS = { currency: "currency", number: "decimal", [PERCENT_TYPE]: null };
+
+/** Class on a header or total row's label and total cells. */
+const SYNTHETIC_CLASS = "fgrid-synthetic-row";
+/** Class on every other cell of those rows, which the static resource empties. */
+const SYNTHETIC_BLANK_CLASS = "fgrid-synthetic-row fgrid-synthetic-blank";
+
+/**
+ * Columns for a grouped grid, or one with totals: a leading group column
+ * for the chevron and label, totals under number columns, and cells that can
+ * be styled per row so header and total rows look apart from records.
+ *
+ * Runs on the FINAL column list, after withRowActionColumn, so row actions are
+ * kept off header and total rows as well.
+ *
+ * Every cell's class becomes a `{ fieldName }` reference. A format-rule column
+ * keeps its own field; any other column gets `fgridCellClass__{columnKey}`, and
+ * a fixed column color it had moves to `fgridDataClass` so record rows can
+ * carry it (dataRowClassFields). Header and total rows fill those fields from
+ * syntheticRowFields.
+ *
+ * @param {object[]} columns
+ * @param {object} config the parsed column config; `config[field].total` is the total
+ * @param {{active?: boolean}} [options] false returns the columns as they are
+ * @returns {object[]}
+ */
+export function withGrouping(columns, config = {}, { active = false } = {}) {
+    if (!active) {
+        return columns;
+    }
+    const grouped = (columns || []).map((column, index) => groupedColumn(column, config, index));
+    return [
+        {
+            columnKey: "fgridGroup",
+            type: "fgridGroupHeader",
+            fieldName: "fgridGroupLabel",
+            label: "",
+            initialWidth: 200,
+            hideDefaultActions: true,
+            sortable: false,
+            fgridClassField: "fgridCellClass__fgridGroup",
+            fgridShowsOnSynthetic: true,
+            cellAttributes: { class: { fieldName: "fgridCellClass__fgridGroup" } },
+            typeAttributes: {
+                rowKind: { fieldName: "fgridRowKind" },
+                groupKey: { fieldName: "fgridGroupKey" },
+                groupName: { fieldName: "fgridGroupName" },
+                collapsed: { fieldName: "fgridCollapsed" }
+            }
+        },
+        ...grouped
+    ];
+}
+
+function groupedColumn(source, config, index) {
+    const column = { ...source, typeAttributes: { ...(source.typeAttributes || {}) } };
+    const key = column.columnKey || `fgridAction${index}`;
+
+    const current = source.cellAttributes?.class;
+    const classField = current && typeof current === "object" ? current.fieldName : `fgridCellClass__${key}`;
+    if (typeof current === "string") {
+        column.fgridDataClass = current;
+    }
+    column.fgridClassField = classField;
+    column.cellAttributes = { ...(source.cellAttributes || {}), class: { fieldName: classField } };
+
+    if (column.type === "action" && Array.isArray(column.typeAttributes.rowActions)) {
+        const actions = column.typeAttributes.rowActions;
+        column.typeAttributes.rowActions = (row, done) => done(row?.fgridRowKind ? [] : actions);
+    }
+    if (column.type === "button" || column.type === "button-icon") {
+        column.typeAttributes.disabled = { fieldName: "fgridSyntheticRow" };
+    }
+
+    const kind = config?.[column.fgridField]?.total;
+    const format = TOTAL_FORMATS[column.type];
+    const total = TOTAL_KINDS.find((candidate) => candidate.value === kind);
+    if (total && format !== undefined) {
+        if (format) {
+            column.type = "fgridNumber";
+            column.typeAttributes.formatStyle = format;
+            // The standard editors' steps: without one, a number input accepts
+            // only whole numbers.
+            column.typeAttributes.step = column.typeAttributes.step ?? (format === "currency" ? 0.01 : "any");
+            column.cellAttributes = { alignment: "right", ...column.cellAttributes };
+        }
+        Object.assign(column.typeAttributes, {
+            totalPrefix: total.prefix,
+            isCount: total.value === "Count",
+            total: { fieldName: `fgridTotal__${key}` },
+            totalShown: { fieldName: `fgridTotalShown__${key}` },
+            isSynthetic: { fieldName: "fgridSyntheticRow" }
+        });
+        column.fgridTotalKind = total.value;
+        column.fgridShowsOnSynthetic = true;
+    } else if (!Object.keys(column.typeAttributes).length) {
+        delete column.typeAttributes;
+    }
+    return column;
+}
+
+/**
+ * The totalled columns, in the shape c/fgrid_grouping layoutGroupedPage takes.
+ *
+ * @param {object[]} columns from withGrouping
+ * @returns {{columnKey: string, path: string, kind: string}[]}
+ */
+export function totalColumnsOf(columns) {
+    return (columns || [])
+        .filter((column) => column.fgridTotalKind)
+        .map((column) => ({ columnKey: column.columnKey, path: column.fieldName, kind: column.fgridTotalKind }));
+}
+
+/**
+ * Fields every header and total row carries: the flag that disables its
+ * checkbox-adjacent controls and the class for each of its cells.
+ *
+ * @param {object[]} columns from withGrouping
+ * @returns {object}
+ */
+export function syntheticRowFields(columns) {
+    const fields = { fgridSyntheticRow: true };
+    (columns || []).forEach((column) => {
+        if (column.fgridClassField) {
+            fields[column.fgridClassField] = column.fgridShowsOnSynthetic ? SYNTHETIC_CLASS : SYNTHETIC_BLANK_CLASS;
+        }
+    });
+    return fields;
+}
+
+/**
+ * Fields a record row needs in a grouped grid: the fixed column colors that
+ * moved from the column to a row field in withGrouping.
+ *
+ * @param {object[]} columns from withGrouping
+ * @returns {object}
+ */
+export function dataRowClassFields(columns) {
+    const fields = {};
+    (columns || []).forEach((column) => {
+        if (column.fgridDataClass) {
+            fields[column.fgridClassField] = column.fgridDataClass;
+        }
+    });
+    return fields;
+}
+
+/** Column types grouped as plain text: by the value shown, case-insensitively. */
+const GROUP_TEXT_TYPES = new Set(["text", "fgridText", "fgridLongText", "url", "email", "phone"]);
+
+/**
+ * How a column groups, in the shape c/fgrid_grouping groupRows takes, or null
+ * when it can't be a Group By column (numbers, multi-select picklists, rich
+ * text, images, times and gauges).
+ *
+ * Paths are the column's field (`fgridField`), never a generated display
+ * field, so a Name shown as a link still groups by the name.
+ *
+ * @param {object} column from buildColumns
+ * @param {string} [dateMode] a c/fgrid_grouping DATE_GROUPINGS value; Day when unset
+ * @returns {object|null}
+ * @example
+ * groupSpecFor(stageColumn); // => { path: "StageName", kind: "picklist", options: [...] }
+ */
+export function groupSpecFor(column, dateMode) {
+    if (!column) {
+        return null;
+    }
+    const path = column.fgridField || column.fieldName;
+    const { type } = column;
+    if (type === "fgridMultiPicklist") {
+        return null;
+    }
+    if (type === "fgridPicklist" || column.fgridPicklistOptions?.length) {
+        return { path, kind: "picklist", options: column.fgridPicklistOptions || [] };
+    }
+    if (type === "fgridLookup") {
+        return { path, kind: "lookup", labelPath: column.fgridTextField };
+    }
+    if (type === "date" || type === "date-local") {
+        return { path, kind: "date", dateMode: dateMode || "Day" };
+    }
+    if (type === "boolean") {
+        return { path, kind: "checkbox" };
+    }
+    return GROUP_TEXT_TYPES.has(type) ? { path, kind: "text" } : null;
 }

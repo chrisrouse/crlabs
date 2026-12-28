@@ -190,6 +190,19 @@
                                     onchange={handleSelectChange}
                                 ></lightning-combobox>
                             </div>
+                            <template lwc:if={row.isTotalable}>
+                                <lightning-combobox
+                                    class="slds-m-top_x-small"
+                                    label="Total"
+                                    data-field={row.field}
+                                    data-attribute="total"
+                                    data-role="total"
+                                    value={row.total}
+                                    options={totalOptions}
+                                    field-level-help="Shown under this column on each group's header row and on the grand-total row."
+                                    onchange={handleSelectChange}
+                                ></lightning-combobox>
+                            </template>
                             <lightning-input
                                 class="slds-m-top_x-small"
                                 type="checkbox"

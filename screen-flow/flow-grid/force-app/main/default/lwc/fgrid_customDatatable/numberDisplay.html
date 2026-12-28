@@ -1,0 +1,40 @@
+<!-- A currency or number column that carries a total.
+
+     Record rows show the value as the standard currency and number cells do.
+     Header and total rows show the total instead, led by its name: "Sum
+     $192,000.00". A Count is a number of records, so it is never shown as
+     currency. A total with no value (every value blank) shows nothing. -->
+<template>
+    <template lwc:if={typeAttributes.isSynthetic}>
+        <template lwc:if={typeAttributes.totalShown}>
+            <template lwc:if={typeAttributes.isCount}>
+                {typeAttributes.totalPrefix}&nbsp;<lightning-formatted-number
+                    value={typeAttributes.total}
+                    maximum-fraction-digits="0"
+                ></lightning-formatted-number>
+            </template>
+            <template lwc:else>
+                {typeAttributes.totalPrefix}&nbsp;<lightning-formatted-number
+                    value={typeAttributes.total}
+                    format-style={typeAttributes.formatStyle}
+                    currency-code={typeAttributes.currencyCode}
+                    currency-display-as={typeAttributes.currencyDisplayAs}
+                    minimum-integer-digits={typeAttributes.minimumIntegerDigits}
+                    minimum-fraction-digits={typeAttributes.minimumFractionDigits}
+                    maximum-fraction-digits={typeAttributes.maximumFractionDigits}
+                ></lightning-formatted-number>
+            </template>
+        </template>
+    </template>
+    <template lwc:else>
+        <lightning-formatted-number
+            value={value}
+            format-style={typeAttributes.formatStyle}
+            currency-code={typeAttributes.currencyCode}
+            currency-display-as={typeAttributes.currencyDisplayAs}
+            minimum-integer-digits={typeAttributes.minimumIntegerDigits}
+            minimum-fraction-digits={typeAttributes.minimumFractionDigits}
+            maximum-fraction-digits={typeAttributes.maximumFractionDigits}
+        ></lightning-formatted-number>
+    </template>
+</template>

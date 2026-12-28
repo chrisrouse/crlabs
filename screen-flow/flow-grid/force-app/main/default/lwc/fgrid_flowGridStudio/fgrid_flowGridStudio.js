@@ -61,8 +61,17 @@ import {
     describeFilter,
     FILTER_ACTION_NAME,
     MIN_COLUMN_WIDTH,
-    ROW_ACTION_NAME
+    ROW_ACTION_NAME,
+    withGrouping,
+    groupSpecFor,
+    totalColumnsOf,
+    syntheticRowFields,
+    dataRowClassFields
 } from "c/fgrid_gridModel";
+import { DATE_GROUPINGS, groupRows, isSyntheticKey, layoutGroupedPage } from "c/fgrid_grouping";
+import getFiscalYearInfo from "@salesforce/apex/FlowGridController.getFiscalYearInfo";
+import USER_TIME_ZONE from "@salesforce/i18n/timeZone";
+import USER_LOCALE from "@salesforce/i18n/locale";
 import getGridMetadata from "@salesforce/apex/FlowGridController.getGridMetadata";
 import getPreviewRecords from "@salesforce/apex/FlowGridController.getPreviewRecords";
 import { sourceConditions, sourceSortOrder } from "c/fgrid_recordSource";
@@ -198,6 +207,13 @@ export default class FgridFlowGridStudio extends LightningModal {
         // picked colors and no circle sizing. Failure only costs the color,
         // as it does in the grid itself.
         loadStyle(this, FGRID_FORMAT_STYLES).catch(() => {});
+        // Decides whether the fiscal Group Dates By options are offered. A
+        // failure leaves them out, as an org with custom fiscal years does.
+        getFiscalYearInfo()
+            .then((info) => {
+                this._fiscalYear = info || null;
+            })
+            .catch(() => {});
         // The first sample waits for this: `open()` sets values before
         // builderContext, and a fetch on values alone had no sort, so the
         // sample changed the moment any setting did.
@@ -463,12 +479,16 @@ export default class FgridFlowGridStudio extends LightningModal {
         if (!fields.length || edges.length < columns || !grid) {
             return { index: fields.length, x: null };
         }
-        // Action columns ahead of the fields: none, one, or an icon or button
-        // and a menu, depending on the display and the two positions.
+        // Columns ahead of the fields: the group column when grouped, then none,
+        // one, or an icon or button and a menu, depending on the display and
+        // the two positions.
         const leading = Math.max(
             0,
             this.previewTableColumns.findIndex(
-                (column) => column.fieldName !== ROW_ACTION_NAME && column.type !== "action"
+                (column) =>
+                    column.fieldName !== ROW_ACTION_NAME &&
+                    column.type !== "action" &&
+                    column.columnKey !== "fgridGroup"
             )
         );
         const own = edges.slice(edges.length - columns);
@@ -564,6 +584,9 @@ export default class FgridFlowGridStudio extends LightningModal {
     _describeByPath = null;
     /** Real sample records. Empty means fall back to fabricated rows. */
     _sampleRecords = [];
+
+    /** The org's standard fiscal year, or null when fiscal grouping is unavailable. */
+    _fiscalYear = null;
 
     _builderContext;
 
@@ -672,7 +695,7 @@ export default class FgridFlowGridStudio extends LightningModal {
         // handler is wired, which leaves the control inert like the preview's
         // disabled search box and pagination buttons — clicking it here must not
         // launch a flow or drop a row from the editor.
-        return withRowActionColumn(columns, {
+        const withActions = withRowActionColumn(columns, {
             actions: parseRowActions(this.values?.rowActions),
             display: this.values?.rowActionDisplay,
             position: this.values?.rowActionPosition,
@@ -681,6 +704,83 @@ export default class FgridFlowGridStudio extends LightningModal {
             buttonIconPosition: this.values?.rowActionButtonIconPosition,
             buttonVariant: this.values?.rowActionButtonVariant
         });
+        return withGrouping(withActions, this.columnConfigObject, { active: this.wantsGrouping(columns) });
+    }
+
+    /** The runtime's test for the group column: a usable Group By column, or a
+     *  total on a number column. */
+    wantsGrouping(columns) {
+        const groupByField = this.values?.groupByField;
+        if (groupByField && groupSpecFor(columns.find((column) => column.fgridField === groupByField))) {
+            return true;
+        }
+        return columns.some(
+            (column) =>
+                this.columnConfigObject?.[column.fgridField]?.total &&
+                ["currency", "number", "fgridPercent"].includes(column.type)
+        );
+    }
+
+    /** What the property controls need beyond the values: the columns Group By
+     *  can use, and whether the fiscal Group Dates By options apply. */
+    get propertyContext() {
+        const groupableColumns = this.previewColumns
+            .map((column) => ({ column, spec: groupSpecFor(column) }))
+            .filter(({ spec }) => spec)
+            .map(({ column, spec }) => ({
+                label: column.label,
+                value: column.fgridField,
+                isDate: spec.kind === "date"
+            }));
+        return { groupableColumns, fiscalAvailable: Boolean(this._fiscalYear) };
+    }
+
+    /** The grouping the preview draws, as the runtime computes it. */
+    get previewGroupSpec() {
+        const groupByField = this.values?.groupByField;
+        if (!groupByField) {
+            return null;
+        }
+        const column = this.previewColumns.find((candidate) => candidate.fgridField === groupByField);
+        const groupDatesBy = this.values?.groupDatesBy;
+        const fiscal = DATE_GROUPINGS.find((option) => option.value === groupDatesBy)?.fiscal;
+        return groupSpecFor(column, fiscal && !this._fiscalYear ? "Day" : groupDatesBy);
+    }
+
+    /**
+     * The datatable's rows: the preview's records, with header and total rows
+     * laid over them when the grid groups or totals. Kept apart from
+     * `previewRows`, which the item count and the empty state read as records.
+     */
+    get previewData() {
+        const rows = this.previewRows;
+        const columns = this.previewColumns;
+        const spec = this.previewGroupSpec;
+        const totalColumns = totalColumnsOf(columns);
+        if (!spec && !totalColumns.length) {
+            return rows;
+        }
+        const groups = spec
+            ? groupRows(rows, spec, { timeZone: USER_TIME_ZONE, locale: USER_LOCALE, fiscal: this._fiscalYear })
+            : null;
+        const state = layoutGroupedPage(groups, rows, {
+            keyField: this.previewKeyField,
+            collapsed: new Set(this.values?.groupsStartCollapsed ? (groups || []).map((group) => group.key) : []),
+            page: 1,
+            perPage: Math.max(rows.length, 1),
+            totalColumns,
+            showGrandTotal: this.values?.showGrandTotal !== false,
+            syntheticFields: syntheticRowFields(columns)
+        });
+        const dataFields = dataRowClassFields(columns);
+        return state.rows.map((row) => {
+            return isSyntheticKey(row?.[this.previewKeyField]) ? row : { ...row, ...dataFields };
+        });
+    }
+
+    /** Header and total rows: not records, so never selectable. */
+    get previewDisabledRows() {
+        return this.previewData.map((row) => row?.[this.previewKeyField]).filter((key) => isSyntheticKey(key));
     }
 
     /** True when the rows on screen are real records, not fabricated ones. */

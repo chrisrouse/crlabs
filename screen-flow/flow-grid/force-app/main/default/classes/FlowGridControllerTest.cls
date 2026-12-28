@@ -259,4 +259,43 @@ private class FlowGridControllerTest {
 
         Assert.areEqual('Controller Name Lookup', names.get(account.Id), 'The name comes back by Id');
     }
+
+    @IsTest
+    static void getFiscalYearInfoReadsTheOrgsStandardFiscalYear() {
+        Organization org = [SELECT FiscalYearStartMonth, UsesStartDateAsFiscalYearName FROM Organization LIMIT 1];
+
+        Test.startTest();
+        FlowGridController.FiscalYearInfo info = FlowGridController.getFiscalYearInfo();
+        Test.stopTest();
+
+        Assert.isNotNull(info, 'A standard fiscal year is reported');
+        Assert.areEqual(org.FiscalYearStartMonth, info.startMonth, 'Start month comes from the org');
+        Assert.areEqual(org.UsesStartDateAsFiscalYearName, info.nameByStartYear, 'Naming comes from the org');
+    }
+
+    @IsTest
+    static void getFiscalYearInfoWorksForAStandardUser() {
+        Profile standard = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+        String unique = String.valueOf(Crypto.getRandomInteger()).replace('-', '');
+        User viewer = new User(
+            Alias = 'fgfy',
+            Email = 'fgfy' + unique + '@example.com',
+            EmailEncodingKey = 'UTF-8',
+            LastName = 'Fiscal',
+            LanguageLocaleKey = 'en_US',
+            LocaleSidKey = 'en_US',
+            ProfileId = standard.Id,
+            TimeZoneSidKey = 'America/Los_Angeles',
+            Username = 'fgfy' + unique + '@example.com.flowgrid'
+        );
+        Organization org = [SELECT FiscalYearStartMonth FROM Organization LIMIT 1];
+
+        FlowGridController.FiscalYearInfo info;
+        System.runAs(viewer) {
+            info = FlowGridController.getFiscalYearInfo();
+        }
+
+        Assert.isNotNull(info, 'A standard user gets the fiscal year too');
+        Assert.areEqual(org.FiscalYearStartMonth, info.startMonth, 'Same start month as an admin sees');
+    }
 }

@@ -733,6 +733,27 @@ describe("dragging a field into the preview", () => {
         expect(element.shadowRoot.querySelector(".preview__drop")).toBeNull();
     });
 
+    it("skips the group column when the preview is grouped", async () => {
+        // Row number, the group column at 0-50, Name at 50-150, AnnualRevenue at
+        // 150-250. Right of Name's middle lands between Name and AnnualRevenue.
+        const element = build({ groupByField: "Name" });
+        const notified = [];
+        element.notifyPropertyChange = (detail) => notified.push(detail);
+        await flushPromises();
+        Object.defineProperty(datatable(element), "getColumnEdges", {
+            value: () => [
+                { left: -40, right: 0 },
+                { left: 0, right: 50 },
+                { left: 50, right: 150 },
+                { left: 150, right: 250 }
+            ]
+        });
+        const preview = element.shadowRoot.querySelector(".preview");
+        preview.dispatchEvent(drag("dragover", "Industry", 120));
+        preview.dispatchEvent(drag("drop", "Industry", 120));
+        expect(notified[0].value).toBe('["Name","Industry","AnnualRevenue"]');
+    });
+
     it("moves a field already in the grid rather than adding it twice", async () => {
         const { notified, preview } = await setup();
         preview.dispatchEvent(drag("dragover", "AnnualRevenue", 10));

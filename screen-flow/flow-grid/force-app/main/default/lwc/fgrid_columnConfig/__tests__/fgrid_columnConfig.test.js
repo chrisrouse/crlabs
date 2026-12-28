@@ -884,3 +884,38 @@ describe("starting filter", () => {
         expect(JSON.parse(emitted.pop())).toEqual({ Industry: { edit: true } });
     });
 });
+
+describe("Total", () => {
+    const totalFor = (element, field) => role(element, field, "total");
+
+    it("offers a total on number columns only", async () => {
+        const element = build({
+            columnFields: '["Name","AnnualRevenue"]',
+            columnConfig: JSON.stringify({ AnnualRevenue: { type: "currency" } })
+        });
+        await openDrawer(element, "AnnualRevenue");
+        const total = totalFor(element, "AnnualRevenue");
+        expect(total.label).toBe("Total");
+        expect(total.options.map((option) => option.label)).toEqual(["None", "Sum", "Average", "Count", "Min", "Max"]);
+
+        await openDrawer(element, "Name");
+        expect(totalFor(element, "Name")).toBeNull();
+    });
+
+    it("saves the total, and None removes it", async () => {
+        const element = build({
+            columnFields: '["AnnualRevenue"]',
+            columnConfig: JSON.stringify({ AnnualRevenue: { type: "currency" } })
+        });
+        const changes = onChange(element);
+        await openDrawer(element, "AnnualRevenue");
+
+        totalFor(element, "AnnualRevenue").dispatchEvent(new CustomEvent("change", { detail: { value: "Sum" } }));
+        await Promise.resolve();
+        expect(JSON.parse(changes.at(-1)).AnnualRevenue.total).toBe("Sum");
+
+        totalFor(element, "AnnualRevenue").dispatchEvent(new CustomEvent("change", { detail: { value: "" } }));
+        await Promise.resolve();
+        expect(JSON.parse(changes.at(-1)).AnnualRevenue).not.toHaveProperty("total");
+    });
+});

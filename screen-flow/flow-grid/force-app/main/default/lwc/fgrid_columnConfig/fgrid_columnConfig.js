@@ -67,6 +67,13 @@ import {
     DEFAULT_IMAGE_SIZE
 } from "c/fgrid_columnTypes";
 import { DEFAULT_RULE_COLOR, FORMAT_LOGIC, FORMAT_LOGIC_OPTIONS, parseFormatRules } from "c/fgrid_formatRules";
+import { TOTAL_KINDS } from "c/fgrid_grouping";
+
+/** A number column's total, shown on group header rows and the grand total. */
+const TOTAL_OPTIONS = [{ label: "None", value: "" }, ...TOTAL_KINDS.map(({ label, value }) => ({ label, value }))];
+
+/** Column types a total can sit under. */
+const TOTAL_TYPES = ["currency", "number", "percent"];
 
 const ALIGNMENTS = [
     { label: "Default", value: "" },
@@ -169,6 +176,7 @@ export default class FgridColumnConfig extends LightningElement {
     isBulkOpen = false;
 
     alignmentOptions = ALIGNMENTS;
+    totalOptions = TOTAL_OPTIONS;
     colorModeOptions = COLOR_MODES;
     emphasisOptions = EMPHASIS_OPTIONS;
     logicOptions = FORMAT_LOGIC_OPTIONS;
@@ -239,6 +247,8 @@ export default class FgridColumnConfig extends LightningElement {
                 label: attributes.label ?? "",
                 width: attributes.width ?? null,
                 align: attributes.align ?? "",
+                total: attributes.total ?? "",
+                isTotalable: TOTAL_TYPES.includes(type),
                 // Sorting and wrapping are on unless turned off: the stored value
                 // is the opt-out, so a saved config carries only what an admin
                 // actually changed.

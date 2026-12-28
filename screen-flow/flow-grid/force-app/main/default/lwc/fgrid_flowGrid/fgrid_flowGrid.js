@@ -35,6 +35,9 @@ import runFlowForRecords from "@salesforce/apex/FlowGridController.runFlowForRec
 import getRecordsByIds from "@salesforce/apex/FlowGridController.getRecordsByIds";
 import getRecordNames from "@salesforce/apex/FlowGridController.getRecordNames";
 import getFlowVariables from "@salesforce/apex/FlowGridController.getFlowVariables";
+import getFiscalYearInfo from "@salesforce/apex/FlowGridController.getFiscalYearInfo";
+import USER_TIME_ZONE from "@salesforce/i18n/timeZone";
+import USER_LOCALE from "@salesforce/i18n/locale";
 import { loadStyle } from "lightning/platformResourceLoader";
 import FGRID_FORMAT_STYLES from "@salesforce/resourceUrl/fgridFormatStyles";
 import {
@@ -62,8 +65,14 @@ import {
     MASTER_RECORD_TYPE_ID,
     ROW_ACTION_NAME,
     flowOutcomeMessage,
-    visibleColumns
+    visibleColumns,
+    withGrouping,
+    totalColumnsOf,
+    syntheticRowFields,
+    dataRowClassFields,
+    groupSpecFor
 } from "c/fgrid_gridModel";
+import { DATE_GROUPINGS, groupRows, isSyntheticKey, layoutGroupedPage } from "c/fgrid_grouping";
 import { colorSlotsFor, colorVarsFor } from "c/fgrid_formatRules";
 import { MATCH_CASE_MESSAGE } from "c/fgrid_matchCaseIndicator";
 
@@ -269,6 +278,16 @@ export default class FgridFlowGrid extends LightningElement {
     // ----- Row loading and paging -----
     /** Scroll | Paginate. Default resolved in `rowLoadingMode`, not here. */
     @api rowLoading;
+
+    /** The column the rows are grouped by. Blank, or not one of the columns: no groups. */
+    @api groupByField;
+    /** How a date Group By column groups (c/fgrid_grouping DATE_GROUPINGS); Day when unset. */
+    @api groupDatesBy;
+    /** Every group starts collapsed. */
+    @api groupsStartCollapsed = false;
+    /** Ends each page with a Grand Total row. On unless the admin turns it off:
+     *  unset reads as on, since LWC requires a Boolean @api to default false. */
+    @api showGrandTotal;
     /** Deprecated, superseded by rowLoading. Still declared because the contract
      *  cannot drop a property a flow references, but no longer read. */
     @api showPagination = false;
@@ -438,6 +457,13 @@ export default class FgridFlowGrid extends LightningElement {
     // filters apply until then.
     _filters = null;
     _page = 1;
+
+    /** Group keys whose chevron the user flipped from the Start Groups
+     *  Collapsed state. Replaced, never mutated (see memoized). */
+    _toggledGroups = new Set();
+    /** The org's standard fiscal year, read only when a fiscal grouping is set. */
+    _fiscalYear = null;
+    _fiscalYearRequested = false;
     /** Keys of rows the user removed with the Remove row action. */
     _removedKeys = [];
     /**
@@ -922,7 +948,8 @@ export default class FgridFlowGrid extends LightningElement {
                 this.rowActionColor,
                 this.rowActionButtonIconPosition,
                 this.rowActionButtonVariant,
-                this._blanksFirst
+                this._blanksFirst,
+                this.groupByField
             ],
             () => this.buildGridColumns()
         );
@@ -1104,7 +1131,7 @@ export default class FgridFlowGrid extends LightningElement {
             });
         }
 
-        return withRowActionColumn(columns, {
+        const withActions = withRowActionColumn(columns, {
             actions: this.rowActionItems,
             display: this.rowActionDisplay,
             position: this.rowActionPosition,
@@ -1113,6 +1140,29 @@ export default class FgridFlowGrid extends LightningElement {
             buttonIconPosition: this.rowActionButtonIconPosition,
             buttonVariant: this.rowActionButtonVariant
         });
+        const grouped = withGrouping(withActions, this._columnConfig, { active: this.wantsGrouping(columns) });
+        // The group column is added after the dragged widths above, so its own
+        // width is put back here.
+        const groupWidth = dragged.fgridGroup;
+        return groupWidth
+            ? grouped.map((column) => {
+                  return column.columnKey === "fgridGroup" ? { ...column, initialWidth: groupWidth } : column;
+              })
+            : grouped;
+    }
+
+    /** Whether the columns call for the group column: a usable Group By
+     *  column, or a total on a number column. */
+    wantsGrouping(columns) {
+        const groupColumn = columns.find((column) => column.fgridField === this.groupByField);
+        if (this.groupByField && groupSpecFor(groupColumn)) {
+            return true;
+        }
+        return columns.some(
+            (column) =>
+                this._columnConfig?.[column.fgridField]?.total &&
+                ["currency", "number", "fgridPercent"].includes(column.type)
+        );
     }
 
     /**
@@ -1198,6 +1248,99 @@ export default class FgridFlowGrid extends LightningElement {
         );
     }
 
+    /** How the Group By column groups, or null when nothing is grouped. */
+    get groupSpec() {
+        return this.memoized(
+            "groupSpec",
+            [this.columns, this.groupByField, this.groupDatesBy, this._fiscalYear],
+            () => {
+                if (!this.groupByField) {
+                    return null;
+                }
+                const column = this.columns.find((candidate) => candidate.fgridField === this.groupByField);
+                // A fiscal grouping the org can't support (custom fiscal years), or
+                // whose settings haven't arrived yet, groups by day instead.
+                const fiscal = DATE_GROUPINGS.find((option) => option.value === this.groupDatesBy)?.fiscal;
+                return groupSpecFor(column, fiscal && !this._fiscalYear ? "Day" : this.groupDatesBy);
+            }
+        );
+    }
+
+    /** The columns carrying a total, for the header and grand-total rows. */
+    get totalColumns() {
+        return this.memoized("totalColumns", [this.columns], () => totalColumnsOf(this.columns));
+    }
+
+    /** True when rows are grouped or totalled, which brings in header and total rows. */
+    get isGrouped() {
+        return Boolean(this.groupSpec) || this.totalColumns.length > 0;
+    }
+
+    /** The matched rows split into groups, in group order. */
+    get groups() {
+        return this.memoized("groups", [this.matchedRows, this.groupSpec, this._metadata, this._fiscalYear], () => {
+            if (!this.groupSpec) {
+                return null;
+            }
+            return groupRows(this.matchedRows, this.groupSpec, {
+                timeZone: this._metadata?.userTimeZone || USER_TIME_ZONE,
+                locale: USER_LOCALE,
+                fiscal: this._fiscalYear
+            });
+        });
+    }
+
+    /** Keys of the collapsed groups. */
+    /** The groups drawn collapsed: each one starts as Start Groups Collapsed
+     *  says, and a chevron click flips it. Kept as flips, not as a fixed set,
+     *  so a group a search hid, or a group an edit creates, still starts the
+     *  way the setting says. */
+    get collapsedGroups() {
+        return this.memoized(
+            "collapsedGroups",
+            [this._toggledGroups, this.groupsStartCollapsed, this.groups],
+            () =>
+                new Set(
+                    (this.groups || [])
+                        .map((group) => group.key)
+                        .filter((key) => Boolean(this.groupsStartCollapsed) !== this._toggledGroups.has(key))
+                )
+        );
+    }
+
+    /** A chevron click: collapse or expand that group. */
+    handleGroupToggle(event) {
+        const key = event.detail?.groupKey;
+        const next = new Set(this._toggledGroups);
+        if (next.has(key)) {
+            next.delete(key);
+        } else {
+            next.add(key);
+        }
+        this._toggledGroups = next;
+        // Opening or closing a group reflows the pages after it; follow the
+        // group so it doesn't move off the page the user is looking at.
+        if (this.isPaginated) {
+            this._page = this.pageOfGroup(key);
+        }
+    }
+
+    /** Reads the fiscal year once, and only when a fiscal grouping needs it. */
+    loadFiscalYear() {
+        const fiscal = DATE_GROUPINGS.find((option) => option.value === this.groupDatesBy)?.fiscal;
+        if (!fiscal || this._fiscalYearRequested) {
+            return;
+        }
+        this._fiscalYearRequested = true;
+        getFiscalYearInfo()
+            .then((info) => {
+                this._fiscalYear = info || null;
+            })
+            .catch(() => {
+                this._fiscalYear = null;
+            });
+    }
+
     /**
      * Scroll or Paginate, defaulting to Scroll.
      *
@@ -1227,7 +1370,7 @@ export default class FgridFlowGrid extends LightningElement {
      * `loadmore` at the bottom of a fully rendered list.
      */
     get enableInfiniteLoading() {
-        return this.isScrolling && this._visibleCount < this.matchedRows.length;
+        return this.isScrolling && this._visibleCount < this.pagedRecordCount;
     }
 
     /**
@@ -1242,12 +1385,26 @@ export default class FgridFlowGrid extends LightningElement {
     get pageState() {
         return this.memoized(
             "pageState",
-            [this.matchedRows, this.rowLoadingMode, this._page, this.effectiveRecordsPerPage, this._visibleCount],
+            [
+                this.matchedRows,
+                this.rowLoadingMode,
+                this._page,
+                this.effectiveRecordsPerPage,
+                this._visibleCount,
+                this.isGrouped,
+                this.groups,
+                this.collapsedGroups,
+                this.columns,
+                this.showGrandTotal
+            ],
             () => this.computePageState()
         );
     }
 
     computePageState() {
+        if (this.isGrouped) {
+            return this.computeGroupedPageState();
+        }
         if (this.isPaginated) {
             return paginate(this.matchedRows, this._page, this.effectiveRecordsPerPage);
         }
@@ -1268,6 +1425,71 @@ export default class FgridFlowGrid extends LightningElement {
         };
     }
 
+    /**
+     * A page of grouped or totalled rows. Records Per Page and the scroll
+     * window both count records; header and total rows ride along on top.
+     */
+    computeGroupedPageState() {
+        const state = this.layoutGroupedRows(this.isPaginated ? this._page : 1);
+        // Every group collapsed: no record takes a slot, but every matched record
+        // is on screen in a collapsed group, so the counts say so rather than
+        // "No rows" (Chris). pagedRecordCount stays 0 for loading.
+        const matched = this.matchedRows.length;
+        state.allCollapsed = Boolean(this.groups?.length) && !state.pagedRecordCount && matched > 0;
+        if (state.allCollapsed) {
+            state.totalRows = matched;
+            state.firstRow = 1;
+            state.lastRow = matched;
+        }
+        // A fixed column color moved to a row field so header rows could look
+        // different; record rows carry it back.
+        const dataFields = dataRowClassFields(this.columns);
+        if (Object.keys(dataFields).length) {
+            state.rows = state.rows.map((row) => {
+                return isSyntheticKey(row?.[this.keyField]) ? row : { ...row, ...dataFields };
+            });
+        }
+        if (this.isScrolling) {
+            // One "page" in scroll mode, as the ungrouped path reports it.
+            state.page = 1;
+            state.totalPages = 1;
+            state.isFirstPage = true;
+            state.isLastPage = true;
+        }
+        return state;
+    }
+
+    /** One page of the grouped layout, before record rows get their class fields. */
+    layoutGroupedRows(page) {
+        return layoutGroupedPage(this.groups, this.matchedRows, {
+            keyField: this.keyField,
+            collapsed: this.collapsedGroups,
+            page,
+            perPage: this.isPaginated ? this.effectiveRecordsPerPage : this._visibleCount,
+            totalColumns: this.totalColumns,
+            showGrandTotal: this.showGrandTotal !== false,
+            syntheticFields: syntheticRowFields(this.columns)
+        });
+    }
+
+    /** The first page that shows the group's header row. */
+    pageOfGroup(key) {
+        const { totalPages } = this.layoutGroupedRows(1);
+        for (let page = 1; page <= totalPages; page++) {
+            const { rows } = this.layoutGroupedRows(page);
+            if (rows.some((row) => row.fgridRowKind === "group" && row.fgridGroupKey === key)) {
+                return page;
+            }
+        }
+        return 1;
+    }
+
+    /** Records the pages and the scroll window are cut from: every matched row,
+     *  less a collapsed group's. */
+    get pagedRecordCount() {
+        return this.pageState.pagedRecordCount ?? this.matchedRows.length;
+    }
+
     /** The rows actually handed to the datatable. */
     get rows() {
         return this.pageState.rows;
@@ -1286,6 +1508,10 @@ export default class FgridFlowGrid extends LightningElement {
      * the window's numbering already runs from the top.
      */
     get rowNumberOffset() {
+        if (this.pageState.renderedOffset !== undefined) {
+            // Grouped: header rows take numbers too, so count every row drawn before.
+            return this.pageState.renderedOffset;
+        }
         const firstRow = this.pageState.firstRow;
         return firstRow > 0 ? firstRow - 1 : 0;
     }
@@ -1435,8 +1661,10 @@ export default class FgridFlowGrid extends LightningElement {
             ? source.map((record) => record?.[this.keyField]).filter((key) => key !== null && key !== undefined)
             : [];
 
+        // Header and total rows are always disabled: they are not records.
+        const synthetic = this.rows.map((row) => row?.[this.keyField]).filter((key) => isSyntheticKey(key));
         if (!this.isSelectionFull) {
-            return configured;
+            return synthetic.length ? [...configured, ...synthetic] : configured;
         }
 
         // At the maximum, every row that is NOT already selected is disabled — on
@@ -1449,7 +1677,7 @@ export default class FgridFlowGrid extends LightningElement {
             .map((row) => row?.[this.keyField])
             .filter((key) => key !== null && key !== undefined && !selected.has(String(key)));
 
-        return [...configured, ...unselected];
+        return [...configured, ...synthetic, ...unselected];
     }
 
     /** True when a maximum is set and the user has reached it. */
@@ -2083,7 +2311,11 @@ export default class FgridFlowGrid extends LightningElement {
     get headerCounts() {
         const parts = [];
         if (this.showRecordCount) {
-            const total = this.rows.length;
+            // Records on the page; a grouped grid's header and total rows aren't items.
+            // With every group collapsed, the matched records they hold.
+            const total = this.pageState.allCollapsed
+                ? this.matchedRows.length
+                : this.rows.filter((row) => !isSyntheticKey(row?.[this.keyField])).length;
             parts.push(`${total} ${total === 1 ? "item" : "items"}`);
         }
         if (this.showSelectedCount) {
@@ -2318,6 +2550,7 @@ export default class FgridFlowGrid extends LightningElement {
             return;
         }
         this._formatStylesRequested = true;
+        this.loadFiscalYear();
         loadStyle(this, FGRID_FORMAT_STYLES).catch(() => {
             this._formatStylesFailed = true;
         });
@@ -2350,7 +2583,10 @@ export default class FgridFlowGrid extends LightningElement {
 
     handleRowSelection(event) {
         this._touched = true;
-        const selected = (event.detail.selectedRows || []).map((row) => row?.[this.keyField]);
+        // Header and total rows are not records and never count as selected.
+        const selected = (event.detail.selectedRows || [])
+            .map((row) => row?.[this.keyField])
+            .filter((key) => !isSyntheticKey(key));
 
         // The datatable reports the rows IT is rendering, so its answer is
         // authoritative for the current page and silent about every other one.
@@ -2395,7 +2631,7 @@ export default class FgridFlowGrid extends LightningElement {
         if (!this.isScrolling) {
             return;
         }
-        const total = this.matchedRows.length;
+        const total = this.pagedRecordCount;
         if (this._visibleCount >= total) {
             return;
         }
@@ -2531,8 +2767,9 @@ export default class FgridFlowGrid extends LightningElement {
      * removed and remaining collections.
      */
     handleRowAction(event) {
-        // A header flow is open or running, and still reads its own settings.
-        if (this._headerBusy) {
+        // A header flow is open or running, and still reads its own settings. A
+        // group header or total row is not a record and has no actions.
+        if (this._headerBusy || isSyntheticKey(event.detail.row?.[this.keyField])) {
             return;
         }
         // A button or icon reports the column's own name; a menu item reports

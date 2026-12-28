@@ -28,7 +28,7 @@
         </div>
 
         <lightning-accordion allow-multiple-sections-open active-section-name={initialSections}>
-            <template for:each={sections} for:item="section">
+            <template for:each={panelSections} for:item="section">
                 <lightning-accordion-section key={section.name} name={section.name} label={section.label}>
                     <c-fgrid_property-controls
                         section={section}

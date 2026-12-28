@@ -1,0 +1,19 @@
+<template>
+    <template lwc:if={isGroup}>
+        <span class="group-toggle">
+            <lightning-button-icon
+                icon-name={iconName}
+                variant="bare"
+                size="small"
+                alternative-text={buttonLabel}
+                title={buttonLabel}
+                aria-expanded={ariaExpanded}
+                onclick={handleToggle}
+            ></lightning-button-icon>
+            <span class="group-toggle__label slds-truncate" title={label}>{label}</span>
+        </span>
+    </template>
+    <template lwc:elseif={isTotal}>
+        <span class="group-toggle__label slds-truncate" title={label}>{label}</span>
+    </template>
+</template>

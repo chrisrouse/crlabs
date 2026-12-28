@@ -24,6 +24,7 @@
  */
 
 import { parseRowActions, parseHeaderActions } from "c/fgrid_gridModel";
+import { DATE_GROUPINGS } from "c/fgrid_grouping";
 
 /** Control types `fgrid_propertyControls` knows how to render. */
 export const CONTROL = {
@@ -232,7 +233,8 @@ export const DEFAULTS = {
     rowActionButtonVariant: "neutral",
     rowActionFlowModalHeader: "Edit Record",
     rowActionFlowModalSize: "Medium",
-    headerActionsVisibleCount: 3
+    headerActionsVisibleCount: 3,
+    showGrandTotal: true
 };
 
 /**
@@ -250,6 +252,10 @@ export const VISIBILITY = {
     multiSelect: (v) => v.selectionMode === "Multiple",
     paginated: (v) => v.rowLoading === "Paginate",
     searchable: (v) => Boolean(v.showSearchBar),
+    grouped: (v) => Boolean(v.groupByField),
+    /** The Group By column is a date. Reads the Studio's context, which knows column types. */
+    groupedByDate: (v, context) =>
+        (context?.groupableColumns || []).some((column) => column.value === v.groupByField && column.isDate),
     // parseRowActions drops unknown types, so an action left over from the
     // removed Standard action does not show sub-options.
     hasRowAction: (v) => parseRowActions(v.rowActions).length > 0,
@@ -280,6 +286,24 @@ export const DISABLED = {
  * descriptor references one by key so it stays comparable and testable.
  */
 export const PLACEHOLDERS = {};
+
+/**
+ * Named option lists that depend on more than the saved values, following
+ * VISIBILITY's pattern. Each reads the context the Studio passes to
+ * resolveSection: the grid's groupable columns, and whether the org's fiscal
+ * year can be used.
+ */
+export const OPTIONS = {
+    groupableColumns: (v, context) => [
+        { label: "None", value: "" },
+        ...(context?.groupableColumns || []).map(({ label, value }) => ({ label, value }))
+    ],
+    dateGroupings: (v, context) =>
+        DATE_GROUPINGS.filter((option) => !option.fiscal || context?.fiscalAvailable).map(({ label, value }) => ({
+            label,
+            value
+        }))
+};
 
 export const SECTIONS = [
     {
@@ -504,6 +528,44 @@ export const SECTIONS = [
                 type: CONTROL.TEXT,
                 label: "No Matches Message",
                 help: 'Shown when search or filters hide every row. Leave blank for "No records match your search or filters." Can be a Flow resource.'
+            }
+        ]
+    },
+    {
+        name: "grouping",
+        label: "Grouping and Totals",
+        // Group By lists the grid's columns by type, which takes the describe
+        // only the Studio loads; the narrow panel leaves it there, as it does
+        // column attributes.
+        studioOnly: true,
+        controls: [
+            {
+                property: "groupByField",
+                type: CONTROL.SELECT,
+                label: "Group By",
+                optionsFrom: "groupableColumns",
+                help: "Splits the rows into collapsible groups by this column's value. The column can be hidden."
+            },
+            {
+                property: "groupDatesBy",
+                type: CONTROL.SELECT,
+                label: "Group Dates By",
+                optionsFrom: "dateGroupings",
+                when: ["groupedByDate"],
+                help: "The same choices as a report's Group Dates By. Day when not set."
+            },
+            {
+                property: "groupsStartCollapsed",
+                type: CONTROL.CHECKBOX,
+                label: "Start Groups Collapsed",
+                when: ["grouped"],
+                help: "Every group opens collapsed, showing only its header row and totals."
+            },
+            {
+                property: "showGrandTotal",
+                type: CONTROL.CHECKBOX,
+                label: "Show Grand Total",
+                help: "Ends each page with a row totalling every matched record, under each column that has a total."
             }
         ]
     },
@@ -757,13 +819,13 @@ export function schemaProperties() {
 }
 
 /** True when every named predicate in `keys` passes for `values`. */
-function allPass(registry, keys, values) {
+function allPass(registry, keys, values, context) {
     if (!keys || !keys.length) {
         return false;
     }
     return keys.every((key) => {
         const predicate = registry[key];
-        return predicate ? predicate(values) : false;
+        return predicate ? predicate(values, context) : false;
     });
 }
 
@@ -772,11 +834,12 @@ function allPass(registry, keys, values) {
  * only what should render, each stamped with the per-type booleans a template
  * needs (LWC cannot switch on a value in markup).
  */
-export function resolveSection(section, values) {
+export function resolveSection(section, values, context = {}) {
     return section.controls
-        .filter((control) => !control.when || allPass(VISIBILITY, control.when, values))
+        .filter((control) => !control.when || allPass(VISIBILITY, control.when, values, context))
         .map((control) => ({
             ...control,
+            ...(control.optionsFrom ? { options: OPTIONS[control.optionsFrom]?.(values, context) ?? [] } : {}),
             key: control.property,
             value: values[control.property] ?? null,
             placeholder: control.placeholderFrom

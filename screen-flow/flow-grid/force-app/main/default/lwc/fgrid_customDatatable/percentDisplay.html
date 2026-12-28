@@ -4,13 +4,37 @@
      every value first, and its editor then showed the fraction (0.67) where a
      record page shows 67. `percent-fixed` reads the whole number instead, and
      the edit cell uses the same formatter, so display, editor and saved value
-     are all one scale. -->
+     are all one scale.
+
+     On a grouped grid's header and total rows it shows the total instead,
+     led by its name ("Avg 42%"); see numberDisplay. -->
 <template>
-    <lightning-formatted-number
-        value={value}
-        format-style="percent-fixed"
-        minimum-integer-digits={typeAttributes.minimumIntegerDigits}
-        minimum-fraction-digits={typeAttributes.minimumFractionDigits}
-        maximum-fraction-digits={typeAttributes.maximumFractionDigits}
-    ></lightning-formatted-number>
+    <template lwc:if={typeAttributes.isSynthetic}>
+        <template lwc:if={typeAttributes.totalShown}>
+            <template lwc:if={typeAttributes.isCount}>
+                {typeAttributes.totalPrefix}&nbsp;<lightning-formatted-number
+                    value={typeAttributes.total}
+                    maximum-fraction-digits="0"
+                ></lightning-formatted-number>
+            </template>
+            <template lwc:else>
+                {typeAttributes.totalPrefix}&nbsp;<lightning-formatted-number
+                    value={typeAttributes.total}
+                    format-style="percent-fixed"
+                    minimum-integer-digits={typeAttributes.minimumIntegerDigits}
+                    minimum-fraction-digits={typeAttributes.minimumFractionDigits}
+                    maximum-fraction-digits={typeAttributes.maximumFractionDigits}
+                ></lightning-formatted-number>
+            </template>
+        </template>
+    </template>
+    <template lwc:else>
+        <lightning-formatted-number
+            value={value}
+            format-style="percent-fixed"
+            minimum-integer-digits={typeAttributes.minimumIntegerDigits}
+            minimum-fraction-digits={typeAttributes.minimumFractionDigits}
+            maximum-fraction-digits={typeAttributes.maximumFractionDigits}
+        ></lightning-formatted-number>
+    </template>
 </template>

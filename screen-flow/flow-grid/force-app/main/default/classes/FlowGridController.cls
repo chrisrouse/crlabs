@@ -271,4 +271,54 @@ public with sharing class FlowGridController {
             throw new AuraHandledException('Unable to read variables for ' + flowApiName + ': ' + error.getMessage());
         }
     }
+
+    /**
+     * The org's standard fiscal year, for grouping dates by Fiscal Quarter or
+     * Fiscal Year.
+     */
+    public class FiscalYearInfo {
+        /** Month the fiscal year starts, 1 (January) to 12. */
+        @AuraEnabled
+        public Integer startMonth;
+        /** True when a fiscal year is named for the calendar year it starts in. */
+        @AuraEnabled
+        public Boolean nameByStartYear;
+    }
+
+    /**
+     * Reads the org's fiscal year settings for the grid's date grouping.
+     *
+     * Cacheable: fiscal settings change only when an admin edits them in
+     * Setup. Returns null when the org uses custom fiscal years, whose
+     * irregular periods the grid doesn't support, or when the settings can't
+     * be read; the grid then hides its fiscal grouping options.
+     *
+     * @return start month and naming rule, or null
+     *
+     * @example
+     * // In the LWC:
+     * // import getFiscalYearInfo from
+     * //   '@salesforce/apex/FlowGridController.getFiscalYearInfo';
+     * // const info = await getFiscalYearInfo(); // { startMonth: 2, nameByStartYear: false }
+     */
+    @AuraEnabled(cacheable=true)
+    public static FiscalYearInfo getFiscalYearInfo() {
+        try {
+            if ([SELECT COUNT() FROM FiscalYearSettings WHERE IsStandardYear = FALSE WITH USER_MODE] > 0) {
+                return null;
+            }
+            Organization org = [
+                SELECT FiscalYearStartMonth, UsesStartDateAsFiscalYearName
+                FROM Organization
+                WITH USER_MODE
+                LIMIT 1
+            ];
+            FiscalYearInfo info = new FiscalYearInfo();
+            info.startMonth = org.FiscalYearStartMonth;
+            info.nameByStartYear = org.UsesStartDateAsFiscalYearName;
+            return info;
+        } catch (QueryException error) {
+            return null;
+        }
+    }
 }

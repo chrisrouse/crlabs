@@ -730,3 +730,50 @@ c-fgrid_custom-datatable .slds-hyphenate lightning-formatted-email {
 c-fgrid_custom-datatable th[draggable="true"] {
     cursor: grab;
 }
+
+/* GROUPED GRIDS. A group header or grand-total row is a synthetic row, not a
+   record (c/fgrid_grouping). Every cell of one carries fgrid-synthetic-row;
+   cells with nothing to show (no label, no total) also carry
+   fgrid-synthetic-blank and are emptied, so custom cells such as progress bars
+   or images never draw an empty value there. The pencil is hidden because the
+   row never edits; c/fgrid_customDatatable also refuses the edit request. */
+c-fgrid_custom-datatable .fgrid-synthetic-row {
+    background-color: var(--slds-g-color-surface-container-2, #f3f3f3) !important;
+    font-weight: var(--slds-g-font-weight-bold, 700);
+}
+
+c-fgrid_custom-datatable .fgrid-synthetic-row .slds-cell-edit__button,
+c-fgrid_custom-datatable .fgrid-synthetic-blank * {
+    visibility: hidden !important;
+}
+
+/* A focused chevron draws its own ring. The cell's focus box would outline just
+   the label's cell of a band that spans the row, so it gives way while the
+   chevron has focus; arrowing onto a header row still shows it. */
+c-fgrid_custom-datatable .fgrid-synthetic-row:has(c-fgrid_group-toggle-cell :focus) {
+    box-shadow: none !important;
+}
+
+/* Header and total rows are not records, so they have no checkbox. Neither
+   cell gets a column's class, so these key on the row's own key, which the
+   datatable writes on every row (c/fgrid_grouping GROUP_ROW_PREFIX and
+   TOTAL_ROW_KEY). The band also runs through the row-number and checkbox
+   cells instead of starting at the first column. */
+c-fgrid_custom-datatable tr[data-row-key-value^="__fgridGroup__:"] > td[data-col-key-value*="SELECTABLE_CHECKBOX"] > *,
+c-fgrid_custom-datatable tr[data-row-key-value="__fgridTotal__"] > td[data-col-key-value*="SELECTABLE_CHECKBOX"] > * {
+    visibility: hidden !important;
+}
+
+c-fgrid_custom-datatable tr[data-row-key-value^="__fgridGroup__:"] > td,
+c-fgrid_custom-datatable tr[data-row-key-value="__fgridTotal__"] > td {
+    background-color: var(--slds-g-color-surface-container-2, #f3f3f3) !important;
+}
+
+/* No hover lines on header and total rows. SLDS insets a line at the top and
+   bottom of every hovered cell except the focused one, so a focused group
+   cell looked thinner than its neighbors. These rows aren't records, so
+   they don't react to hover at all; the focused cell keeps its own box. */
+c-fgrid_custom-datatable tr[data-row-key-value^="__fgridGroup__:"]:hover > :not(.slds-has-focus),
+c-fgrid_custom-datatable tr[data-row-key-value="__fgridTotal__"]:hover > :not(.slds-has-focus) {
+    box-shadow: none !important;
+}

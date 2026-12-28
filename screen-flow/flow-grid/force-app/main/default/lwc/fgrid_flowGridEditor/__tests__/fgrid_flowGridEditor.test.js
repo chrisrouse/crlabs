@@ -128,7 +128,9 @@ describe("Grid Studio", () => {
         expect(props.size).toBe("large");
         expect(props.objectApiName).toBe("Account");
         expect(props.values.columnFields).toBe('["Name"]');
-        expect(props.sections).toHaveLength(11);
+        expect(props.sections).toHaveLength(12);
+        // The Studio gets the sections the narrow panel leaves out.
+        expect(props.sections.map((section) => section.name)).toContain("grouping");
     });
 
     it("relays a column config change from the modal's callback to Flow Builder", async () => {

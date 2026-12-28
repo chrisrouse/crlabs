@@ -33,7 +33,10 @@ const TEMPLATES = {
     fgridTime: ["timeDisplay.html", "timeEdit.html"],
     fgridProgressBar: ["progressBarDisplay.html"],
     fgridProgressRing: ["progressRingDisplay.html"],
-    fgridProgressCircle: ["progressRingDisplay.html"]
+    fgridProgressCircle: ["progressRingDisplay.html"],
+    fgridPercent: ["percentDisplay.html", "percentEdit.html"],
+    fgridNumber: ["numberDisplay.html", "numberEdit.html"],
+    fgridGroupHeader: ["groupHeaderDisplay.html"]
 };
 
 /** The attribute names declared for one custom type. */

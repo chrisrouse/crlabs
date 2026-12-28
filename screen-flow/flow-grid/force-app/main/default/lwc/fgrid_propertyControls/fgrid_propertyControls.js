@@ -41,6 +41,10 @@ export default class FgridPropertyControls extends LightningElement {
     @api automaticOutputVariables;
     @api apiVersion;
 
+    /** What option lists and visibility rules read beyond the values, such as
+     *  the grid's groupable columns. Supplied by the Studio. */
+    @api context;
+
     /**
      * What a field picker may offer, traced from the Records property.
      *
@@ -69,7 +73,7 @@ export default class FgridPropertyControls extends LightningElement {
         if (!this.section) {
             return [];
         }
-        return resolveSection(this.section, this.values || {}).map((control) => ({
+        return resolveSection(this.section, this.values || {}, this.context || {}).map((control) => ({
             ...control,
             dataType: this.valueDataTypes?.[control.property] ?? null
         }));

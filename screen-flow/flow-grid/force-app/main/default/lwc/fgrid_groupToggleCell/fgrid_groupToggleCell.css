@@ -1,0 +1,12 @@
+.group-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--slds-g-spacing-1, 0.25rem);
+    /* Room for the chevron's focus ring: the datatable's cell clips whatever
+       spills past its content box. */
+    padding: var(--slds-g-spacing-1, 0.25rem);
+}
+
+.group-toggle__label {
+    font-weight: var(--slds-g-font-weight-bold, 700);
+}

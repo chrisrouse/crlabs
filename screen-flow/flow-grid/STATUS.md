@@ -1447,6 +1447,84 @@ There is a test saying so.
 > removed. References to those files below are historical; the files are in git
 > history at `eba68e8f`. `left-column.html` was never committed and is gone.
 
+### 2.3o Group By and Totals — BUILT AND DEPLOYED 2026-12-28, CONFIRMED BY CHRIS IN THE ORG 2026-12-28
+
+Avonni item 9. Spec and plan: `docs/superpowers/specs/2026-12-27-group-by-totals-design.md`
+and `docs/superpowers/plans/2026-12-27-group-by-totals.md` (both uncommitted, as docs/ is).
+Jest: 965 passing across 29 suites. Apex: `FlowGridControllerTest` passes, FlowGridController at 91%.
+
+#### What it does
+
+- **Group By** (Studio, Grouping and Totals section): one picklist, text, lookup,
+  checkbox, date or date/time column, hidden or not. Groups are collapsible
+  header rows labelled "Value (count)", expanded unless **Start Groups
+  Collapsed** is on. A grand-total row, "Grand Total (count)", ends every page,
+  so it is always at the bottom of what the user sees (as Avonni's table does);
+  it totals every matched record. **Show Grand Total** turns it off (on by
+  default: unset reads as on, since LWC Booleans must default to false).
+- **Group order:**
+  - picklist: picklist order, then values outside the picklist A to Z, then blanks ("-");
+  - text: A to Z, ignoring case;
+  - lookups: grouped by Id, labelled by name;
+  - checkbox: True first;
+  - dates: oldest first.
+- **Group Dates By:** the report builder's nine options, Day by default. Fiscal
+  Quarter and Fiscal Year use the org's standard fiscal year
+  (`FlowGridController.getFiscalYearInfo`); they're hidden when the org uses
+  custom fiscal years. A saved fiscal choice the org can't support groups by Day.
+- **Total** (Studio column panel, currency, number and percent columns): Sum,
+  Average, Count, Min or Max, shown on each header row and the grand total with
+  the prefix Sum / Avg / Count / Min / Max. Blanks are ignored; a group whose values are all blank totals zero, as a report shows $0 (Chris, 2026-12-28). A total covers
+  all of the group's matched rows, even when the group is collapsed or runs
+  across pages.
+- **Paging:** Records Per Page counts records. Header rows ride on top, a
+  continued group repeats its header, and a collapsed group's records take no
+  slots. Scroll mode loads by record count too.
+- **Selection and editing:** header and total rows have no checkbox, can't be
+  selected or edited, and show no row actions. The checkbox is hidden and the
+  gray band drawn across the row-number and checkbox cells by the static
+  resource, keyed on the row's `data-row-key-value`. Select All leaves out collapsed
+  groups' records. An edit regroups only once it's saved.
+- **Known limits (accepted):** header rows take row numbers. The label and
+  chevron sit in a leading group column. Only one level of grouping.
+
+#### Rulings made while building
+
+- Week labels: weeks start Sunday, and week 1 is the week holding Jan 1, so Dec 27 2026 is "Week 1 2027".
+- Lookup groups with the same name keep first-seen order between themselves.
+- `withGrouping` is its own step on the final column list, run by both the runtime and the Studio.
+- Cell classes are per column (`fgridCellClass__{columnKey}`); a fixed column color moves to `fgridDataClass`.
+- Totals render through typeAttributes field references; the chevron is a child component, `fgrid_groupToggleCell`.
+- Final review fixes: decimal edits on totalled columns, number filters on totalled columns, selector-safe group row keys, the Studio drop position when grouped, Start Groups Collapsed after a search, and a toggled group staying on screen across pages.
+- With every group collapsed, the header and footer show the matched count ("50 items", "1–50 of 50"), not "No rows" (Chris, 2026-12-28).
+- A resized group column keeps its width. Grouping by number or currency values is out for now (Chris, 2026-12-28).
+- The chevron's focus ring has room to draw, and the cell's own focus box gives way while the chevron has focus.
+- "N items" in the header counts records, not header or total rows (found in the org).
+- Grouping and Totals appears in the Studio only, not the side panel, which has no describe to list columns by type.
+- The Studio preview draws groups and totals; its chevrons don't respond, like its row action.
+- `getFiscalYearInfo`'s QueryException fallback has no Apex test.
+
+#### Org checks
+
+Chris confirmed Group By in the org on 2026-12-28. The list below is what was set out to check; individual items were not reported one by one.
+
+Test flow: FlowGrid_Smoke_Test v4 (Group By = Industry, Percent Test total = Average).
+Open it as `/flow/FlowGrid_Smoke_Test/301Ws00006G8niQIAR`; the plain URL runs Active v1.
+
+- [ ] Picklist, text, lookup, checkbox and date grouping
+- [ ] Each Group Dates By option, labels checked against a report grouped on the same field (week numbering especially)
+- [ ] Fiscal Quarter and Fiscal Year
+- [ ] Collapse and expand
+- [ ] Start Groups Collapsed
+- [ ] Sum, Average, Count, Min and Max, on header rows and the grand total
+- [ ] Paginate and Scroll
+- [ ] Selecting and editing in a grouped grid, including Enter on a header cell
+- [ ] No row actions on header rows
+- [ ] Studio: the Grouping and Totals controls, the Total control, and the grouped preview
+- [ ] Show Grand Total off removes the row; the grand total ends every page
+- [ ] The chevron can be reached and pressed from the keyboard
+- [ ] An ungrouped grid looks and behaves as before
+
 ### 2.3n Image columns, and a Studio preview that sorts and searches — BUILT AND DEPLOYED 2026-11-11
 
 Built in a session that was deployed but never committed or written up;

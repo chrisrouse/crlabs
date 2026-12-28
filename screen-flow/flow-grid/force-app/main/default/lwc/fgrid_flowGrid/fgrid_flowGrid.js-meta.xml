@@ -91,6 +91,10 @@
                  by rowLoading and no longer read. -->
             <property name="showPagination" type="Boolean" label="Show Pagination (Deprecated)" default="false" role="inputOnly" />
             <property name="recordsPerPage" type="Integer" label="Records per Page" role="inputOnly" />
+            <property name="groupByField" type="String" label="Group By" role="inputOnly" description="API name of the column the rows are grouped by: picklist, text, lookup, checkbox, date or date/time. The column can be hidden." />
+            <property name="groupDatesBy" type="String" label="Group Dates By" role="inputOnly" description="How a date Group By column groups: Day, CalendarWeek, CalendarMonth, CalendarQuarter, CalendarYear, FiscalQuarter, FiscalYear, CalendarMonthInYear or CalendarDayInMonth. Day when blank; no default here, so the platform does not pin it." />
+            <property name="groupsStartCollapsed" type="Boolean" label="Start Groups Collapsed" role="inputOnly" description="Every group starts collapsed, showing only its header row." />
+            <property name="showGrandTotal" type="Boolean" label="Show Grand Total" role="inputOnly" description="Ends each page with a row totalling every matched record. On unless turned off." />
             <!-- DEPRECATED: the truncated navigation always shows page 1 and the last
                  page, so explicit First/Last buttons are redundant. Kept only because
                  a referenced property cannot be removed. -->

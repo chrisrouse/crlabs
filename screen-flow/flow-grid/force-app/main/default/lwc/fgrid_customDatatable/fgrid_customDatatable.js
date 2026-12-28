@@ -53,7 +53,14 @@ import timeEdit from "./timeEdit.html";
 import percentDisplay from "./percentDisplay.html";
 import percentEdit from "./percentEdit.html";
 import progressRingDisplay from "./progressRingDisplay.html";
+import groupHeaderDisplay from "./groupHeaderDisplay.html";
+import numberDisplay from "./numberDisplay.html";
+import numberEdit from "./numberEdit.html";
 import { LONG_TEXT_COMMIT_EVENT, openLongTextEditor } from "c/fgrid_longTextEditors";
+import { isSyntheticKey } from "c/fgrid_grouping";
+
+/** What c/fgrid_groupToggleCell raises on a chevron click. */
+const GROUP_TOGGLE_EVENT = "fgridgrouptoggle";
 
 /** Column types that edit in place (fgrid_longTextCell) rather than in the panel. */
 const IN_PLACE_TYPES = ["fgridLongText", "fgridText"];
@@ -93,6 +100,7 @@ export default class FgridCustomDatatable extends LightningDatatable {
             this._listening = true;
             this.template.addEventListener("privateeditcell", this.handleEditCellRequest);
             this.template.addEventListener(LONG_TEXT_COMMIT_EVENT, this.handleLongTextCommit);
+            this.template.addEventListener(GROUP_TOGGLE_EVENT, this.handleGroupToggle);
         }
         if (super.connectedCallback) {
             super.connectedCallback();
@@ -116,6 +124,13 @@ export default class FgridCustomDatatable extends LightningDatatable {
      */
     handleEditCellRequest = (event) => {
         const { rowKeyValue, colKeyValue } = event.detail || {};
+        // A group header or total row is not a record and never edits. Its
+        // pencil is hidden by the static resource, but Enter still clicks it.
+        if (isSyntheticKey(rowKeyValue)) {
+            event.stopImmediatePropagation();
+            event.stopPropagation();
+            return;
+        }
         const column = (this.columns || []).find(
             (candidate) =>
                 IN_PLACE_TYPES.includes(candidate?.type) &&
@@ -143,6 +158,12 @@ export default class FgridCustomDatatable extends LightningDatatable {
                 detail: { draftValues: [{ [this.keyField]: rowKey, [columnKey]: value }] }
             })
         );
+    };
+
+    /** A chevron click inside a cell, passed on from the host. */
+    handleGroupToggle = (event) => {
+        event.stopPropagation();
+        this.dispatchEvent(new CustomEvent("grouptoggle", { detail: { groupKey: event.detail?.groupKey } }));
     };
 
     renderedCallback() {
@@ -285,11 +306,49 @@ export default class FgridCustomDatatable extends LightningDatatable {
         },
         // A Percent field edited as the number it stores (67 for 67%). See
         // percentDisplay.html for why the standard `percent` type is not used.
+        // fgridPercent and fgridNumber end with what a column carrying a total
+        // adds (c/fgrid_gridModel withGrouping): isSynthetic through isCount.
         fgridPercent: {
             template: percentDisplay,
             editTemplate: percentEdit,
             standardCellLayout: true,
-            typeAttributes: ["minimumIntegerDigits", "minimumFractionDigits", "maximumFractionDigits", "step"]
+            typeAttributes: [
+                "minimumIntegerDigits",
+                "minimumFractionDigits",
+                "maximumFractionDigits",
+                "step",
+                "isSynthetic",
+                "total",
+                "totalShown",
+                "totalPrefix",
+                "isCount"
+            ]
+        },
+        // A grouped grid's currency or number column that carries a total.
+        fgridNumber: {
+            template: numberDisplay,
+            editTemplate: numberEdit,
+            standardCellLayout: true,
+            typeAttributes: [
+                "formatStyle",
+                "currencyCode",
+                "currencyDisplayAs",
+                "minimumIntegerDigits",
+                "minimumFractionDigits",
+                "maximumFractionDigits",
+                "step",
+                "isSynthetic",
+                "total",
+                "totalShown",
+                "totalPrefix",
+                "isCount"
+            ]
+        },
+        // A grouped grid's leading column: chevron and label on header rows.
+        fgridGroupHeader: {
+            template: groupHeaderDisplay,
+            standardCellLayout: true,
+            typeAttributes: ["rowKind", "groupKey", "groupName", "collapsed"]
         },
         fgridTime: {
             template: timeDisplay,

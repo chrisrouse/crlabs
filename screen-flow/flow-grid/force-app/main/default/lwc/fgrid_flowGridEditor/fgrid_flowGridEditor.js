@@ -42,6 +42,9 @@ const REFERENCE_PROPERTIES = new Set(["records", "preSelectedRecords"]);
 export default class FgridFlowGridEditor extends FlowConfigEditorBase {
     sections = SECTIONS;
 
+    /** The sections this panel draws. The Studio still gets every one. */
+    panelSections = SECTIONS.filter((section) => !section.studioOnly);
+
     /** Sections open in the narrow panel. */
     initialSections = ["source", "columns"];
 

@@ -1,0 +1,11 @@
+<!-- The group column: the chevron and "Value (count)" on a group header row,
+     "Grand Total (count)" on the total row, nothing on a record row. -->
+<template>
+    <c-fgrid_group-toggle-cell
+        label={value}
+        row-kind={typeAttributes.rowKind}
+        group-key={typeAttributes.groupKey}
+        group-name={typeAttributes.groupName}
+        collapsed={typeAttributes.collapsed}
+    ></c-fgrid_group-toggle-cell>
+</template>
