@@ -617,7 +617,7 @@ Plan: `docs/superpowers/plans/2026-12-27-header-actions.md`.
       permission set without it) sees the grid without that column and no
       message.
 
-**Starting search, starting filters and empty-state messages, 2026-12-27 — built and deployed, NOT YET CONFIRMED**
+**Starting search, starting filters and empty-state messages, 2026-12-27 — built and deployed, CONFIRMED BY CHRIS IN THE ORG 2026-12-28**
 
 From the Avonni comparison (items 3 and 4), Chris chose search AND filters, and
 both messages.
@@ -644,12 +644,12 @@ both messages.
 - In the preview, a Starting Search set to a Flow resource searches for the
   resource's name, since there is no value to resolve at design time.
 
-- [ ] **Check:** Starting Search, on a screen with the search bar: the box opens
+- [x] **Check:** Starting Search, on a screen with the search bar: the box opens
       filled and the rows narrowed; clearing it shows every row.
-- [ ] **Check:** a Starting Filter set in the Studio (try a picklist, "is one of"
+- [x] **Check:** a Starting Filter set in the Studio (try a picklist, "is one of"
       two values): the summary shows under Filterable, the preview opens filtered,
       and at run time the pill is there and removable; Clear all clears it.
-- [ ] **Check:** both messages, custom and blank. **No Matches Message confirmed
+- [x] **Check:** both messages, custom and blank. **No Matches Message confirmed
       in the Studio preview by Chris 2026-12-27**, after Flow Builder's cached
       property list caught up with the new properties.
 
