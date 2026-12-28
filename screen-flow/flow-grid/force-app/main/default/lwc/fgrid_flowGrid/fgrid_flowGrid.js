@@ -1563,7 +1563,7 @@ export default class FgridFlowGrid extends LightningElement {
     }
 
     /** True when there are records to show. A grouped grid counts records, not
-     *  drawn rows: empty headers (Show Groups with No Records) alone give way to the empty
+     *  drawn rows: empty headers (Show Groups With No Records) alone give way to the empty
      *  state (Chris, 2026-12-28). */
     get hasRows() {
         return this.isGrouped ? this.pageState.recordCount > 0 : this.rows.length > 0;

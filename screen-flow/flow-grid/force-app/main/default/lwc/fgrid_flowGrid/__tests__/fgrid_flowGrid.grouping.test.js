@@ -478,7 +478,7 @@ describe("grouping options", () => {
         expect(headers(element).map((row) => row.fgridGroupKey)).toEqual(["Energy", "Retail"]);
     });
 
-    it("labels the blank group as Label for No Group Value says", () => {
+    it("labels the blank group as Label for Ungrouped Records says", () => {
         const rows = [...records(2), { Id: "001xblank000001", Name: "Account blank", Industry: null, Amount: 1 }];
         const element = build({ records: rows, blankGroupLabel: "No Industry" });
         expect(headers(element).at(-1).fgridGroupLabel).toBe("No Industry (1)");

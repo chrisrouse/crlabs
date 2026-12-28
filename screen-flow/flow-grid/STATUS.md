@@ -1531,11 +1531,11 @@ Closes the gaps against Avonni's grouping and subtotal tutorials. All of these a
 
 - **Group Order**: Ascending (default), Descending, or Custom. Descending keeps the blank group last.
 - **Custom Group Order**: picklist columns only. A dual listbox, Hidden on the left and "Shown, in Order" on the right, saved as a JSON array. Unset shows every value, in picklist order.
-- **Label for No Group Value**: the header of the group of records with no value; "-" when unset. Offered only while Show Records with No Group Value is on.
-- **Show Records with No Group Value**: on by default; off leaves those records out, as a filter would. Was Hide Blank Group (Chris, 2026-12-28).
+- **Label for Ungrouped Records**: the header of the group of records with no value; "-" when unset. Offered only while Show Ungrouped Records is on.
+- **Show Ungrouped Records**: on by default; off leaves those records out, as a filter would. Was Hide Blank Group (Chris, 2026-12-28).
 - **Show Group Counts**: on by default; off drops "(N)" from the headers.
 - **Allow Collapsing**: on by default; off removes the chevron, draws every group expanded, and hides Start Groups Collapsed.
-- **Show Groups with No Records**: picklist columns only; a header for every picklist value, even ones with no records.
+- **Show Groups With No Records**: picklist columns only; a header for every picklist value, even ones with no records.
 - **Link Lookup Headers**: lookup columns only; the header label links to the record, opening per Open Links in the Same Tab. The Studio preview never links.
 - **Treat Blanks as Zero** (column panel, under Total): shown for Average and Count; counts records with no value as zero in that column's total.
 
@@ -1546,7 +1546,7 @@ Rulings:
 - A Custom list naming none of the current picklist's values (saved for another Group By column) reads as no list (final review fix).
 - A lookup's blank group header is never linked (final review fix).
 - Custom Group Order needs at least one shown value: moving every value to Hidden shows "Show at least one value." and saves nothing (Chris, 2026-12-28).
-- With Show Groups with No Records on, a search that matches nothing, or an empty collection, shows the empty-state message, not empty headers (Chris, 2026-12-28).
+- With Show Groups With No Records on, a search that matches nothing, or an empty collection, shows the empty-state message, not empty headers (Chris, 2026-12-28).
 
 Jest: 1015 passing.
 
@@ -1555,16 +1555,16 @@ Chris confirmed the grouping options in the org on 2026-12-28. The list below is
 Org checks (FlowGrid_Smoke_Test v4, `/flow/FlowGrid_Smoke_Test/301Ws00006GCVVBIA5`):
 - [ ] Descending
 - [ ] Custom order, and hiding a value
-- [ ] Label for No Group Value, and Show Records with No Group Value off
+- [ ] Label for Ungrouped Records, and Show Ungrouped Records off
 - [ ] Show Group Counts off
 - [ ] Allow Collapsing off
-- [ ] Show Groups with No Records
+- [ ] Show Groups With No Records
 - [ ] Link Lookup Headers, opening per Open Links in the Same Tab
 - [ ] Treat Blanks as Zero
 - [ ] A lookup's blank group header is not a link
 - [ ] Custom saved on one picklist, then Group By moved to another: groups show A to Z
 - [ ] Moving every Custom value to Hidden shows the required error
-- [ ] Show Groups with No Records with a search that matches nothing shows "No records match"
+- [ ] Show Groups With No Records with a search that matches nothing shows "No records match"
 
 ### 2.3n Image columns, and a Studio preview that sorts and searches — BUILT AND DEPLOYED 2026-11-11
 

@@ -601,14 +601,14 @@ export const SECTIONS = [
             {
                 property: "showBlankGroup",
                 type: CONTROL.CHECKBOX,
-                label: "Show Records with No Group Value",
+                label: "Show Ungrouped Records",
                 when: ["grouped"],
                 help: "Turn off to leave out records with nothing in the Group By column, as a filter would."
             },
             {
                 property: "blankGroupLabel",
                 type: CONTROL.TEXT,
-                label: "Label for No Group Value",
+                label: "Label for Ungrouped Records",
                 when: ["blankGroupShown"],
                 help: "The header of the group of records with no value."
             },
@@ -636,7 +636,7 @@ export const SECTIONS = [
             {
                 property: "showEmptyGroups",
                 type: CONTROL.CHECKBOX,
-                label: "Show Groups with No Records",
+                label: "Show Groups With No Records",
                 when: ["groupedByPicklist"],
                 help: "Adds a header for every picklist value, even ones with no records."
             },

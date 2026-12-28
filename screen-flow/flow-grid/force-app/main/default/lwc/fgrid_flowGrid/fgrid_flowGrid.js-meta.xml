@@ -97,11 +97,11 @@
             <property name="showGrandTotal" type="Boolean" label="Show Grand Total" role="inputOnly" description="Ends each page with a row totalling every matched record. On unless turned off." />
             <property name="groupOrder" type="String" label="Group Order" role="inputOnly" description="Ascending, Descending, or Custom. Custom applies to picklist columns." />
             <property name="groupCustomOrder" type="String" label="Custom Group Order" role="inputOnly" description="A JSON array of picklist values: the groups shown under Custom, in order." />
-            <property name="blankGroupLabel" type="String" label="Label for No Group Value" role="inputOnly" description="The label of the group of records with no value. A dash when blank." />
-            <property name="showBlankGroup" type="Boolean" label="Show Records with No Group Value" role="inputOnly" description="Shows records with nothing in the Group By column, in a group of their own. On unless turned off." />
+            <property name="blankGroupLabel" type="String" label="Label for Ungrouped Records" role="inputOnly" description="The label of the group of records with no value. A dash when blank." />
+            <property name="showBlankGroup" type="Boolean" label="Show Ungrouped Records" role="inputOnly" description="Shows records with nothing in the Group By column, in a group of their own. On unless turned off." />
             <property name="showGroupCounts" type="Boolean" label="Show Group Counts" role="inputOnly" description="Shows each group's record count in its header. On unless turned off." />
             <property name="allowGroupCollapse" type="Boolean" label="Allow Collapsing" role="inputOnly" description="Shows the chevron that collapses a group. On unless turned off." />
-            <property name="showEmptyGroups" type="Boolean" label="Show Groups with No Records" default="false" role="inputOnly" description="Adds a header for every picklist value, even ones with no records." />
+            <property name="showEmptyGroups" type="Boolean" label="Show Groups With No Records" default="false" role="inputOnly" description="Adds a header for every picklist value, even ones with no records." />
             <property name="linkGroupHeaders" type="Boolean" label="Link Lookup Headers" default="false" role="inputOnly" description="Links a lookup group's header to its record." />
             <!-- DEPRECATED: the truncated navigation always shows page 1 and the last
                  page, so explicit First/Last buttons are redundant. Kept only because

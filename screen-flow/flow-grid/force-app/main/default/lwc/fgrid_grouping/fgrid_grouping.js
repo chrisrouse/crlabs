@@ -426,7 +426,7 @@ export function isSyntheticKey(key) {
  * 2. A page is a slice of those records.
  * 3. A group's header sits above its first record on the page, so a page that
  *    starts mid-group repeats the header.
- * 4. A collapsed group's header, or an empty group's (Show Groups with No Records), goes
+ * 4. A collapsed group's header, or an empty group's (Show Groups With No Records), goes
  *    on the page holding the next record after it, or on the last page if
  *    there is none.
  * 5. The grand total ends every page, when on and anything matched, so it

@@ -117,11 +117,11 @@ describe("grouping options", () => {
         });
         expect(control({ groupByField: "Industry" }, "blankGroupLabel", rich)).toMatchObject({
             type: CONTROL.TEXT,
-            label: "Label for No Group Value"
+            label: "Label for Ungrouped Records"
         });
         expect(control({ groupByField: "Industry" }, "showBlankGroup", rich)).toMatchObject({
             type: CONTROL.CHECKBOX,
-            label: "Show Records with No Group Value",
+            label: "Show Ungrouped Records",
             help: "Turn off to leave out records with nothing in the Group By column, as a filter would."
         });
         expect(control({ groupByField: "Industry" }, "showGroupCounts", rich)).toMatchObject({
@@ -166,11 +166,11 @@ describe("grouping options", () => {
         expect(stale.orderedValues).toEqual(["Prospecting", "Closed Won"]);
     });
 
-    it("offers Show Groups with No Records only for a picklist column", () => {
+    it("offers Show Groups With No Records only for a picklist column", () => {
         expect(has({ groupByField: "Industry" }, "showEmptyGroups")).toBe(false);
         expect(control({ groupByField: "StageName" }, "showEmptyGroups", rich)).toMatchObject({
             type: CONTROL.CHECKBOX,
-            label: "Show Groups with No Records",
+            label: "Show Groups With No Records",
             help: "Adds a header for every picklist value, even ones with no records."
         });
     });
@@ -183,7 +183,7 @@ describe("grouping options", () => {
         });
     });
 
-    it("hides Label for No Group Value when those records are left out", () => {
+    it("hides Label for Ungrouped Records when those records are left out", () => {
         expect(has({ groupByField: "Industry", showBlankGroup: false }, "blankGroupLabel")).toBe(false);
         expect(has({ groupByField: "Industry", showBlankGroup: true }, "blankGroupLabel")).toBe(true);
     });
