@@ -473,15 +473,15 @@ Grid, and properties can never be removed once it ships in a managed package.
   in-between deploy.
 - **Header actions**: built later the same day; see the next section.
 
-- [ ] **Check:** the smoke flow still shows the green priority icon, and removing a
+- [x] (confirmed by Chris 2026-12-27) **Check:** the smoke flow still shows the green priority icon, and removing a
       row works as before.
-- [ ] **Check:** in Flow Builder, the Row Action section shows Display as, the Row
+- [x] (confirmed by Chris 2026-12-27) **Check:** in Flow Builder, the Row Action section shows Display as, the Row
       Actions list, and the shared settings; Add Action, Edit, delete, drag and
       Alt+arrow reorder work; a Flow action shows today's flow picker.
 - [x] (confirmed 2026-12-27) **Check:** Icon and Menu, and Button and Menu: the first action is on the row
       in its icon color or button style, the rest in the ▾; try the four combinations
       of Action Column Position and Menu Column Position.
-- [ ] **Check:** Menu with two flows and a Remove: each item runs its own flow with
+- [x] (confirmed by Chris 2026-12-27) **Check:** Menu with two flows and a Remove: each item runs its own flow with
       its own variables, Remove removes, and Clicked Action Name shows the item.
 
 **Header actions, and Salesforce's own outcome messages — built and deployed 2026-12-27, CONFIRMED BY CHRIS 2026-12-27**
@@ -574,6 +574,8 @@ Plan: `docs/superpowers/plans/2026-12-27-header-actions.md`.
 - **Clip/Wrap at run time already works** (Chris, 2026-12-27): the datatable's own
   column menu offers it unless Hide Column Header Actions is ticked. §2.5 gap 5 is
   closed.
+- **Lookup column headers stay as the field label** ("Parent Account ID", "Owner
+  ID"): Chris, 2026-12-27, "header names don't matter". Not changing them.
 - **Currency conversion is on hold** until a multi-currency org is available. The
   Preview Org is not multi-currency, and turning it on cannot be undone.
 
