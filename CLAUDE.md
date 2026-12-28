@@ -19,8 +19,9 @@ Cloud components are separate folders but are not packaged yet.
 **`experience-cloud/shared/` is temporary.** It holds `crVersionInfo` until the Foundations version
 component replaces it, one component at a time. Add nothing else to it.
 
-**Flow Grid keeps its own internals**, including its own `fgrid_colorPicker` and `fgrid_iconPicker`,
-rather than the Foundations equivalents, until they are deliberately moved. Its running log is
+**Flow Grid keeps its own internals**, including its own `fgrid_iconPicker`, rather than the
+Foundations equivalents, until they are deliberately moved. Its `fgrid_colorPicker` is now a field
+wrapped around the Foundations `crColorPicker` (with `hide-opacity`). Its running log is
 `screen-flow/flow-grid/STATUS.md`.
 
 ## Foundations rules

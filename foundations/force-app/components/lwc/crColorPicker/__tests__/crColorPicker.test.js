@@ -33,9 +33,10 @@ describe("c-cr-color-picker", () => {
         window.localStorage.clear();
     });
 
-    const render = (value = "#0b5cab") => {
+    const render = (value = "#0b5cab", options = {}) => {
         const element = createElement("c-cr-color-picker", { is: CrColorPicker });
         element.label = "Header Background";
+        Object.assign(element, options);
         element.value = value;
         document.body.appendChild(element);
         const sent = [];
@@ -208,5 +209,60 @@ describe("c-cr-color-picker", () => {
 
         expect($(element, '[data-tab="palette"]').getAttribute("aria-selected")).toBe("true");
         expect($(element, ".picker__palette")).not.toBeNull();
+    });
+
+    it("shows the tabs, opacity and saved colors by default", () => {
+        const { element } = render();
+
+        expect($(element, ".picker__tabs")).not.toBeNull();
+        expect($(element, ".picker__bar_opacity")).not.toBeNull();
+        expect(field(element, "opacity")).not.toBeNull();
+        expect($(element, ".picker__saved")).not.toBeNull();
+    });
+
+    it("hide-opacity removes the opacity controls and sends only opaque colors", () => {
+        const { element, sent } = render("#0b5cab80", { hideOpacity: true });
+
+        expect($(element, ".picker__bar_opacity")).toBeNull();
+        expect(field(element, "opacity")).toBeNull();
+        expect(field(element, "hex").value).toBe("0B5CAB");
+
+        const hex = field(element, "hex");
+        hex.value = "#2e844a80";
+        hex.dispatchEvent(new CustomEvent("change"));
+
+        expect(sent).toEqual(["#2e844a"]);
+    });
+
+    it("hide-opacity sends a saved color without its opacity", () => {
+        window.localStorage.setItem(SAVED_KEY, JSON.stringify(["#2e844a80"]));
+        const { element, sent } = render("#0b5cab", { hideOpacity: true });
+
+        $(element, '[data-color="#2e844a80"]').click();
+
+        expect(sent).toEqual(["#2e844a"]);
+    });
+
+    it("hide-palette shows the spectrum alone, with no tab bar", () => {
+        const { element } = render("#0b5cab", { hidePalette: true });
+
+        expect($(element, ".picker__tabs")).toBeNull();
+        expect($(element, ".picker__area")).not.toBeNull();
+        expect($(element, ".picker__palette")).toBeNull();
+        expect($(element, ".picker__panel").getAttribute("role")).toBeNull();
+    });
+
+    it("hide-spectrum shows the palette alone, with no tab bar", () => {
+        const { element } = render("#0b5cab", { hideSpectrum: true });
+
+        expect($(element, ".picker__tabs")).toBeNull();
+        expect($(element, ".picker__area")).toBeNull();
+        expect($(element, ".picker__palette")).not.toBeNull();
+    });
+
+    it("hide-saved removes the saved colors", () => {
+        const { element } = render("#0b5cab", { hideSaved: true });
+
+        expect($(element, ".picker__saved")).toBeNull();
     });
 });

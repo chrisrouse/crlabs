@@ -38,7 +38,8 @@ function readSaved() {
 /**
  * An inline color picker: a Spectrum tab (saturation and brightness square, hue and opacity
  * sliders, Hex, R, G, B and Opacity fields), a Palette tab with the SLDS 2 color families, and a
- * row of saved colors under both.
+ * row of saved colors under both. hide-opacity, hide-palette, hide-spectrum and hide-saved turn
+ * parts off; with one panel left there is no tab bar.
  *
  * Sends colorchange with `{ value }`, a lowercase "#rrggbb", or "#rrggbbaa" below full opacity.
  * It sends only when a drag or key press ends, because every sent value refreshes the Builder canvas.
@@ -49,6 +50,12 @@ function readSaved() {
 export default class CrColorPicker extends LightningElement {
     /** Name of the color being picked, used to label the controls for assistive technology. */
     @api label = "Color";
+    /** Hides the Palette tab, leaving the Spectrum alone. */
+    @api hidePalette = false;
+    /** Hides the Saved colors row. */
+    @api hideSaved = false;
+    /** Hides the Spectrum tab, leaving the Palette alone. */
+    @api hideSpectrum = false;
 
     _activeTab = Tab.SPECTRUM;
     // The hue is kept on its own, so a gray or black color doesn't reset it to red.
@@ -62,6 +69,22 @@ export default class CrColorPicker extends LightningElement {
     _paletteFocus = 0;
     _saved = [];
     _value = "";
+    _hideOpacity = false;
+
+    /**
+     * Hides the opacity slider and field, so every color sent is "#rrggbb".
+     * @type {boolean}
+     */
+    @api
+    get hideOpacity() {
+        return this._hideOpacity;
+    }
+    set hideOpacity(value) {
+        this._hideOpacity = value;
+        if (value) {
+            this._opacity = 100;
+        }
+    }
 
     /**
      * The color as hex. Setting it moves the controls, unless it is the value this picker just
@@ -88,12 +111,44 @@ export default class CrColorPicker extends LightningElement {
 
     // ---- Tabs ----
 
+    get activeTab() {
+        if (this.hideSpectrum && !this.hidePalette) {
+            return Tab.PALETTE;
+        }
+        return this.hidePalette ? Tab.SPECTRUM : this._activeTab;
+    }
+
     get isSpectrum() {
-        return this._activeTab === Tab.SPECTRUM;
+        return this.activeTab === Tab.SPECTRUM;
     }
 
     get isPalette() {
-        return this._activeTab === Tab.PALETTE;
+        return this.activeTab === Tab.PALETTE;
+    }
+
+    get showTabs() {
+        return !this.hidePalette && !this.hideSpectrum;
+    }
+
+    // With no tab bar, a panel is not a tab panel and has no tab to be labelled by.
+    get panelRole() {
+        return this.showTabs ? "tabpanel" : null;
+    }
+
+    get spectrumPanelLabelledBy() {
+        return this.showTabs ? "spectrum-tab" : null;
+    }
+
+    get palettePanelLabelledBy() {
+        return this.showTabs ? "palette-tab" : null;
+    }
+
+    get showOpacity() {
+        return !this._hideOpacity;
+    }
+
+    get showSaved() {
+        return !this.hideSaved;
     }
 
     get spectrumTabClass() {
@@ -121,7 +176,7 @@ export default class CrColorPicker extends LightningElement {
     }
 
     tabClass(tab) {
-        return `picker__tab${this._activeTab === tab ? " is-active" : ""}`;
+        return `picker__tab${this.activeTab === tab ? " is-active" : ""}`;
     }
 
     handleTabClick(event) {
@@ -468,7 +523,7 @@ export default class CrColorPicker extends LightningElement {
         }
         this._saturation = s;
         this._brightness = v;
-        this._opacity = color.a ?? 100;
+        this._opacity = this._hideOpacity ? 100 : (color.a ?? 100);
     }
 
     /**

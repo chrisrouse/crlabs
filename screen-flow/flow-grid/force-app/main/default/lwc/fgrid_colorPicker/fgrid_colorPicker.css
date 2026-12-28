@@ -34,53 +34,15 @@
     width: 6rem;
 }
 
-/* The blueprint's own popover width, but in the page flow: it opens under
-   the swatch and pushes what follows down, rather than floating. */
+/* Wide enough for the shared picker's Hex, R, G and B fields, but in the page
+   flow: it opens under the swatch and pushes what follows down, rather than
+   floating. */
 .fgridColorPicker__selector {
-    width: 14rem;
+    width: 18rem;
     max-width: 100%;
 }
 
 .fgridColorPicker__inline {
     position: relative;
     margin-top: var(--slds-g-spacing-2, 0.5rem);
-}
-
-/* Seven swatches to a row, as in the blueprint's Default tab. */
-.fgridColorPicker__swatches {
-    display: grid;
-    grid-template-columns: repeat(7, 1.25rem);
-    gap: 0.5rem;
-    padding: var(--slds-g-spacing-1, 0.25rem);
-}
-
-.fgridColorPicker__swatch {
-    margin: 0;
-}
-
-.fgridColorPicker__swatchTrigger,
-.fgridColorPicker__tab {
-    cursor: pointer;
-}
-
-/* SLDS has no selected state for a swatch; this ring marks the current
-   one, in the focus blue the blueprint uses for its focus shadow. */
-.fgridColorPicker__selected .fgridColorPicker__chip {
-    box-shadow:
-        0 0 0 2px var(--slds-g-color-surface-1, #ffffff),
-        0 0 0 4px var(--slds-g-color-border-accent-1, #0176d3);
-}
-
-/* The range takes a drag; without this a touch drag scrolls the page. */
-.fgridColorPicker__range {
-    touch-action: none;
-    cursor: crosshair;
-}
-
-/* The blueprint's indicator is a ring. As a <button> it also gets the
-   browser's button background and padding, which the blueprint's CSS does
-   not reset, and draws as a filled oval. */
-.fgridColorPicker__indicator {
-    background: transparent;
-    padding: 0;
 }

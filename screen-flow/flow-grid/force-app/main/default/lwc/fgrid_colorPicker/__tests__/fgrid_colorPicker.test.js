@@ -10,7 +10,6 @@ function mount(props = {}) {
 
 const flush = () => Promise.resolve();
 const $ = (element, selector) => element.shadowRoot.querySelector(selector);
-const $$ = (element, selector) => [...element.shadowRoot.querySelectorAll(selector)];
 
 async function openPicker(element) {
     $(element, ".slds-color-picker__summary-button").click();
@@ -55,30 +54,55 @@ describe("c-fgrid_color-picker", () => {
         expect(chosen.getAttribute("style")).toContain("#3cba4c");
     });
 
-    it("opens on the Default tab, with the blueprint's 28 swatches inside the popover", async () => {
-        const element = mount();
+    const panel = (element) => $(element, "c-cr-color-picker");
+    const pick = (element, value) =>
+        panel(element).dispatchEvent(new CustomEvent("colorchange", { detail: { value } }));
+
+    it("opens the shared picker, solid colors only, on the current color", async () => {
+        const element = mount({ value: "#BA0517" });
         await openPicker(element);
-        const popover = $(element, "section.slds-color-picker__selector");
-        expect(popover).not.toBeNull();
-        expect(popover.querySelectorAll('[role="option"]')).toHaveLength(28);
-        expect($(element, '[data-tab="default"]').getAttribute("aria-selected")).toBe("true");
-        expect($(element, '[data-tab="custom"]').getAttribute("aria-selected")).toBe("false");
+
+        expect($(element, "section.slds-color-picker__selector")).not.toBeNull();
+        expect(panel(element)).not.toBeNull();
+        expect(panel(element).hideOpacity).toBe(true);
+        expect(panel(element).value).toBe("#ba0517");
+        expect(panel(element).label).toBe("Color");
     });
 
-    it("commits a swatch on Done, and not before", async () => {
+    it("starts the shared picker on the fallback blue when nothing is set", async () => {
+        const element = mount();
+        await openPicker(element);
+        expect(panel(element).value).toBe("#5679c0");
+    });
+
+    it("commits the picked color on Done, and not before", async () => {
         const element = mount();
         const values = listen(element);
         await openPicker(element);
 
-        $(element, '[data-index="5"]').click();
+        pick(element, "#0B5CAB");
         await flush();
         expect(values).toEqual([]);
-        expect($(element, '[data-index="5"]').getAttribute("aria-selected")).toBe("true");
+        expect(panel(element).value).toBe("#0b5cab");
 
         $(element, ".slds-button_brand").click();
         await flush();
-        expect(values).toEqual(["#fff099"]);
+        expect(values).toEqual(["#0b5cab"]);
         expect($(element, "section")).toBeNull();
+        expect($(element, ".slds-color-picker__summary-input input").value).toBe("#0b5cab");
+    });
+
+    it("does not let the shared picker's own event escape as a committed color", async () => {
+        const element = mount();
+        const values = listen(element);
+        await openPicker(element);
+
+        panel(element).dispatchEvent(
+            new CustomEvent("colorchange", { detail: { value: "#0b5cab" }, bubbles: true, composed: true })
+        );
+        await flush();
+
+        expect(values).toEqual([]);
     });
 
     it("discards the choice on Cancel and on Escape", async () => {
@@ -86,114 +110,17 @@ describe("c-fgrid_color-picker", () => {
         const values = listen(element);
 
         await openPicker(element);
-        $(element, '[data-index="5"]').click();
+        pick(element, "#fff099");
         $(element, ".slds-button_neutral").click();
         await flush();
         expect($(element, "section")).toBeNull();
 
         await openPicker(element);
-        $(element, '[data-index="5"]').click();
+        expect(panel(element).value).toBe("#ba0517");
+        pick(element, "#fff099");
         $(element, "section").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
         await flush();
         expect($(element, "section")).toBeNull();
-        expect(values).toEqual([]);
-    });
-
-    it("marks only the first of the blueprint's duplicated swatch", async () => {
-        const element = mount({ value: "#5EBBFF" });
-        await openPicker(element);
-        const selected = $$(element, '[role="option"][aria-selected="true"]');
-        expect(selected).toHaveLength(1);
-        expect(selected[0].dataset.index).toBe("9");
-    });
-
-    it("moves between swatches with the arrow keys and picks with Enter", async () => {
-        const element = mount();
-        const values = listen(element);
-        await openPicker(element);
-
-        $(element, '[data-index="0"]').dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
-        await flush();
-        // One row down is seven on, and it now takes Tab.
-        expect($(element, '[data-index="7"]').getAttribute("tabindex")).toBe("0");
-        expect($(element, '[data-index="0"]').getAttribute("tabindex")).toBe("-1");
-
-        $(element, '[data-index="7"]').dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-        $(element, ".slds-button_brand").click();
-        expect(values).toEqual(["#d073e0"]);
-    });
-
-    it("places the current color on the Custom tab's range and hue", async () => {
-        // #5679c0 is hue 220, saturation 55%, brightness 75%.
-        const element = mount({ value: "#5679c0" });
-        await openPicker(element);
-        $(element, '[data-tab="custom"]').click();
-        await flush();
-
-        expect($(element, '[data-tab="custom"]').getAttribute("aria-selected")).toBe("true");
-        expect($(element, ".slds-color-picker__custom-range").getAttribute("style")).toContain("hsl(220, 100%, 50%)");
-        const indicator = $(element, ".slds-color-picker__range-indicator").getAttribute("style");
-        expect(indicator).toContain("bottom: 75%");
-        expect(indicator).toContain("left: 55%");
-        expect($(element, "#custom-r, [data-channel='red']").value).toBe("86");
-    });
-
-    it("changes the color from the hue slider, the hex field and the RGB fields", async () => {
-        const element = mount({ value: "#ff0000" });
-        const values = listen(element);
-        await openPicker(element);
-        $(element, '[data-tab="custom"]').click();
-        await flush();
-
-        const hue = $(element, ".slds-color-picker__hue-slider");
-        hue.value = "120";
-        hue.dispatchEvent(new CustomEvent("input"));
-        await flush();
-        expect($(element, "[data-channel='green']").value).toBe("255");
-
-        change($(element, "[data-channel='blue']"), "300");
-        await flush();
-        // Clamped to a channel's range.
-        expect($(element, "[data-channel='blue']").value).toBe("255");
-
-        change($(element, ".slds-color-picker__input-custom-hex input"), "#AbC");
-        await flush();
-        $(element, ".slds-button_brand").click();
-        expect(values).toEqual(["#aabbcc"]);
-    });
-
-    it("moves the range indicator with the arrow keys", async () => {
-        const element = mount({ value: "#5679c0" });
-        const values = listen(element);
-        await openPicker(element);
-        $(element, '[data-tab="custom"]').click();
-        await flush();
-
-        $(element, ".slds-color-picker__range-indicator").dispatchEvent(
-            new KeyboardEvent("keydown", { key: "ArrowUp", shiftKey: true, bubbles: true })
-        );
-        await flush();
-        expect($(element, ".slds-color-picker__range-indicator").getAttribute("style")).toContain("bottom: 85%");
-        $(element, ".slds-button_brand").click();
-        expect(values).toHaveLength(1);
-        expect(values[0]).not.toBe("#5679c0");
-    });
-
-    it("flags an invalid hex, with the SLDS wording, and commits nothing", async () => {
-        const element = mount({ value: "#ba0517" });
-        const values = listen(element);
-        await openPicker(element);
-        $(element, '[data-tab="custom"]').click();
-        await flush();
-
-        change($(element, ".slds-color-picker__input-custom-hex input"), "#12");
-        await flush();
-        expect($(element, ".slds-form-error").textContent).toBe(
-            "Invalid color code. Please enter a hex code like #FFFFFF."
-        );
-        expect($(element, ".slds-color-picker__input-custom-hex").classList).toContain("slds-has-error");
-        $(element, ".slds-button_brand").click();
-        // Done commits the last VALID color, which is unchanged.
         expect(values).toEqual([]);
     });
 
@@ -242,17 +169,14 @@ describe("c-fgrid_color-picker", () => {
         );
     });
 
-    it("stays open for a press inside it, such as on the Custom tab", async () => {
+    it("stays open for a press inside it", async () => {
         // The org regression: every press inside was read as outside, so
-        // choosing Custom closed the popover.
+        // choosing a tab closed the popover.
         const element = mount();
         await openPicker(element);
-        const tab = $(element, '[data-tab="custom"]');
-        tab.dispatchEvent(new CustomEvent("pointerdown", { bubbles: true, composed: true }));
-        tab.click();
+        panel(element).dispatchEvent(new CustomEvent("pointerdown", { bubbles: true, composed: true }));
         await flush();
         expect($(element, "section")).not.toBeNull();
-        expect($(element, '[data-tab="custom"]').getAttribute("aria-selected")).toBe("true");
     });
 
     it("opens in the page flow, not floating, and stays open until Done or Cancel", async () => {

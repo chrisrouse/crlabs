@@ -1,6 +1,6 @@
 <template>
     <div class="picker">
-        <div class="picker__tabs" role="tablist" aria-label={label}>
+        <div lwc:if={showTabs} class="picker__tabs" role="tablist" aria-label={label}>
             <button
                 class={spectrumTabClass}
                 role="tab"
@@ -30,7 +30,7 @@
         </div>
 
         <template lwc:if={isSpectrum}>
-            <div class="picker__panel" role="tabpanel" id="spectrum-panel" aria-labelledby="spectrum-tab">
+            <div class="picker__panel" role={panelRole} id="spectrum-panel" aria-labelledby={spectrumPanelLabelledBy}>
                 <div
                     class="picker__area"
                     style={areaStyle}
@@ -75,6 +75,7 @@
                             <span class="picker__thumb" style={hueThumbStyle}></span>
                         </div>
                         <div
+                            lwc:if={showOpacity}
                             class="picker__bar picker__bar_opacity"
                             style={opacityTrackStyle}
                             role="slider"
@@ -139,7 +140,7 @@
                             onchange={handleFieldChange}
                         />
                     </label>
-                    <label class="picker__field picker__field_opacity">
+                    <label lwc:if={showOpacity} class="picker__field picker__field_opacity">
                         <span class="picker__field-label">Opacity</span>
                         <input
                             class="picker__input"
@@ -154,7 +155,12 @@
         </template>
 
         <template lwc:if={isPalette}>
-            <div class="picker__panel picker__palette" role="tabpanel" id="palette-panel" aria-labelledby="palette-tab">
+            <div
+                class="picker__panel picker__palette"
+                role={panelRole}
+                id="palette-panel"
+                aria-labelledby={palettePanelLabelledBy}
+            >
                 <template for:each={paletteFamilies} for:item="family">
                     <div key={family.name} class="picker__family" role="group" aria-labelledby={family.headingId}>
                         <div class="picker__heading" id={family.headingId}>{family.label}</div>
@@ -180,7 +186,7 @@
             </div>
         </template>
 
-        <div class="picker__saved" role="group" aria-labelledby="saved-heading">
+        <div lwc:if={showSaved} class="picker__saved" role="group" aria-labelledby="saved-heading">
             <div class="picker__heading" id="saved-heading">Saved</div>
             <div class="picker__saved-row">
                 <template for:each={savedSwatches} for:item="saved">

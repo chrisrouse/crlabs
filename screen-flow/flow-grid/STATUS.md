@@ -487,6 +487,32 @@ Grid, and properties can never be removed once it ships in a managed package.
 - [ ] **Check:** Menu with two flows and a Remove: each item runs its own flow with
       its own variables, Remove removes, and Clicked Action Name shows the item.
 
+**Color picker on the shared Foundations picker, 2026-12-27 — built and deployed**
+
+- **The column panel's color picker uses the shared Foundations picker.**
+  `fgrid_colorPicker` keeps its field (label, swatch button, hex box, the
+  invalid and required messages) and its inline selector with Cancel and Done.
+  Inside the selector, the old Default/Custom tabs and the 28 blueprint swatches
+  are gone; it now holds `c-cr-color-picker` (Spectrum, Palette, Saved colors)
+  with opacity hidden, since cell colors are solid. The shared picker gained four
+  options for this, all off by default so Search Bar and Accordion are unchanged:
+  `hide-opacity`, `hide-palette`, `hide-spectrum`, `hide-saved`. With one panel
+  left it drops its tab bar. The selector is 18rem wide, up from 14rem, to fit
+  the Hex, R, G and B fields. Flow Grid's picker tests went from 16 to 12.
+
+- [ ] **Check:** a column color and a rule color in the Studio: the selector opens
+      under the swatch with Spectrum, Palette and Saved, no opacity; Done sets the
+      color, Cancel and Escape do not; it fits the drawer without clipping.
+      **Confirmed by Chris 2026-12-27 on a rule color:** Spectrum, Palette and Saved
+      showing, no opacity, fits the drawer, Done sets the color, saved colors work.
+      Cancel confirmed too. Still open: Escape leaves the color unchanged.
+- [x] **The shared picker's other flags, confirmed by Chris 2026-12-27** with a
+      temporary build (removed again, not committed): `hide-spectrum` showed the
+      Palette alone with no tab bar; `hide-palette` with `hide-saved` showed the
+      Spectrum alone with no tab bar and no Saved row.
+- [ ] **Check:** the Search Bar and Accordion appearance editors still show the
+      opacity slider and both tabs.
+
 **From the Avonni Data Table comparison, 2026-12-26 — built and deployed, NOT YET CONFIRMED**
 
 - [x] (confirmed 2026-12-26) **Selected Record Ids** (`outputSelectedRecordIds`, Text collection) and
