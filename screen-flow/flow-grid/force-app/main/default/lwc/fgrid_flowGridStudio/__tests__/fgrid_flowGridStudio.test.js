@@ -925,6 +925,16 @@ describe("sample records follow the Flow", () => {
         expect(element.shadowRoot.querySelector(".preview__match-case-note")).not.toBeNull();
     });
 
+    it("puts the Aa inside the search box, and hides it once something is typed", async () => {
+        getPreviewRecords.mockImplementation(() => Promise.resolve(RECORDS));
+        const element = buildWithSample({ matchCaseOnFilters: true });
+        await flushPromises();
+        expect(element.shadowRoot.querySelector(".preview__search c-fgrid_match-case-indicator")).not.toBeNull();
+
+        await searchFor(element, "Acme");
+        expect(element.shadowRoot.querySelector("c-fgrid_match-case-indicator")).toBeNull();
+    });
+
     it("says nothing matched, but nothing about case, when Match Case is off", async () => {
         getPreviewRecords.mockImplementation(() => Promise.resolve(RECORDS));
         const element = buildWithSample();

@@ -866,6 +866,11 @@ export default class FgridFlowGridStudio extends LightningModal {
         this.applyPreviewFilter(event.currentTarget.dataset.path, null);
     }
 
+    /** The Aa sits in the empty search box, as at run time. */
+    get showPreviewMatchCaseBadge() {
+        return this.previewMatchCase && !this.previewSearchTerm;
+    }
+
     handlePreviewSearch(event) {
         this.previewSearchTerm = event.target.value || "";
     }

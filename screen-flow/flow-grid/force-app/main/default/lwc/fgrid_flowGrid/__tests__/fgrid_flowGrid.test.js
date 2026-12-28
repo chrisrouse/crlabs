@@ -2390,6 +2390,17 @@ describe("match case is shown beside the search", () => {
         expect(off.shadowRoot.querySelector("c-fgrid_match-case-indicator")).toBeNull();
     });
 
+    it("puts the Aa inside the search box, and hides it once something is typed", async () => {
+        const element = build({ records: records(2), showSearchBar: true, matchCaseOnFilters: true });
+        expect(element.shadowRoot.querySelector(".grid__search c-fgrid_match-case-indicator")).not.toBeNull();
+
+        await search(element, "Acme");
+        expect(element.shadowRoot.querySelector("c-fgrid_match-case-indicator")).toBeNull();
+
+        await search(element, "");
+        expect(element.shadowRoot.querySelector(".grid__search c-fgrid_match-case-indicator")).not.toBeNull();
+    });
+
     it("says search is case-sensitive when a search finds nothing", async () => {
         const element = build({ records: records(2), showSearchBar: true, matchCaseOnFilters: true });
         await search(element, "account");

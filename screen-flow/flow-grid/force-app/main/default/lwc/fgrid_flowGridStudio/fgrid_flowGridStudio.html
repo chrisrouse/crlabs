@@ -128,10 +128,12 @@
                                                     value={previewSearchTerm}
                                                     onchange={handlePreviewSearch}
                                                 ></lightning-input>
+                                                <template lwc:if={showPreviewMatchCaseBadge}>
+                                                    <c-fgrid_match-case-indicator
+                                                        class="preview__search-badge"
+                                                    ></c-fgrid_match-case-indicator>
+                                                </template>
                                             </div>
-                                            <template lwc:if={previewMatchCase}>
-                                                <c-fgrid_match-case-indicator></c-fgrid_match-case-indicator>
-                                            </template>
                                         </template>
                                     </div>
                                 </div>

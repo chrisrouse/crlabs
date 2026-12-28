@@ -487,6 +487,14 @@ Grid, and properties can never be removed once it ships in a managed package.
 - [ ] **Check:** Menu with two flows and a Remove: each item runs its own flow with
       its own variables, Remove removes, and Clicked Action Name shows the item.
 
+**Search box, 2026-12-27**
+
+- **The Aa sits inside the search box** (Chris, 2026-12-27): at the box's right
+  end, shown only while the box is empty, so it reads like part of the
+  placeholder and goes once something is typed (where the clear button appears).
+  Its tooltip and the "case-sensitive" note under an empty result are unchanged.
+  Same in the Studio preview. **Confirmed by Chris 2026-12-27.**
+
 **Color picker on the shared Foundations picker, 2026-12-27 — built and deployed**
 
 - **The column panel's color picker uses the shared Foundations picker.**

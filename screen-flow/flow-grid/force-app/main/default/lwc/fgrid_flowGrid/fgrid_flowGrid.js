@@ -1211,6 +1211,11 @@ export default class FgridFlowGrid extends LightningElement {
         return !this.hasRows && this.cappedRows.length > 0;
     }
 
+    /** The Aa sits in the empty search box, so it goes once something is typed. */
+    get showMatchCaseBadge() {
+        return this.matchCaseOnFilters && !this._searchTerm;
+    }
+
     /** Said under "No records match" while Match Case on Filters is on. */
     get matchCaseMessage() {
         return MATCH_CASE_MESSAGE;

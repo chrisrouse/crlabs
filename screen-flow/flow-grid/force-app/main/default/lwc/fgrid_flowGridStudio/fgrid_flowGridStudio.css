@@ -204,9 +204,19 @@
 /* Elastic, like the runtime grid's: first to give up space, own line once the
    row wraps. */
 .preview__search {
+    position: relative;
     flex: 1 1 16rem;
     min-width: 11rem;
     max-width: 16rem;
+}
+
+/* The Aa, inside the search box at its right end, as at run time. */
+.preview__search-badge {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: var(--slds-g-spacing-1, 0.25rem);
+    align-items: center;
 }
 
 /* Same shape as the runtime grid's pill bar, scaled down for the preview pane. */

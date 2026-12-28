@@ -4,7 +4,7 @@ import { LightningElement } from "lwc";
 export const MATCH_CASE_MESSAGE = "Search and filters are case-sensitive: “edge” does not find “Edge”.";
 
 /**
- * The "Aa" beside a grid's search box, shown only while Match Case on Filters
+ * The "Aa" inside a grid's empty search box, shown only while Match Case on Filters
  * is on. That setting makes the SEARCH case-sensitive as well as the filters,
  * which nothing else on screen says, so a lowercase search that finds nothing
  * looks broken. Used by the runtime grid and the Studio preview alike.

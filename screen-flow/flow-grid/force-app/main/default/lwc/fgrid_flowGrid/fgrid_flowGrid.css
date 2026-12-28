@@ -61,9 +61,19 @@
    thing to give up space. Once the row wraps it sits on its own line, still
    right-aligned by the actions' auto margin. */
 .grid__search {
+    position: relative;
     flex: 1 1 20rem;
     min-width: 11rem;
     max-width: var(--slds-g-sizing-15, 20rem);
+}
+
+/* The Aa, inside the search box at its right end. */
+.grid__search-badge {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: var(--slds-g-spacing-1, 0.25rem);
+    align-items: center;
 }
 
 /* Filter pills. Wrapping is the point: horizontal space is the scarce resource

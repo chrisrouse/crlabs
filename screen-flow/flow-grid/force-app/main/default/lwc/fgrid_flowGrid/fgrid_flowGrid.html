@@ -56,10 +56,12 @@
                                 value={searchTerm}
                                 onchange={handleSearch}
                             ></lightning-input>
+                            <!-- Inside the box at its right end, like a placeholder:
+                                 gone once something is typed, where the clear button goes. -->
+                            <template lwc:if={showMatchCaseBadge}>
+                                <c-fgrid_match-case-indicator class="grid__search-badge"></c-fgrid_match-case-indicator>
+                            </template>
                         </div>
-                        <template lwc:if={matchCaseOnFilters}>
-                            <c-fgrid_match-case-indicator></c-fgrid_match-case-indicator>
-                        </template>
                     </template>
                 </div>
             </div>
