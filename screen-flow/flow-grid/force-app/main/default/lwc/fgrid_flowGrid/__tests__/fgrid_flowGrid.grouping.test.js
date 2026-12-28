@@ -388,6 +388,14 @@ describe("grouping options", () => {
         expect(pagination).toMatchObject({ totalRows: 4, firstRow: 1, lastRow: 4 });
     });
 
+    it("drops the page bar when every matched record is ungrouped and those are off", () => {
+        const rows = [{ Id: "001xblank000001", Name: "Account blank", Industry: null, Amount: 1 }];
+        const paged = { records: rows, rowLoading: "Paginate", recordsPerPage: 3 };
+        const bar = (element) => element.shadowRoot.querySelector("c-fgrid_pagination");
+        expect(bar(build(paged))).not.toBeNull();
+        expect(bar(build({ ...paged, showBlankGroup: false }))).toBeNull();
+    });
+
     it("shows every group expanded with no chevron when collapsing is off", () => {
         const element = build({ records: records(5), allowGroupCollapse: false, groupsStartCollapsed: true });
         expect(keys(element)).toEqual([hdr("energy"), id(1), id(3), hdr("retail"), id(0), id(2), id(4), TOTAL_ROW_KEY]);

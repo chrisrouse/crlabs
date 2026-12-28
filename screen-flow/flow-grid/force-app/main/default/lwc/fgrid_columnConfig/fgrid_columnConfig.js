@@ -75,6 +75,9 @@ const TOTAL_OPTIONS = [{ label: "None", value: "" }, ...TOTAL_KINDS.map(({ label
 /** Column types a total can sit under. */
 const TOTAL_TYPES = ["currency", "number", "percent"];
 
+/** Totals that Treat Blanks as Zero changes. */
+const BLANKS_AS_ZERO_TOTALS = ["Average", "Count"];
+
 const ALIGNMENTS = [
     { label: "Default", value: "" },
     { label: "Left", value: "left" },
@@ -250,7 +253,7 @@ export default class FgridColumnConfig extends LightningElement {
                 total: attributes.total ?? "",
                 isTotalable: TOTAL_TYPES.includes(type),
                 // Blanks only change an average or a count; a sum, min or max skips them either way.
-                offersBlanksAsZero: TOTAL_TYPES.includes(type) && ["Average", "Count"].includes(attributes.total),
+                offersBlanksAsZero: TOTAL_TYPES.includes(type) && BLANKS_AS_ZERO_TOTALS.includes(attributes.total),
                 totalBlanksAsZero: attributes.totalBlanksAsZero === true,
                 // Sorting and wrapping are on unless turned off: the stored value
                 // is the opt-out, so a saved config carries only what an admin
@@ -985,6 +988,11 @@ export default class FgridColumnConfig extends LightningElement {
             delete attributes[attribute];
         } else {
             attributes[attribute] = value;
+        }
+        // Treat Blanks as Zero goes with a total it doesn't apply to, so it can't
+        // come back ticked later.
+        if (attribute === "total" && !BLANKS_AS_ZERO_TOTALS.includes(value)) {
+            delete attributes.totalBlanksAsZero;
         }
         this.replace(field, attributes);
     }

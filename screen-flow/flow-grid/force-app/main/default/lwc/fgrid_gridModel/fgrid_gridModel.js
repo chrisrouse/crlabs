@@ -2725,7 +2725,8 @@ export function withGrouping(columns, config = {}, { active = false, collapsible
                 collapsed: { fieldName: "fgridCollapsed" },
                 url: { fieldName: "fgridGroupUrl" },
                 target: linkTarget,
-                collapsible
+                collapsible,
+                empty: { fieldName: "fgridGroupEmpty" }
             }
         },
         ...grouped

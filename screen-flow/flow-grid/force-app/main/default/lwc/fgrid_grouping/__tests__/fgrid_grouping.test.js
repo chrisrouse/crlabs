@@ -545,6 +545,18 @@ describe("grouping options", () => {
         expect(labels(custom)).toEqual(["C", "-"]);
     });
 
+    it("marks only an empty group's header as empty, not a collapsed one's", () => {
+        const groups = groupRows(rows, spec, { includeEmpty: true });
+        const { rows: drawn } = layoutGroupedPage(groups, rows, {
+            keyField: "Id",
+            collapsed: new Set(["A"]),
+            page: 1,
+            perPage: 10
+        });
+        const empty = drawn.filter((row) => row.fgridGroupEmpty).map((row) => row.fgridGroupKey);
+        expect(empty).toEqual(["B"]);
+    });
+
     it("places an empty group's header like a collapsed one", () => {
         const groups = [
             { key: "A", label: "A", rows: [{ Id: "a1", Amount: 1 }] },

@@ -7,6 +7,13 @@
     padding: var(--slds-g-spacing-1, 0.25rem);
 }
 
+/* The width of the chevron button it stands in for: a small icon and its
+   1px borders. */
+.group-toggle__spacer {
+    flex: none;
+    width: calc(var(--slds-g-sizing-4, 0.75rem) + 2px);
+}
+
 .group-toggle__label {
     font-weight: var(--slds-g-font-weight-bold, 700);
 }

@@ -959,6 +959,11 @@ export function resolveSection(section, values, context = {}) {
             isOrderedValues: control.type === CONTROL.ORDERED_VALUES
         }))
         .map((control) => {
+            // Custom, saved while grouped by a picklist, reads as Ascending on any
+            // other column, as the grid reads it. The saved value is left alone.
+            if (control.property === "groupOrder" && !control.options.some(({ value }) => value === control.value)) {
+                return { ...control, value: DEFAULTS.groupOrder };
+            }
             if (!control.isOrderedValues) {
                 return control;
             }

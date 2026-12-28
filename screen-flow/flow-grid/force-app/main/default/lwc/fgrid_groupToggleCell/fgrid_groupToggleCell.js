@@ -28,9 +28,16 @@ export default class FgridGroupToggleCell extends LightningElement {
     /** False drops the chevron (Allow Collapsing off). Unset reads as on:
      *  LWC requires a Boolean @api to default false. */
     @api collapsible;
+    /** The group has no records (Show Groups With No Records), so nothing to collapse. */
+    @api empty = false;
 
     get showsChevron() {
-        return this.collapsible !== false;
+        return this.collapsible !== false && !this.empty;
+    }
+
+    /** Holds the chevron's place, so the label lines up with the other groups'. */
+    get showsSpacer() {
+        return this.collapsible !== false && this.empty;
     }
 
     get isGroup() {

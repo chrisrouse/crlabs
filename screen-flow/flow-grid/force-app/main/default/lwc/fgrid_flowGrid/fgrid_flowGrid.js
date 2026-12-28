@@ -1971,7 +1971,7 @@ export default class FgridFlowGrid extends LightningElement {
     /* ----- pagination ----- */
 
     get showPaginationBar() {
-        return this.isPaginated && this.matchedRows.length > 0;
+        return this.isPaginated && this.hasRows;
     }
 
     /* Page facts handed to c/fgrid_pagination, which owns the summary text and the

@@ -12,6 +12,9 @@
                     onclick={handleToggle}
                 ></lightning-button-icon>
             </template>
+            <template lwc:elseif={showsSpacer}>
+                <span class="group-toggle__spacer"></span>
+            </template>
             <template lwc:if={url}>
                 <a
                     class="group-toggle__label slds-truncate"

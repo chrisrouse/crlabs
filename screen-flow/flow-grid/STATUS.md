@@ -1542,13 +1542,14 @@ Closes the gaps against Avonni's grouping and subtotal tutorials. All of these a
 Rulings:
 - Custom with no saved list, or a malformed one, reads as Ascending, so the groups never all disappear.
 - A hidden value (Custom) and a hidden blank group work as filters: their records leave the totals, the grand total and the counts, including the all-collapsed count.
-- An empty group has no records to total; its totals read 0.
+- An empty group has no records to total; its totals read 0. It has no chevron, since there is nothing to collapse; its label still lines up with the others.
+- Follow-up fixes, CONFIRMED BY CHRIS IN THE ORG 2026-12-28: Group Order reads Ascending in the Studio when Custom was saved on a picklist and Group By moved to another column type; the page bar goes when Show Ungrouped Records is off and hides every matched record; no chevron on empty groups; Treat Blanks as Zero is dropped when the Total stops being Average or Count.
 - A Custom list naming none of the current picklist's values (saved for another Group By column) reads as no list (final review fix).
 - A lookup's blank group header is never linked (final review fix).
 - Custom Group Order needs at least one shown value: moving every value to Hidden shows "Show at least one value." and saves nothing (Chris, 2026-12-28).
 - With Show Groups With No Records on, a search that matches nothing, or an empty collection, shows the empty-state message, not empty headers (Chris, 2026-12-28).
 
-Jest: 1015 passing.
+Jest: 1020 passing.
 
 Chris confirmed the grouping options in the org on 2026-12-28. The list below is what was set out to check; individual items were not reported one by one.
 

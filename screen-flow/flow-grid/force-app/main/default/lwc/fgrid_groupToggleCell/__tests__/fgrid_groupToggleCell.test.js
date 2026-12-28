@@ -81,6 +81,17 @@ describe("c-fgrid_group-toggle-cell", () => {
         expect(link.rel).toBe("noopener noreferrer");
     });
 
+    it("shows no chevron on a group with no records, keeping its label in line", () => {
+        const element = mount({ rowKind: "group", label: "Banking (0)", groupName: "Banking", empty: true });
+        expect(element.shadowRoot.querySelector("lightning-button-icon")).toBeNull();
+        expect(element.shadowRoot.querySelector(".group-toggle__spacer")).not.toBeNull();
+        expect(element.shadowRoot.textContent).toContain("Banking (0)");
+
+        // With no chevrons anywhere, there is nothing to line up with.
+        const off = mount({ rowKind: "group", label: "Banking (0)", empty: true, collapsible: false });
+        expect(off.shadowRoot.querySelector(".group-toggle__spacer")).toBeNull();
+    });
+
     it("shows no chevron when collapsing is off", () => {
         const element = mount({ rowKind: "group", label: "Acme (2)", groupName: "Acme", collapsible: false });
         expect(element.shadowRoot.querySelector("lightning-button-icon")).toBeNull();

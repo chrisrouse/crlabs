@@ -499,6 +499,7 @@ export function layoutGroupedPage(groups, allRows, options) {
             ...(groupUrls && group.key !== BLANK_KEY ? { fgridGroupUrl: `/${group.key}` } : {}),
             fgridGroupName: group.label,
             fgridCollapsed: isCollapsed,
+            fgridGroupEmpty: !group.rows.length,
             ...totalsAsFields(group.rows)
         });
 

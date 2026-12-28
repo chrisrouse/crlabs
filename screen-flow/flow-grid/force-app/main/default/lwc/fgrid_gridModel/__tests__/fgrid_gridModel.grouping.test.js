@@ -237,7 +237,8 @@ describe("grouping options on the columns", () => {
         expect(group.typeAttributes).toMatchObject({
             url: { fieldName: "fgridGroupUrl" },
             target: "_blank",
-            collapsible: false
+            collapsible: false,
+            empty: { fieldName: "fgridGroupEmpty" }
         });
         const [plain] = withGrouping(columns(), CONFIG, { active: true });
         expect(plain.typeAttributes).toMatchObject({ collapsible: true, target: null });

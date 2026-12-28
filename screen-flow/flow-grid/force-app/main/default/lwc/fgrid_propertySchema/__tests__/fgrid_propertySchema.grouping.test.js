@@ -138,6 +138,13 @@ describe("grouping options", () => {
         expect(order({ groupByField: "StageName" })).toEqual(["Ascending", "Descending", "Custom"]);
     });
 
+    it("shows a saved Custom as Ascending once the column isn't a picklist, as the grid reads it", () => {
+        const saved = (groupByField, groupOrder) => control({ groupByField, groupOrder }, "groupOrder", rich).value;
+        expect(saved("Industry", "Custom")).toBe("Ascending");
+        expect(saved("StageName", "Custom")).toBe("Custom");
+        expect(saved("Industry", "Descending")).toBe("Descending");
+    });
+
     it("shows Custom Group Order only for Custom on a picklist, with its values", () => {
         expect(has({ groupByField: "StageName" }, "groupCustomOrder")).toBe(false);
         expect(has({ groupByField: "Industry", groupOrder: "Custom" }, "groupCustomOrder")).toBe(false);

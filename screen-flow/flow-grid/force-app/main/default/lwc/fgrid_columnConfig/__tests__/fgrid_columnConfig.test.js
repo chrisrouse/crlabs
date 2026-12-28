@@ -949,6 +949,25 @@ describe("Total", () => {
         });
     });
 
+    it("drops Treat Blanks as Zero with a total it doesn't apply to, and keeps it between Average and Count", async () => {
+        const pick = async (from, to) => {
+            const element = build({
+                columnFields: '["AnnualRevenue"]',
+                columnConfig: JSON.stringify({
+                    AnnualRevenue: { type: "currency", total: from, totalBlanksAsZero: true }
+                })
+            });
+            const changes = onChange(element);
+            await openDrawer(element, "AnnualRevenue");
+            totalFor(element, "AnnualRevenue").dispatchEvent(new CustomEvent("change", { detail: { value: to } }));
+            document.body.removeChild(element);
+            return JSON.parse(changes.at(-1)).AnnualRevenue;
+        };
+        expect(await pick("Average", "Sum")).toEqual({ type: "currency", total: "Sum" });
+        expect(await pick("Average", "")).toEqual({ type: "currency" });
+        expect(await pick("Average", "Count")).toMatchObject({ total: "Count", totalBlanksAsZero: true });
+    });
+
     it("saves Treat Blanks as Zero, and unchecking removes it", async () => {
         const element = build({
             columnFields: '["AnnualRevenue"]',
