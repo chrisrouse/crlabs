@@ -298,6 +298,38 @@ describe("conditional formatting reaches the rendered cell", () => {
         expect(rows[0].Amount__fgridFormat).toContain("fgridColor_0");
     });
 
+    it("skips every rule that tests a field the user cannot read, so a color cannot give it away", () => {
+        const mixed = {
+            Amount: {
+                type: "currency",
+                colorMode: "conditional",
+                format: [
+                    { color: "#ba0517", conditions: [{ field: "Status", operator: "equals", value: "Overdue" }] },
+                    {
+                        color: "#2e844a",
+                        logic: "any",
+                        conditions: [
+                            { field: "Amount", operator: "greaterThan", value: "100" },
+                            { field: "Status", operator: "equals", value: "Paid" }
+                        ]
+                    },
+                    { color: "#0176d3", conditions: [{ field: "Amount", operator: "equals", value: "30" }] }
+                ]
+            }
+        };
+        const describeByPath = {
+            Amount: { fieldPath: "Amount", dataType: "currency", isAccessible: true },
+            Status: { fieldPath: "Status", dataType: "string", isAccessible: false }
+        };
+        const columns = buildColumns(["Amount"], mixed, { describeByPath });
+        const rows = buildRows(records, columns);
+
+        expect(columns[0].fgridFormatRules.map((rule) => rule.color)).toEqual(["#0176d3"]);
+        expect(rows[0].Status).toBeUndefined();
+        expect(rows[0].Amount__fgridFormat).toBe("");
+        expect(rows[2].Amount__fgridFormat).toContain("fgridColor_");
+    });
+
     it("uses a fixed class for a per-column color, with no row field", () => {
         const [column] = buildColumns(["Amount"], {
             Amount: { colorMode: "column", columnColor: "#e5e5e5" }

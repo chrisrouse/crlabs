@@ -3122,3 +3122,138 @@ describe("starting search, starting filters and empty-state messages", () => {
         expect(empty).not.toContain("No records match your search or filters.");
     });
 });
+
+describe("fields the user cannot read", () => {
+    // eslint-disable-next-line no-undef
+    const metadata = require("@salesforce/apex/FlowGridController.getGridMetadata").default;
+    const table = (element) => element.shadowRoot.querySelector("c-fgrid_custom-datatable");
+
+    async function withHiddenIndustry(props = {}) {
+        const element = build({ records: records(2), showSearchBar: true, ...props });
+        metadata.emit({
+            objectInfo: { apiName: "Account", isAccessible: true },
+            columns: [
+                {
+                    fieldPath: "Name",
+                    label: "Account Name",
+                    dataType: "string",
+                    displayType: "STRING",
+                    isAccessible: true
+                },
+                {
+                    fieldPath: "Industry",
+                    label: "Industry",
+                    dataType: "picklist",
+                    displayType: "PICKLIST",
+                    isAccessible: false,
+                    errorMessage: "You do not have access to Industry."
+                }
+            ]
+        });
+        await Promise.resolve();
+        return element;
+    }
+
+    it("drops the column without a word, as Get Records drops the field", async () => {
+        const element = await withHiddenIndustry();
+
+        expect(table(element).columns.map((column) => column.fieldName)).not.toContain("Industry");
+        expect(element.shadowRoot.querySelector(".slds-theme_warning")).toBeNull();
+        expect(element.shadowRoot.textContent).not.toContain("You do not have access");
+    });
+
+    it("does not let a search find rows by the hidden value", async () => {
+        const element = await withHiddenIndustry();
+        const input = element.shadowRoot.querySelector(".grid__search lightning-input");
+        input.value = "Energy";
+        input.dispatchEvent(new CustomEvent("change"));
+        await Promise.resolve();
+
+        expect(element.shadowRoot.querySelector("c-fgrid_custom-datatable")).toBeNull();
+    });
+
+    it("ignores a starting filter on the hidden column", async () => {
+        const element = await withHiddenIndustry({
+            columnConfig: JSON.stringify({
+                Industry: { filter: true, startingFilter: { kind: "text", operator: "equals", value: "Energy" } }
+            })
+        });
+
+        expect(table(element).data).toHaveLength(2);
+        expect(element.shadowRoot.querySelector(".grid__filter-pills")).toBeNull();
+    });
+});
+
+describe("edited records with only the changed fields", () => {
+    function save(element, drafts) {
+        element.shadowRoot
+            .querySelector("c-fgrid_custom-datatable")
+            .dispatchEvent(new CustomEvent("save", { detail: { draftValues: drafts } }));
+    }
+    const nameKey = (element) =>
+        element.shadowRoot.querySelector("c-fgrid_custom-datatable").columns.find((c) => c.fieldName === "Name")
+            .columnKey;
+
+    it("holds each edited record's Id and only the fields that changed", async () => {
+        const rows = records(3);
+        const element = build({ records: rows });
+        await Promise.resolve();
+
+        save(element, [{ Id: rows[1].Id, [nameKey(element)]: "Renamed" }]);
+        await Promise.resolve();
+
+        expect(element.outputEditedFields).toEqual([{ Id: rows[1].Id, Name: "Renamed" }]);
+        expect(JSON.parse(element.outputEditedFieldsJson)).toEqual([{ Id: rows[1].Id, Name: "Renamed" }]);
+        // The full-row output is unchanged.
+        expect(element.outputEditedRecords[0]).toEqual({ ...rows[1], Name: "Renamed" });
+    });
+
+    it("carries the key field too when it is not the Id", async () => {
+        const rows = records(2).map((row, index) => ({ ...row, Code__c: `C${index}` }));
+        const element = build({ records: rows, keyField: "Code__c" });
+        await Promise.resolve();
+
+        save(element, [{ Code__c: "C0", [nameKey(element)]: "Renamed" }]);
+        await Promise.resolve();
+
+        expect(element.outputEditedFields).toEqual([{ Id: rows[0].Id, Code__c: "C0", Name: "Renamed" }]);
+    });
+
+    it("leaves out a record edited and then removed, as Edited Records does", async () => {
+        const rows = records(2);
+        const element = build({ records: rows, rowActions: actions({ type: "Remove", label: "Remove" }) });
+        await Promise.resolve();
+        save(element, [{ Id: rows[0].Id, [nameKey(element)]: "Renamed" }]);
+        await Promise.resolve();
+        expect(element.outputEditedFields).toHaveLength(1);
+
+        const table = element.shadowRoot.querySelector("c-fgrid_custom-datatable");
+        table.dispatchEvent(
+            new CustomEvent("rowaction", {
+                detail: { action: { name: "fgridRowAction" }, row: table.data.find((row) => row.Id === rows[0].Id) }
+            })
+        );
+        await Promise.resolve();
+
+        expect(element.outputEditedFields).toEqual([]);
+        expect(element.outputEditedFieldsJson).toBeNull();
+    });
+
+    it("sends the JSON only, as the other outputs do, on a user-defined grid", async () => {
+        const rows = [{ Code: "A", Name: "Alpha" }];
+        const element = build({
+            isUserDefinedObject: true,
+            objectApiName: null,
+            recordsJson: JSON.stringify(rows),
+            keyField: "Code",
+            columnFields: '["Code","Name"]'
+        });
+        await Promise.resolve();
+
+        save(element, [{ Code: "A", [nameKey(element)]: "Renamed" }]);
+        await Promise.resolve();
+
+        expect(element.outputEditedFields).toEqual([]);
+        expect(JSON.parse(element.outputEditedFieldsJson)).toEqual([{ Code: "A", Name: "Renamed" }]);
+    });
+});

@@ -369,6 +369,9 @@ export default class FgridFlowGrid extends LightningElement {
     @api outputActionedRecord;
     @api outputSelectedRecordsJson;
     @api outputEditedRecordsJson;
+    /** Edited Records with only each record's Id, its key and the fields that changed. */
+    @api outputEditedFields = [];
+    @api outputEditedFieldsJson;
     @api outputRemovedRecordsJson;
     @api outputRemainingRecordsJson;
     @api outputActionedRecordIds;
@@ -1062,7 +1065,7 @@ export default class FgridFlowGrid extends LightningElement {
     }
 
     buildGridColumns() {
-        const columns = buildColumns(this._columnPaths, this._columnConfig, {
+        const built = buildColumns(this._columnPaths, this._columnConfig, {
             hideHeaderActions: this.hideHeaderActions,
             keyField: this.keyField,
             describeByPath: this.describeByPath,
@@ -1080,6 +1083,10 @@ export default class FgridFlowGrid extends LightningElement {
             dependentPicklistIcon: this.dependentPicklistIcon,
             userTimeZone: this._metadata?.userTimeZone
         });
+        // A field the running user cannot read is left out entirely, with no
+        // message: Get Records does the same with it, and a column that is not
+        // there cannot be searched, filtered or edited. Chris, 2026-12-27.
+        const columns = built.filter((column) => !column.fgridInaccessible);
 
         // Re-apply anything the user dragged. Rebuilding `columns` on every render
         // resets the datatable's internal width state, so without this a resize was
@@ -1312,17 +1319,6 @@ export default class FgridFlowGrid extends LightningElement {
 
     get hasColumns() {
         return this._columnPaths.length > 0;
-    }
-
-    /** Columns the running user cannot read, surfaced rather than left blank. */
-    get inaccessibleColumns() {
-        return this.columns
-            .filter((column) => column.fgridInaccessible)
-            .map((column) => column.fgridError || `${column.fieldName} is not accessible.`);
-    }
-
-    get hasInaccessibleColumns() {
-        return this.inaccessibleColumns.length > 0;
     }
 
     get hasError() {
@@ -3544,7 +3540,28 @@ export default class FgridFlowGrid extends LightningElement {
         const edited = this.editedRecords;
         this.publish("outputEditedRecords", this.isUserDefinedObject ? [] : edited);
         this.publish("outputEditedRecordsJson", edited.length ? JSON.stringify(edited) : null);
+        const changed = this.changedFieldRecords(edited);
+        this.publish("outputEditedFields", this.isUserDefinedObject ? [] : changed);
+        this.publish("outputEditedFieldsJson", changed.length ? JSON.stringify(changed) : null);
         this.publish("editedCount", edited.length);
+    }
+
+    /**
+     * The edited records cut down to what changed, plus what identifies them: the
+     * Id, which Update Records needs, and the key when it is another field. Saving
+     * these leaves every untouched field as the database has it, so the save
+     * cannot undo someone else's change to it.
+     */
+    changedFieldRecords(edited) {
+        const keyField = this.keyField;
+        return edited.map((record) => {
+            const identity = {};
+            if (record?.Id !== undefined) {
+                identity.Id = record.Id;
+            }
+            identity[keyField] = record?.[keyField];
+            return { ...identity, ...this._editsByKey[String(record?.[keyField])] };
+        });
     }
 
     /** Publishes both sides of the removal split. */

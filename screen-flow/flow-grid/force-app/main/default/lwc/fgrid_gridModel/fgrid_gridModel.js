@@ -868,7 +868,12 @@ export function buildColumns(fields, config = {}, options = {}) {
         // Each condition learns what kind of value it compares. The panel never
         // stored one, so every condition used to be read as text, and "less
         // than 30" became "contains 30": 20 did not match, 300 did.
-        const formatRules = withConditionKinds(parseFormatRules(attributes.format), config, describeByPath);
+        // A rule that tests a field the user cannot read is skipped whole: its
+        // color would otherwise give the hidden value away. Chris, 2026-12-27.
+        const formatRules = withConditionKinds(parseFormatRules(attributes.format), config, describeByPath).filter(
+            (rule) =>
+                !(rule.conditions || []).some((condition) => describeByPath?.[condition?.field]?.isAccessible === false)
+        );
         // A badged picklist draws its own span, so its color belongs on the
         // badge; coloring the cell would paint around it. The typeAttributes
         // half of that is set further down, where that bag exists.

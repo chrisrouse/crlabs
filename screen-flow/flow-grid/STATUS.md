@@ -5,7 +5,7 @@ the `screen-flow/flow-grid` branch. Everything below is deployed to the **Previe
 (`chris-b4pw@force.com`). Paths written `flowgrid/...` further down are from the old
 repo and now sit under `screen-flow/flow-grid/`.
 
-Local checks: **851 Jest tests** (2026-12-27), FlowGridFlowServiceTest, FlowGridControllerTest and FlowGridRecordServiceTest 44/44 in the org (coverage 91%, 94% and 93%), ESLint and Prettier clean, full-package deploy
+Local checks: **859 Jest tests** (2026-12-27), FlowGridFlowServiceTest, FlowGridControllerTest and FlowGridRecordServiceTest 44/44 in the org (coverage 91%, 94% and 93%), ESLint and Prettier clean, full-package deploy
 succeeds. The SLDS linter (2.0.0) reports **0 errors and 55 warnings** (2026-12-26),
 down from 227. Every hardcoded color now goes through a hook, with the old value as
 the fallback (the filter dialog's #080707 backdrop has no hook and stays). Choices,
@@ -583,6 +583,39 @@ Plan: `docs/superpowers/plans/2026-12-27-header-actions.md`.
       shows account names, not Ids.
 - [x] (confirmed by Chris 2026-12-27 with the org-only test flow FlowGrid_Header_Ids_Test, "Mark Hot": every ticked row turned Hot, one correct success toast) **Check:** an autolaunched header flow with a Text collection Id variable gets
       every selected Id.
+
+**Changed-fields output, and unreadable fields, 2026-12-27 — built and deployed, NOT YET CONFIRMED**
+
+- **Edited Records (Changed Fields Only)** (`outputEditedFields`, and
+  `outputEditedFieldsJson`), Avonni item 7. Each edited record holds its Id, its
+  key when the key is another field, and only the fields that changed. Saved
+  with Update Records, every untouched field stays as the database has it, so the
+  save cannot overwrite another user's change to it. Built from the same edits as
+  Edited Records, so inline edits and row-action changes both count, and a record
+  edited then removed is left out. The full-row Edited Records is unchanged. A
+  user-defined grid gets the JSON only, as with the other outputs.
+- **A field the running user cannot read is left out at run time, without a
+  word** (Chris: "don't show the field if a user doesn't have access. no messages
+  or other indications"). It used to stay in the grid under a yellow warning,
+  showing whatever values the flow supplied, which a flow in system context does
+  supply. Now the column is dropped before the table, search, filters and
+  starting filters see it; the warning is gone. Avonni item 8 (hide a column by a
+  Boolean) is not needed on that basis. The builder is untouched. A formatting
+  rule that tests an unreadable field is skipped whole (Chris, same day), even
+  when its other conditions are readable, so no color can reflect the hidden
+  value. Note too that a misconfigured column (a
+  field that no longer exists) is now silently absent at run time, as the Apex
+  flags it the same way.
+
+- [x] (confirmed by Chris 2026-12-27: set as the collection in Update Records,
+      "works as expected") **Check:** edit two fields on one row and one on another, then show
+      `{!FlowGrid.outputEditedFields}` on the next screen (or Debug): Id plus the
+      changed fields only.
+- [ ] **Check:** a field CLEARED in the grid saves as blank through Update Records
+      with this output (an explicit empty value, not yet verified).
+- [ ] **Check:** a user without read access to one of the grid's fields (a
+      permission set without it) sees the grid without that column and no
+      message.
 
 **Starting search, starting filters and empty-state messages, 2026-12-27 — built and deployed, NOT YET CONFIRMED**
 

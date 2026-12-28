@@ -8,18 +8,6 @@
             </div>
         </template>
 
-        <!-- Columns the running user cannot read. Named explicitly rather than
-             silently dropped, so the gap is diagnosable. -->
-        <template lwc:if={hasInaccessibleColumns}>
-            <div class="slds-box slds-box_x-small slds-theme_warning slds-m-bottom_x-small" role="alert">
-                <ul class="slds-list_dotted">
-                    <template for:each={inaccessibleColumns} for:item="message">
-                        <li key={message}>{message}</li>
-                    </template>
-                </ul>
-            </div>
-        </template>
-
         <!-- One toolbar row: title on the left, search and Clear Selection pushed
              to the right. The search used to sit on its own row beneath, which left
              it a long way from the title and wasted vertical space.
