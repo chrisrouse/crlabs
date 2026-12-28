@@ -1447,6 +1447,40 @@ There is a test saying so.
 > removed. References to those files below are historical; the files are in git
 > history at `eba68e8f`. `left-column.html` was never committed and is gone.
 
+### 2.3p Export — BUILT AND DEPLOYED 2026-12-28, CONFIRMED BY CHRIS IN THE ORG 2026-12-28
+
+A Header Action type, Export, that saves the grid as CSV or Excel in the browser. No Apex.
+`c/fgrid_export` builds the files; Excel uses `write-excel-file` 4.1.24 (MIT) from the static
+resource `fgridWriteExcelFile`, loaded on the first Excel export.
+
+- **Export opens a window** (`c/fgrid_exportModal`): Selected or All records with counts, the
+  format when the admin allows both, and the file name. Selected includes ticked rows a search,
+  filter or page hides; All is every row left after search and filters. Unsaved edits are not
+  included.
+- **Columns:** the ones showing, less images and row actions.
+- **CSV** holds records only. **Excel** keeps group headers, subtotals and the grand total, with
+  collapsible groups. A total's prefix ("Avg") is in the number format, so the cell stays a number.
+- **Both formats download as `application/octet-stream`.** Lightning Web Security rejects
+  `createObjectURL` for the xlsx and `text/csv` types. Proven in the org with a test component.
+- **CSV text that could run as a formula gets a leading `'`.** Phone numbers and numbers don't.
+
+- **Known limit:** a phone number such as `+1-555-010-1000` in a double-clicked CSV can show as a
+  sum in Excel. Excel files are exact.
+
+#### Org checks
+
+- [x] Both files download, and open with no warning
+- [x] The Excel file matches a grouped grid: headers, subtotals, grand total, and groups collapse
+- [x] Currency, percent, date, date/time and checkbox columns read correctly in both files
+- [x] The window's counts match the grid, and Selected and All each export the right rows
+- [x] File Format set to Both offers Excel and CSV in the window; one format asks nothing
+- [x] The file name can be changed, and the extension follows the format
+- [x] Export works from More Actions
+- [x] With no matching records the button is disabled and says why
+- [x] With the grid in a flow inside the row action window, the export window opens on top, Escape
+      closes only it, and the file downloads (checked in a browser 2026-12-28)
+- [ ] The same from a quick action on a record page, and in an Experience Cloud site
+
 ### 2.3o Group By and Totals — BUILT AND DEPLOYED 2026-12-28, CONFIRMED BY CHRIS IN THE ORG 2026-12-28
 
 Avonni item 9. Spec and plan: `docs/superpowers/specs/2026-12-27-group-by-totals-design.md`

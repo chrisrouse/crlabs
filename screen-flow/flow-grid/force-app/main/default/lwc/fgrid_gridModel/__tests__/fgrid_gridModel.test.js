@@ -3,6 +3,8 @@ import {
     parseHeaderActions,
     headerActionState,
     splitHeaderActions,
+    headerActionIcon,
+    EXPORT_FORMATS,
     HEADER_ACTION_DEFAULT_LABELS,
     flowOutcomeMessage,
     plainTextOf,
@@ -2584,7 +2586,8 @@ describe("parseHeaderActions", () => {
         expect(HEADER_ACTION_DEFAULT_LABELS).toEqual({
             Flow: "Run Flow",
             Next: "Next",
-            RemoveSelected: "Remove Selected"
+            RemoveSelected: "Remove Selected",
+            Export: "Export"
         });
     });
 
@@ -2637,6 +2640,29 @@ describe("headerActionState", () => {
         expect(state({ type: "Next" }, 0)).toEqual(ANY);
         expect(state({ type: "Next" }, 1)).toEqual(OK);
         expect(state({ type: "Next", requiresSelection: false }, 0)).toEqual(OK);
+    });
+
+    it("exports with nothing ticked", () => {
+        expect(headerActionState({ type: "Export" }, 0, 5)).toEqual(OK);
+        expect(headerActionState({ type: "Export" }, 2, 2)).toEqual(OK);
+    });
+
+    it("disables Export when there is nothing to export", () => {
+        const none = { disabled: true, reason: "No records to export." };
+        expect(headerActionState({ type: "Export" }, 0, 0)).toEqual(none);
+        expect(headerActionState({ type: "Export" }, 2, 0)).toEqual(none);
+    });
+});
+
+describe("the Export action", () => {
+    it("offers Excel, CSV and Both, in that order", () => {
+        expect(EXPORT_FORMATS.map((format) => format.value)).toEqual(["Excel", "CSV", "Both"]);
+    });
+
+    it("falls back to the download icon, where other header actions have none", () => {
+        expect(headerActionIcon({ type: "Export", iconName: null })).toBe("utility:download");
+        expect(headerActionIcon({ type: "Export", iconName: "utility:save" })).toBe("utility:save");
+        expect(headerActionIcon({ type: "Next", iconName: null })).toBeUndefined();
     });
 });
 

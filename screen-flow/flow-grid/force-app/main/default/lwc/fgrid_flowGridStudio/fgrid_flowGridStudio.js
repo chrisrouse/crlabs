@@ -46,6 +46,7 @@ import LightningModal from "lightning/modal";
 import {
     parseHeaderActions,
     splitHeaderActions,
+    headerActionIcon,
     buildColumns,
     buildRows,
     buildSampleRows,
@@ -921,7 +922,7 @@ export default class FgridFlowGridStudio extends LightningModal {
         return splitHeaderActions(
             parseHeaderActions(this.values?.headerActions).map((action) => ({
                 ...action,
-                iconName: action.iconName || undefined
+                iconName: headerActionIcon(action)
             })),
             this.values?.headerActionsVisibleCount
         );

@@ -307,8 +307,51 @@ describe("header actions", () => {
         expect(inputLabeled(element, "Type").options.map((option) => option.value)).toEqual([
             "Flow",
             "Next",
-            "RemoveSelected"
+            "RemoveSelected",
+            "Export"
         ]);
+    });
+
+    it("offers File Format and File Name for Export only", async () => {
+        const { element, last } = await openHeader([{ type: "Next" }]);
+        expect(inputLabeled(element, "File Format")).toBeUndefined();
+        expect(inputLabeled(element, "File Name")).toBeUndefined();
+
+        type(inputLabeled(element, "Type"), "Export");
+        await flush();
+        const format = inputLabeled(element, "File Format");
+        expect(format.options.map((option) => option.value)).toEqual(["Excel", "CSV", "Both"]);
+        // Nothing stored yet, which the grid reads as Excel.
+        expect(format.value).toBe("Excel");
+        expect(inputLabeled(element, "File Name").fieldLevelHelp).toBe(
+            "The name the export window starts with, before today's date. Leave blank to use the table's label."
+        );
+        expect(drawer(element).querySelector("c-fgrid_icon-picker").placeholder).toBe("utility:download");
+
+        type(format, "Both");
+        await flush();
+        type(inputLabeled(element, "File Name"), "Q4 Accounts");
+        await flush();
+        expect(last()).toEqual([
+            {
+                type: "Export",
+                label: "Export",
+                name: "export",
+                exportFormat: "Both",
+                exportFileName: "Q4 Accounts"
+            }
+        ]);
+    });
+
+    it("drops the export settings when the type changes", async () => {
+        const { element, last } = await openHeader([
+            { type: "Export", label: "Save", name: "save", exportFormat: "CSV", exportFileName: "Accounts" }
+        ]);
+
+        type(inputLabeled(element, "Type"), "RemoveSelected");
+        await flush();
+
+        expect(last()).toEqual([{ type: "RemoveSelected", label: "Save", name: "save" }]);
     });
 
     it("allows any number of actions, whatever the row display", async () => {

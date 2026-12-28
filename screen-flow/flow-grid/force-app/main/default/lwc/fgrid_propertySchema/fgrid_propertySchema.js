@@ -139,11 +139,12 @@ export const SINGLE_SELECT_CONTROLS = [
     { label: "Checkbox", value: "Checkbox" }
 ];
 
-/** Header action types: each acts on the selected records. */
+/** Header action types: each acts on the selected records. Export also offers every record. */
 export const HEADER_ACTION_TYPES = [
     { label: "Run a Flow", value: "Flow" },
     { label: "Go to Next Screen", value: "Next" },
-    { label: "Remove Selected", value: "RemoveSelected" }
+    { label: "Remove Selected", value: "RemoveSelected" },
+    { label: "Export", value: "Export" }
 ];
 
 /** What a row action can do. There is no None: an empty list is no action. */

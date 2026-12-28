@@ -1049,6 +1049,13 @@ describe("header actions in the preview", () => {
         expect(items[2].querySelector("lightning-button-menu").variant).toBe("border-filled");
     });
 
+    it("shows Export in the preview", async () => {
+        const element = build({ headerActions: JSON.stringify([{ type: "Export", exportFormat: "Both" }]) });
+        await flushPromises();
+        const button = element.shadowRoot.querySelector("lightning-button.preview__header-action");
+        expect(button).toMatchObject({ label: "Export", iconName: "utility:download" });
+    });
+
     it("keeps them inert: a click does nothing to the preview", async () => {
         const element = build({ headerActions });
         await flushPromises();

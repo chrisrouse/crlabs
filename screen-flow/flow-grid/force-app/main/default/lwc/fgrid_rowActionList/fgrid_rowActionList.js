@@ -19,6 +19,7 @@ import {
     parseRowActions,
     parseHeaderActions,
     HEADER_ACTION_DEFAULT_LABELS,
+    EXPORT_FORMATS,
     actionNameFrom,
     MENU_DISPLAYS,
     ROW_ACTION_DEFAULT_ICONS,
@@ -252,14 +253,24 @@ export default class FgridRowActionList extends LightningElement {
             ...item,
             isFlow: item.type === "Flow",
             isNext: this.isHeader && item.type === "Next",
+            isExport: item.type === "Export",
+            exportFormat: item.exportFormat || "Excel",
             requiresSelection: item.requiresSelection !== false,
-            iconPlaceholder: this.showsAsIcon(this._editingIndex) ? this.defaultIcon(item.type) : "No icon",
+            // Export's button falls back to its icon, where other header actions show none.
+            iconPlaceholder:
+                item.type === "Export" || this.showsAsIcon(this._editingIndex)
+                    ? this.defaultIcon(item.type)
+                    : "No icon",
             flowSavesChanges: Boolean(item.flowSavesChanges)
         };
     }
 
     get typeOptions() {
         return this.isHeader ? HEADER_ACTION_TYPES : ROW_ACTION_TYPES;
+    }
+
+    get exportFormatOptions() {
+        return EXPORT_FORMATS;
     }
 
     /* ------------------------------------------------------------------ *
@@ -334,7 +345,8 @@ export default class FgridRowActionList extends LightningElement {
 
     /**
      * A new type brings its own default label, unless the admin already wrote
-     * one. A flow's settings go when the action stops being a flow.
+     * one. A flow's settings go when the action stops being a flow, and an
+     * export's when it stops being an export.
      */
     handleType(event) {
         const type = event.detail.value;
@@ -351,6 +363,10 @@ export default class FgridRowActionList extends LightningElement {
             }
             if (type !== "Next") {
                 delete next.requiresSelection;
+            }
+            if (type !== "Export") {
+                delete next.exportFormat;
+                delete next.exportFileName;
             }
             return next;
         });
@@ -385,6 +401,16 @@ export default class FgridRowActionList extends LightningElement {
     handleRequiresSelection(event) {
         const checked = event.target.checked;
         this.updateEditing((item) => ({ ...item, requiresSelection: checked }));
+    }
+
+    handleExportFormat(event) {
+        const exportFormat = event.detail.value;
+        this.updateEditing((item) => ({ ...item, exportFormat }));
+    }
+
+    handleExportFileName(event) {
+        const exportFileName = event.target.value;
+        this.updateEditing((item) => ({ ...item, exportFileName }));
     }
 
     handleSavesChanges(event) {

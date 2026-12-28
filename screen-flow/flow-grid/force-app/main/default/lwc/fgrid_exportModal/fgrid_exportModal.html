@@ -1,0 +1,53 @@
+<template>
+    <lightning-modal-header label="Export Records"></lightning-modal-header>
+
+    <lightning-modal-body>
+        <!-- Native radios: lightning-radio-group can't gray out one option. -->
+        <template for:each={questions} for:item="question">
+            <fieldset key={question.name} class="slds-form-element slds-m-bottom_medium">
+                <legend class="slds-form-element__legend slds-form-element__label">{question.label}</legend>
+                <div class="slds-form-element__control">
+                    <template for:each={question.options} for:item="option">
+                        <span key={option.value} class="slds-radio">
+                            <input
+                                type="radio"
+                                id={option.value}
+                                name={question.name}
+                                value={option.value}
+                                checked={option.checked}
+                                disabled={option.disabled}
+                                onchange={handlePick}
+                            />
+                            <label class="slds-radio__label" for={option.value}>
+                                <span class="slds-radio_faux"></span>
+                                <span class="slds-form-element__label">{option.label}</span>
+                            </label>
+                        </span>
+                    </template>
+                </div>
+            </fieldset>
+        </template>
+
+        <div class="slds-grid slds-grid_vertical-align-end">
+            <lightning-input
+                class="slds-col slds-has-flexi-truncate"
+                label="File Name"
+                value={currentName}
+                required
+                onchange={handleName}
+            ></lightning-input>
+            <span class="export__extension slds-p-left_x-small slds-p-bottom_xx-small">{extension}</span>
+        </div>
+    </lightning-modal-body>
+
+    <lightning-modal-footer>
+        <lightning-button label="Cancel" onclick={handleCancel}></lightning-button>
+        <lightning-button
+            class="slds-m-left_x-small"
+            variant="brand"
+            label="Download"
+            disabled={nameMissing}
+            onclick={handleDownload}
+        ></lightning-button>
+    </lightning-modal-footer>
+</template>

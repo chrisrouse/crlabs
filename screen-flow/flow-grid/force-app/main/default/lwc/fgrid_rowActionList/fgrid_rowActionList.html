@@ -132,6 +132,21 @@
                     ></lightning-input>
                 </template>
 
+                <template lwc:if={editing.isExport}>
+                    <lightning-combobox
+                        label="File Format"
+                        value={editing.exportFormat}
+                        options={exportFormatOptions}
+                        onchange={handleExportFormat}
+                    ></lightning-combobox>
+                    <lightning-input
+                        label="File Name"
+                        value={editing.exportFileName}
+                        field-level-help="The name the export window starts with, before today's date. Leave blank to use the table's label."
+                        onchange={handleExportFileName}
+                    ></lightning-input>
+                </template>
+
                 <lightning-button
                     class="actlist__done"
                     label="Done"

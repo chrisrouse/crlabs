@@ -2350,7 +2350,9 @@ export const ROW_ACTION_DEFAULT_LABELS = {
 export const ROW_ACTION_DEFAULT_ICONS = {
     Remove: "utility:delete",
     Flow: "utility:flow",
-    Next: "utility:forward"
+    Next: "utility:forward",
+    // A header action only; it shares this list as Flow and Next do.
+    Export: "utility:download"
 };
 
 /** A label turned into an action name: `Close as Lost` becomes `close_as_lost`. */
@@ -2379,7 +2381,19 @@ export function parseRowActions(value) {
 }
 
 /** The default label for each header action type; also the set of valid types. */
-export const HEADER_ACTION_DEFAULT_LABELS = { Flow: "Run Flow", Next: "Next", RemoveSelected: "Remove Selected" };
+export const HEADER_ACTION_DEFAULT_LABELS = {
+    Flow: "Run Flow",
+    Next: "Next",
+    RemoveSelected: "Remove Selected",
+    Export: "Export"
+};
+
+/** What an Export action can save as. A missing `exportFormat` is Excel. */
+export const EXPORT_FORMATS = [
+    { label: "Excel", value: "Excel" },
+    { label: "CSV", value: "CSV" },
+    { label: "Both", value: "Both" }
+];
 
 /**
  * Reads the Header Actions property, by the same rules as `parseRowActions`
@@ -2424,15 +2438,20 @@ function parseActions(value, defaultLabels) {
  *
  * A flow whose mapped variables are all single records can take only one row;
  * any collection variable lets it take them all. Next asks for a ticked row
- * unless `requiresSelection` is false.
+ * unless `requiresSelection` is false. Export needs no ticked row, only
+ * something to export.
  *
  * @param {object} action a parsed header action
  * @param {number} selectedCount ticked rows
+ * @param {number} exportableCount records an export would save
  * @returns {{disabled: boolean, reason: string|null}} the button's state
  */
-export function headerActionState(action, selectedCount) {
+export function headerActionState(action, selectedCount, exportableCount) {
     const ok = { disabled: false, reason: null };
     const atLeastOne = selectedCount >= 1 ? ok : { disabled: true, reason: "Select at least one row." };
+    if (action?.type === "Export") {
+        return exportableCount > 0 ? ok : { disabled: true, reason: "No records to export." };
+    }
     if (action?.type === "Next") {
         return action.requiresSelection === false ? ok : atLeastOne;
     }
@@ -2459,6 +2478,11 @@ export function splitHeaderActions(actions, visibleCount) {
     const parsed = Number.parseInt(visibleCount, 10);
     const count = Number.isNaN(parsed) || parsed < 0 ? 3 : parsed;
     return { buttons: actions.slice(0, count), overflow: actions.slice(count) };
+}
+
+/** The icon a header action shows: its own, or for Export the download icon. */
+export function headerActionIcon(action) {
+    return action.iconName || (action.type === "Export" ? ROW_ACTION_DEFAULT_ICONS.Export : undefined);
 }
 
 /**

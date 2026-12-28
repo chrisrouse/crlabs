@@ -53,6 +53,7 @@ import {
     parseHeaderActions,
     headerActionState,
     splitHeaderActions,
+    headerActionIcon,
     parseFieldList,
     parseColumnConfig,
     joinMultiPicklist,
@@ -73,6 +74,8 @@ import {
     groupSpecFor
 } from "c/fgrid_gridModel";
 import { DATE_GROUPINGS, groupRows, isSyntheticKey, layoutGroupedPage, parseCustomOrder } from "c/fgrid_grouping";
+import { defaultFileName, exportFile } from "c/fgrid_export";
+import FgridExportModal from "c/fgrid_exportModal";
 import { linkTargetFor } from "c/fgrid_links";
 import { colorSlotsFor, colorVarsFor } from "c/fgrid_formatRules";
 import { MATCH_CASE_MESSAGE } from "c/fgrid_matchCaseIndicator";
@@ -562,7 +565,7 @@ export default class FgridFlowGrid extends LightningElement {
     _lastDeletedRecord = null;
     /** The header action being run; null while a row action is. */
     _activeHeaderAction = null;
-    /** A header action's flow is open or running. */
+    /** A header action's flow is open or running, or a file is being exported. */
     _headerBusy = false;
     _flowVariables = [];
     /** The flow `_flowVariables` describes. See flowVariables. */
@@ -1258,17 +1261,16 @@ export default class FgridFlowGrid extends LightningElement {
                     this.isSearchByWord
                 );
                 rows = filterRows(rows, this.activeFilters, this.matchCaseOnFilters);
-                if (this._sortField) {
-                    rows = sortRows(
-                        rows,
-                        this._sortField,
-                        this._sortDirection,
-                        this._blanksFirst.includes(this._sortField)
-                    );
-                }
-                return rows;
+                return this.inSortOrder(rows);
             }
         );
+    }
+
+    /** The rows in the grid's current sort order. */
+    inSortOrder(rows) {
+        return this._sortField
+            ? sortRows(rows, this._sortField, this._sortDirection, this._blanksFirst.includes(this._sortField))
+            : rows;
     }
 
     /** How the Group By column groups, or null when nothing is grouped. */
@@ -1314,22 +1316,29 @@ export default class FgridFlowGrid extends LightningElement {
                 this.showBlankGroup,
                 this.showEmptyGroups
             ],
-            () => {
-                if (!this.groupSpec) {
-                    return null;
-                }
-                return groupRows(this.matchedRows, this.groupSpec, {
-                    timeZone: this._metadata?.userTimeZone || USER_TIME_ZONE,
-                    locale: USER_LOCALE,
-                    fiscal: this._fiscalYear,
-                    order: this.groupOrder,
-                    customOrder: parseCustomOrder(this.groupCustomOrder),
-                    blankLabel: this.blankGroupLabel,
-                    hideBlank: this.showBlankGroup === false,
-                    includeEmpty: Boolean(this.showEmptyGroups)
-                });
-            }
+            () => this.groupsOf(this.matchedRows)
         );
+    }
+
+    /** Rows split into groups by the grid's settings, or null when nothing is grouped. */
+    groupsOf(rows) {
+        if (!this.groupSpec) {
+            return null;
+        }
+        return groupRows(rows, this.groupSpec, {
+            timeZone: this.userTimeZone,
+            locale: USER_LOCALE,
+            fiscal: this._fiscalYear,
+            order: this.groupOrder,
+            customOrder: parseCustomOrder(this.groupCustomOrder),
+            blankLabel: this.blankGroupLabel,
+            hideBlank: this.showBlankGroup === false,
+            includeEmpty: Boolean(this.showEmptyGroups)
+        });
+    }
+
+    get userTimeZone() {
+        return this._metadata?.userTimeZone || USER_TIME_ZONE;
     }
 
     /** Keys of the collapsed groups. */
@@ -1506,16 +1515,23 @@ export default class FgridFlowGrid extends LightningElement {
     /** One page of the grouped layout, before record rows get their class fields. */
     layoutGroupedRows(page) {
         return layoutGroupedPage(this.groups, this.matchedRows, {
-            keyField: this.keyField,
+            ...this.groupLayoutOptions,
             collapsed: this.collapsedGroups,
             page,
-            perPage: this.isPaginated ? this.effectiveRecordsPerPage : this._visibleCount,
+            perPage: this.isPaginated ? this.effectiveRecordsPerPage : this._visibleCount
+        });
+    }
+
+    /** What the header and total rows hold, the same on screen and in an export. */
+    get groupLayoutOptions() {
+        return {
+            keyField: this.keyField,
             totalColumns: this.totalColumns,
             showGrandTotal: this.showGrandTotal !== false,
             showCounts: this.showGroupCounts !== false,
             groupUrls: Boolean(this.linkGroupHeaders) && this.groupSpec?.kind === "lookup",
             syntheticFields: syntheticRowFields(this.columns)
-        });
+        };
     }
 
     /** The first page that shows the group's header row. */
@@ -1773,12 +1789,14 @@ export default class FgridFlowGrid extends LightningElement {
             // A user-defined grid sends its rows to a Text variable as one JSON
             // array, so even a single variable takes them all.
             const effective = this.withDeclaredKinds(action);
-            const state = headerActionState(effective, count);
+            const exportable =
+                action.type === "Export" ? this.exportRecords("All").length + this.exportRecords("Selected").length : 0;
+            const state = headerActionState(effective, count, exportable);
             return {
                 action,
                 name: action.name,
                 label: action.label,
-                iconName: action.iconName || undefined,
+                iconName: headerActionIcon(action),
                 disabled: busy || state.disabled,
                 title: state.reason || action.label
             };
@@ -1850,7 +1868,87 @@ export default class FgridFlowGrid extends LightningElement {
             this.removeRows(records.map((record) => record[this.keyField]));
             return;
         }
+        if (state.action.type === "Export") {
+            this._activeHeaderAction = null;
+            this.openExport(state.action);
+            return;
+        }
         this.openHeaderFlow(records);
+    }
+
+    /* ----- export ----- */
+
+    /**
+     * What an export saves, in the grid's sort order and split into groups when
+     * the grid is grouped. "All" is every matched row. "Selected" is the ticked
+     * ones, including any a search, filter or page hides.
+     */
+    exportSource(which) {
+        if (which !== "Selected") {
+            return { rows: this.matchedRows, groups: this.groups };
+        }
+        return this.memoized(
+            "selectedExportSource",
+            // `matchedRows` and `groups` change with the sort and grouping settings.
+            [this.cappedRows, this.matchedRows, this.groups, this._selectedKeys, this.isSelectable],
+            () => {
+                // View Only shows no ticks, though preselected rows are still held.
+                const keys = new Set(this.isSelectable ? this._selectedKeys.map(String) : []);
+                const rows = this.inSortOrder(this.cappedRows.filter((row) => keys.has(String(row?.[this.keyField]))));
+                return { rows, groups: this.groupsOf(rows) };
+            }
+        );
+    }
+
+    /** The records an export saves, in order, less any that grouping hides. */
+    exportRecords(which) {
+        const { rows, groups } = this.exportSource(which);
+        return groups ? groups.flatMap((group) => group.rows) : rows;
+    }
+
+    /** The rows an Excel file gets: every record, with every header and total row. */
+    exportLayout(which) {
+        const { rows, groups } = this.exportSource(which);
+        return this.isGrouped ? layoutGroupedPage(groups, rows, this.groupLayoutOptions).rows : rows;
+    }
+
+    /** Asks what to export, then saves it. The header buttons wait while the file is built. */
+    async openExport({ exportFormat, exportFileName }) {
+        const formats = exportFormat === "Both" ? ["Excel", "CSV"] : [exportFormat === "CSV" ? "CSV" : "Excel"];
+        const name = String(exportFileName ?? "").trim() || this.headerLabel;
+        const picked = await FgridExportModal.open({
+            size: "small",
+            label: "Export Records",
+            offersSelected: this.isSelectable,
+            selectedCount: this.exportRecords("Selected").length,
+            totalCount: this.exportRecords("All").length,
+            formats,
+            fileName: defaultFileName(name, this.userTimeZone)
+        });
+        if (!picked) {
+            return;
+        }
+        const { rows, format, fileName } = picked;
+        this._headerBusy = true;
+        try {
+            const { truncated } = await exportFile({
+                host: this,
+                format,
+                offersCsv: formats.includes("CSV"),
+                name: fileName,
+                sheetName: this.headerLabel,
+                columns: this.tableColumns,
+                rows: format === "CSV" ? this.exportRecords(rows) : this.exportLayout(rows),
+                timeZone: this.userTimeZone
+            });
+            if (truncated) {
+                this.toast("warning", "Some text was too long for Excel and was cut short.");
+            }
+        } catch (error) {
+            this.toast("error", error.message);
+        } finally {
+            this._headerBusy = false;
+        }
     }
 
     /* ----- header ----- */
