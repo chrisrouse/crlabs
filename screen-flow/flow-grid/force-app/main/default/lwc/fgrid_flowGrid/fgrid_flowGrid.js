@@ -259,6 +259,12 @@ export default class FgridFlowGrid extends LightningElement {
     @api searchWholePhrase = false;
     @api hideHeaderActions = false;
     @api matchCaseOnFilters = false;
+    /** Search text the grid opens with, while the search bar shows. */
+    @api startingSearch;
+    /** Said when the collection is empty. Blank keeps "No records to display." */
+    @api noRecordsMessage;
+    /** Said when search or filters hide every row. Blank keeps the default. */
+    @api noMatchesMessage;
 
     // ----- Row loading and paging -----
     /** Scroll | Paginate. Default resolved in `rowLoadingMode`, not here. */
@@ -422,9 +428,12 @@ export default class FgridFlowGrid extends LightningElement {
     /** UI API payloads by record type id, filled by the fan-out children. */
     _picklistValues = {};
     _touched = false;
-    _searchTerm = "";
+    // Null until someone searches or clears, so the Starting Search shows until then.
+    _searchTerm = null;
     /** Per-column filter text, keyed by field path. */
-    _filters = {};
+    // Null until someone sets, removes or clears a filter, so the columns' starting
+    // filters apply until then.
+    _filters = null;
     _page = 1;
     /** Keys of rows the user removed with the Remove row action. */
     _removedKeys = [];
@@ -1151,8 +1160,8 @@ export default class FgridFlowGrid extends LightningElement {
             [
                 this.cappedRows,
                 this.columns,
-                this._searchTerm,
-                this._filters,
+                this.searchTerm,
+                this.activeFilters,
                 this._sortField,
                 this._sortDirection,
                 this.matchCaseOnFilters,
@@ -1164,11 +1173,11 @@ export default class FgridFlowGrid extends LightningElement {
                 let rows = searchRows(
                     this.cappedRows,
                     columns,
-                    this._searchTerm,
+                    this.searchTerm,
                     this.matchCaseOnFilters,
                     this.isSearchByWord
                 );
-                rows = filterRows(rows, this._filters, this.matchCaseOnFilters);
+                rows = filterRows(rows, this.activeFilters, this.matchCaseOnFilters);
                 if (this._sortField) {
                     rows = sortRows(
                         rows,
@@ -1285,7 +1294,15 @@ export default class FgridFlowGrid extends LightningElement {
 
     /** The Aa sits in the empty search box, so it goes once something is typed. */
     get showMatchCaseBadge() {
-        return this.matchCaseOnFilters && !this._searchTerm;
+        return this.matchCaseOnFilters && !this.searchTerm;
+    }
+
+    get noMatchesText() {
+        return this.noMatchesMessage?.trim() || "No records match your search or filters.";
+    }
+
+    get noRecordsText() {
+        return this.noRecordsMessage?.trim() || "No records to display.";
     }
 
     /** Said under "No records match" while Match Case on Filters is on. */
@@ -1580,7 +1597,30 @@ export default class FgridFlowGrid extends LightningElement {
     /* ----- search and filters ----- */
 
     get searchTerm() {
-        return this._searchTerm;
+        return this._searchTerm ?? (this.showSearchBar ? this.startingSearch || "" : "");
+    }
+
+    /** The filters in force: the columns' starting filters until someone changes one. */
+    get activeFilters() {
+        return this._filters ?? this.startingFilters;
+    }
+
+    /**
+     * Each Filterable column's starting filter, keyed by the path it matches on.
+     * Only a Filterable column's counts, so its pill can always be removed.
+     */
+    get startingFilters() {
+        // Memoized: a fresh object per read would defeat matchedRows' memo.
+        return this.memoized("startingFilters", [this.columns, this._columnConfig], () => {
+            const filters = {};
+            this.filterColumns.forEach((column) => {
+                const filter = this._columnConfig?.[column.configKey]?.startingFilter;
+                if (isFilterActive(filter)) {
+                    filters[column.path] = filter;
+                }
+            });
+            return filters;
+        });
     }
 
     /**
@@ -1617,7 +1657,7 @@ export default class FgridFlowGrid extends LightningElement {
 
     /** Filters that would actually narrow anything. */
     get activeFilterCount() {
-        return Object.values(this._filters).filter((filter) => isFilterActive(filter)).length;
+        return Object.values(this.activeFilters).filter((filter) => isFilterActive(filter)).length;
     }
 
     /**
@@ -1630,7 +1670,7 @@ export default class FgridFlowGrid extends LightningElement {
      */
     get filterPills() {
         const byPath = new Map(this.filterColumns.map((column) => [column.path, column]));
-        return Object.entries(this._filters)
+        return Object.entries(this.activeFilters)
             .filter(([, filter]) => isFilterActive(filter))
             .map(([path, filter]) => ({
                 path,
@@ -1648,7 +1688,7 @@ export default class FgridFlowGrid extends LightningElement {
     }
 
     get filterEditorFilter() {
-        return this._filterEditorPath ? this._filters[this._filterEditorPath] || null : null;
+        return this._filterEditorPath ? this.activeFilters[this._filterEditorPath] || null : null;
     }
 
     get hasActiveFilters() {
@@ -2446,7 +2486,7 @@ export default class FgridFlowGrid extends LightningElement {
      * rather than left as an inert entry, which keeps the active count honest.
      */
     applyFilter(path, filter) {
-        const next = { ...this._filters };
+        const next = { ...this.activeFilters };
         if (filter === null || filter === undefined) {
             delete next[path];
         } else {

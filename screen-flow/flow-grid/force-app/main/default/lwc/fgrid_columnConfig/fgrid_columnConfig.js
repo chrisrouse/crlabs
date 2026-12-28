@@ -42,6 +42,8 @@ import {
     defaultOperatorFor,
     normalizeFilter,
     dateValueLabel,
+    describeFilter,
+    isFilterActive,
     FILTER_KIND,
     NO_VALUE_OPERATORS
 } from "c/fgrid_gridModel";
@@ -225,9 +227,14 @@ export default class FgridColumnConfig extends LightningElement {
                 wrap: attributes.wrap !== false
             };
 
+            const startingFilter = isFilterActive(attributes.startingFilter) ? attributes.startingFilter : null;
+
             return {
                 key: field,
                 field,
+                startingFilterText: startingFilter ? describeFilter(this.labelFor(field), startingFilter) : "None",
+                hasStartingFilter: Boolean(startingFilter),
+                startingFilterButtonLabel: startingFilter ? "Edit Starting Filter" : "Set Starting Filter",
                 position: index + 1,
                 label: attributes.label ?? "",
                 width: attributes.width ?? null,
@@ -695,7 +702,32 @@ export default class FgridColumnConfig extends LightningElement {
 
     handleCheckboxChange(event) {
         const { field, attribute } = event.currentTarget.dataset;
+        if (attribute === "filter" && !event.target.checked) {
+            // A starting filter only applies to a Filterable column, so it goes too.
+            // eslint-disable-next-line no-unused-vars
+            const { filter, startingFilter, ...rest } = this.config[field] || {};
+            this.replace(field, rest);
+            return;
+        }
         this.apply(field, attribute, event.target.checked ? true : null);
+    }
+
+    /**
+     * The filter editor needs the column's picklist values and a modal layer, which
+     * the Studio already has for its preview, so the Studio opens it and writes the
+     * result back into this column's `startingFilter`.
+     */
+    handleStartingFilterEdit(event) {
+        this.dispatchEvent(
+            new CustomEvent("startingfilteredit", {
+                bubbles: true,
+                detail: { field: event.currentTarget.dataset.field }
+            })
+        );
+    }
+
+    handleStartingFilterClear(event) {
+        this.apply(event.currentTarget.dataset.field, "startingFilter", null);
     }
 
     /**

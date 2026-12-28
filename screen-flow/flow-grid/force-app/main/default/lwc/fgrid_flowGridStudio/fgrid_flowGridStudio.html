@@ -244,7 +244,7 @@
                                          grid does, so the header menus stay usable for undoing a filter. -->
                                     <template lwc:if={isPreviewFilteredEmpty}>
                                         <div class="preview__no-match">
-                                            <p>No sample records match your search or filters.</p>
+                                            <p>{previewNoMatchesText}</p>
                                             <template lwc:if={previewMatchCase}>
                                                 <p class="preview__match-case-note">{matchCaseMessage}</p>
                                             </template>
@@ -401,6 +401,7 @@
                                                 object-api-name={objectApiName}
                                                 describe-by-path={describeByPath}
                                                 oncolumnconfigchange={handleColumnConfigChange}
+                                                onstartingfilteredit={handleStartingFilterEdit}
                                                 oncolumnfieldschange={handlePaletteFieldsChange}
                                             ></c-fgrid_column-config>
                                         </template>

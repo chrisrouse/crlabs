@@ -828,3 +828,59 @@ describe("hiding a column", () => {
         expect(JSON.parse(emitted[0]).AnnualRevenue).toEqual({ hidden: true });
     });
 });
+
+describe("starting filter", () => {
+    const fields = '["Name","Industry"]';
+    const energy = { kind: "text", operator: "equals", value: "Energy" };
+    const startingRow = (element) => element.shadowRoot.querySelector('[data-role="starting-filter"]');
+
+    it("offers a Starting Filter only on a Filterable column", async () => {
+        const off = build({ columnFields: fields });
+        await openDrawer(off, "Industry");
+        expect(startingRow(off)).toBeNull();
+
+        const on = build({ columnFields: fields, columnConfig: JSON.stringify({ Industry: { filter: true } }) });
+        await openDrawer(on, "Industry");
+        expect(startingRow(on).textContent).toContain("None");
+    });
+
+    it("asks its host to open the filter editor for the column", async () => {
+        const element = build({ columnFields: fields, columnConfig: JSON.stringify({ Industry: { filter: true } }) });
+        await openDrawer(element, "Industry");
+        const asked = [];
+        element.addEventListener("startingfilteredit", (event) => asked.push(event.detail.field));
+
+        clickButton(element, "Industry", "Set Starting Filter");
+
+        expect(asked).toEqual(["Industry"]);
+    });
+
+    it("describes a saved starting filter and clears it", async () => {
+        const element = build({
+            columnFields: fields,
+            columnConfig: JSON.stringify({ Industry: { filter: true, startingFilter: energy } })
+        });
+        const emitted = onChange(element);
+        await openDrawer(element, "Industry");
+        expect(startingRow(element).textContent).toContain("Industry equals Energy");
+
+        clickButton(element, "Industry", "Clear");
+
+        expect(JSON.parse(emitted.pop())).toEqual({ Industry: { filter: true } });
+    });
+
+    it("drops the starting filter when the column stops being Filterable", async () => {
+        const element = build({
+            columnFields: fields,
+            columnConfig: JSON.stringify({ Industry: { filter: true, edit: true, startingFilter: energy } })
+        });
+        const emitted = onChange(element);
+        await openDrawer(element, "Industry");
+
+        const filterable = cell(element, "Industry", "filter");
+        filterable.checked = false;
+        filterable.dispatchEvent(new CustomEvent("change"));
+
+        expect(JSON.parse(emitted.pop())).toEqual({ Industry: { edit: true } });
+    });
+});

@@ -492,6 +492,18 @@ export const SECTIONS = [
                 type: CONTROL.DIMENSION,
                 label: "Grid Height",
                 help: "With Paginate, leave blank to fit the rows on the page. Load as You Scroll needs a height for more rows to load, so blank uses 30rem there. Set a height to stop the bottom of the screen moving as row content varies."
+            },
+            {
+                property: "noRecordsMessage",
+                type: CONTROL.TEXT,
+                label: "No Records Message",
+                help: 'Shown when there are no records to display. Leave blank for "No records to display." Can be a Flow resource.'
+            },
+            {
+                property: "noMatchesMessage",
+                type: CONTROL.TEXT,
+                label: "No Matches Message",
+                help: 'Shown when search or filters hide every row. Leave blank for "No records match your search or filters." Can be a Flow resource.'
             }
         ]
     },
@@ -500,6 +512,13 @@ export const SECTIONS = [
         label: "Search, Filter & Sort",
         controls: [
             { property: "showSearchBar", type: CONTROL.CHECKBOX, label: "Show a Search Bar" },
+            {
+                property: "startingSearch",
+                type: CONTROL.TEXT,
+                label: "Starting Search",
+                when: ["searchable"],
+                help: "Text the search box opens with, so the grid starts narrowed to matching rows. The user can change or clear it. Can be a Flow resource."
+            },
             {
                 property: "searchWholePhrase",
                 type: CONTROL.CHECKBOX,

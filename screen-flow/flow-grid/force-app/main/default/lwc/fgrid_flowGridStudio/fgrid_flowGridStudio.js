@@ -576,10 +576,15 @@ export default class FgridFlowGridStudio extends LightningModal {
     /** Filters applied to the preview. Real, not decorative: the preview holds real
      *  sample records, so filtering them demonstrates the actual behavior rather
      *  than showing a control that does nothing. */
-    _previewFilters = {};
-    /** What the preview's search box holds. Searches the sample rows only. */
-    previewSearchTerm = "";
+    // Null until the admin changes a preview filter, so the columns' starting
+    // filters show until then, as at run time.
+    _previewFilters = null;
+    /** What the preview's search box holds: null until typed in, so the Starting
+     *  Search shows until then. Searches the sample rows only. */
+    _previewSearchTerm = null;
     _previewFilterEditorPath = null;
+    /** The column whose starting filter the filter editor is editing, if any. */
+    _startingFilterField = null;
 
     /** Field metadata for the column attributes table, which uses it only to tell
      *  which columns are lookups. */
@@ -698,7 +703,7 @@ export default class FgridFlowGridStudio extends LightningModal {
             matchCase,
             !this.values?.searchWholePhrase
         );
-        const filtered = filterRows(searched, this._previewFilters, matchCase);
+        const filtered = filterRows(searched, this.previewFilters, matchCase);
         const max = Number(this.values?.maxNumberOfRows);
         const perPage = this.values?.rowLoading === "Paginate" ? Number(this.values?.recordsPerPage) : null;
         const limit = [max, perPage].filter((n) => Number.isFinite(n) && n > 0).sort((a, b) => a - b)[0];
@@ -842,7 +847,7 @@ export default class FgridFlowGridStudio extends LightningModal {
 
     get previewFilterPills() {
         const byPath = new Map(this.previewFilterColumns.map((column) => [column.path, column]));
-        return Object.entries(this._previewFilters)
+        return Object.entries(this.previewFilters)
             .filter(([, filter]) => isFilterActive(filter))
             .map(([path, filter]) => ({
                 path,
@@ -855,6 +860,9 @@ export default class FgridFlowGridStudio extends LightningModal {
     }
 
     get previewFilterEditorColumn() {
+        if (this._startingFilterField) {
+            return this.previewFilterColumns.find((column) => column.configKey === this._startingFilterField) || null;
+        }
         return this.previewFilterColumns.find((column) => column.path === this._previewFilterEditorPath) || null;
     }
 
@@ -863,7 +871,53 @@ export default class FgridFlowGridStudio extends LightningModal {
     }
 
     get previewFilterEditorFilter() {
-        return this._previewFilterEditorPath ? this._previewFilters[this._previewFilterEditorPath] || null : null;
+        if (this._startingFilterField) {
+            return this.columnConfigObject[this._startingFilterField]?.startingFilter || null;
+        }
+        return this._previewFilterEditorPath ? this.previewFilters[this._previewFilterEditorPath] || null : null;
+    }
+
+    /** The filters on the preview: the columns' starting filters until the admin changes one. */
+    get previewFilters() {
+        if (this._previewFilters) {
+            return this._previewFilters;
+        }
+        const config = this.columnConfigObject;
+        const filters = {};
+        this.previewFilterColumns.forEach((column) => {
+            const filter = config[column.configKey]?.startingFilter;
+            if (isFilterActive(filter)) {
+                filters[column.path] = filter;
+            }
+        });
+        return filters;
+    }
+
+    /** What the preview's search box shows: the Starting Search until the admin types. */
+    get previewSearchTerm() {
+        return this._previewSearchTerm ?? (this.showSearchBar ? this.values?.startingSearch || "" : "");
+    }
+
+    /** From the column panel's Set Starting Filter: edit it in the preview's own filter editor. */
+    handleStartingFilterEdit(event) {
+        event.stopPropagation();
+        this._previewFilterEditorPath = null;
+        this._startingFilterField = event.detail.field;
+    }
+
+    /** Writes a column's starting filter, or removes it, and shows the preview as it will open. */
+    saveStartingFilter(filter) {
+        const field = this._startingFilterField;
+        const config = this.columnConfigObject;
+        const attributes = { ...(config[field] || {}) };
+        if (filter) {
+            attributes.startingFilter = filter;
+        } else {
+            delete attributes.startingFilter;
+        }
+        this.notifyColumnConfigChange?.({ value: JSON.stringify({ ...config, [field]: attributes }) });
+        this._startingFilterField = null;
+        this._previewFilters = null;
     }
 
     handlePreviewHeaderAction(event) {
@@ -877,17 +931,26 @@ export default class FgridFlowGridStudio extends LightningModal {
     }
 
     handlePreviewFilterSave(event) {
+        if (this._startingFilterField) {
+            this.saveStartingFilter(event.detail.filter);
+            return;
+        }
         this.applyPreviewFilter(event.detail.path, event.detail.filter);
         this._previewFilterEditorPath = null;
     }
 
     handlePreviewFilterRemove(event) {
+        if (this._startingFilterField) {
+            this.saveStartingFilter(null);
+            return;
+        }
         this.applyPreviewFilter(event.detail.path, null);
         this._previewFilterEditorPath = null;
     }
 
     handlePreviewFilterEditorClose() {
         this._previewFilterEditorPath = null;
+        this._startingFilterField = null;
     }
 
     handleEditPreviewPill(event) {
@@ -904,7 +967,7 @@ export default class FgridFlowGridStudio extends LightningModal {
     }
 
     handlePreviewSearch(event) {
-        this.previewSearchTerm = event.target.value || "";
+        this._previewSearchTerm = event.target.value || "";
     }
 
     /** Match Case on Filters makes the search case-sensitive too; the "Aa" says so. */
@@ -916,9 +979,14 @@ export default class FgridFlowGridStudio extends LightningModal {
         return MATCH_CASE_MESSAGE;
     }
 
+    /** The grid's No Matches Message when set, so the preview shows what will ship. */
+    get previewNoMatchesText() {
+        return this.values?.noMatchesMessage?.trim() || "No sample records match your search or filters.";
+    }
+
     /** True when sample rows exist but the preview's search or filters hid them all. */
     get isPreviewFilteredEmpty() {
-        const narrowed = Boolean(this.previewSearchTerm.trim()) || Object.keys(this._previewFilters).length > 0;
+        const narrowed = Boolean(this.previewSearchTerm.trim()) || Object.keys(this.previewFilters).length > 0;
         return narrowed && this.previewRows.length === 0;
     }
 
@@ -927,7 +995,7 @@ export default class FgridFlowGridStudio extends LightningModal {
     }
 
     applyPreviewFilter(path, filter) {
-        const next = { ...this._previewFilters };
+        const next = { ...this.previewFilters };
         if (filter === null || filter === undefined) {
             delete next[path];
         } else {

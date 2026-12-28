@@ -179,6 +179,22 @@ describe("conditional sections", () => {
         expect(visible("columns", { objectApiName: "Account" })).toEqual(["columnFields"]);
     });
 
+    it("offers a Starting Search only while the search bar shows, as text that can be a resource", () => {
+        expect(visible("find", {})).not.toContain("startingSearch");
+        expect(visible("find", { showSearchBar: true })).toContain("startingSearch");
+        const control = section("find").controls.find((c) => c.property === "startingSearch");
+        expect(control.type).toBe(CONTROL.TEXT);
+        expect(visible("find", { showSearchBar: true }).indexOf("startingSearch")).toBe(1);
+    });
+
+    it("offers both empty-state messages in Table Display, always", () => {
+        expect(visible("display", {})).toEqual(expect.arrayContaining(["noRecordsMessage", "noMatchesMessage"]));
+        const types = section("display")
+            .controls.filter((c) => ["noRecordsMessage", "noMatchesMessage"].includes(c.property))
+            .map((c) => c.type);
+        expect(types).toEqual([CONTROL.TEXT, CONTROL.TEXT]);
+    });
+
     it("shows header details only when the header is on", () => {
         expect(visible("display", {})).not.toContain("tableLabel");
         expect(visible("display", { showHeader: true })).toContain("tableIcon");

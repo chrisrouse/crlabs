@@ -235,6 +235,29 @@
                                     onchange={handleDefaultOnFlagChange}
                                 ></lightning-input>
                             </div>
+                            <template lwc:if={row.filter}>
+                                <div class="drawer__starting-filter slds-m-top_x-small" data-role="starting-filter">
+                                    <p class="slds-form-element__label">Starting Filter</p>
+                                    <p class="drawer__starting-filter-text">{row.startingFilterText}</p>
+                                    <div>
+                                        <lightning-button
+                                            variant="base"
+                                            label={row.startingFilterButtonLabel}
+                                            data-field={row.field}
+                                            onclick={handleStartingFilterEdit}
+                                        ></lightning-button>
+                                        <template lwc:if={row.hasStartingFilter}>
+                                            <lightning-button
+                                                class="slds-m-left_small"
+                                                variant="base"
+                                                label="Clear"
+                                                data-field={row.field}
+                                                onclick={handleStartingFilterClear}
+                                            ></lightning-button>
+                                        </template>
+                                    </div>
+                                </div>
+                            </template>
                         </div>
 
                         <div class="drawer__inner">

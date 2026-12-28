@@ -5,7 +5,7 @@ the `screen-flow/flow-grid` branch. Everything below is deployed to the **Previe
 (`chris-b4pw@force.com`). Paths written `flowgrid/...` further down are from the old
 repo and now sit under `screen-flow/flow-grid/`.
 
-Local checks: **835 Jest tests** (2026-12-27), FlowGridFlowServiceTest, FlowGridControllerTest and FlowGridRecordServiceTest 44/44 in the org (coverage 91%, 94% and 93%), ESLint and Prettier clean, full-package deploy
+Local checks: **851 Jest tests** (2026-12-27), FlowGridFlowServiceTest, FlowGridControllerTest and FlowGridRecordServiceTest 44/44 in the org (coverage 91%, 94% and 93%), ESLint and Prettier clean, full-package deploy
 succeeds. The SLDS linter (2.0.0) reports **0 errors and 55 warnings** (2026-12-26),
 down from 227. Every hardcoded color now goes through a hook, with the old value as
 the fallback (the filter dialog's #080707 backdrop has no hook and stays). Choices,
@@ -583,6 +583,42 @@ Plan: `docs/superpowers/plans/2026-12-27-header-actions.md`.
       shows account names, not Ids.
 - [x] (confirmed by Chris 2026-12-27 with the org-only test flow FlowGrid_Header_Ids_Test, "Mark Hot": every ticked row turned Hot, one correct success toast) **Check:** an autolaunched header flow with a Text collection Id variable gets
       every selected Id.
+
+**Starting search, starting filters and empty-state messages, 2026-12-27 — built and deployed, NOT YET CONFIRMED**
+
+From the Avonni comparison (items 3 and 4), Chris chose search AND filters, and
+both messages.
+
+- **Starting Search** (`startingSearch`, text, can be a Flow resource), in Search,
+  Filter & Sort, shown only while Show a Search Bar is on. The grid opens with it
+  in the box and the rows narrowed; once the user types or clears, theirs wins.
+  Ignored while the search bar is hidden, so rows never narrow invisibly.
+- **Starting Filter**, per column, in the column panel under Filterable: a summary
+  ("Industry equals Energy"), Set/Edit Starting Filter and Clear. Set opens the
+  Studio preview's own filter editor (same operators, picklist values, relative
+  dates), and Save writes `startingFilter` into that column's settings. Turning
+  Filterable off drops it. At run time the starting filters apply until the user
+  changes, removes or clears a filter, and show as the usual pills. Only
+  Filterable columns count, so a pill can always be removed. The Studio preview
+  opens the same way. A starting filter's value is fixed text, not a Flow
+  resource, by decision (Flow Builder cannot fill a resource inside the column
+  settings); Starting Search covers the resource case.
+- **No Records Message** and **No Matches Message** (`noRecordsMessage`,
+  `noMatchesMessage`, text, can be Flow resources), in Table Display. Blank keeps
+  "No records to display." and "No records match your search or filters." The
+  Studio preview shows the No Matches Message too (Chris expected it there);
+  it never shows No Records, since an empty sample gets made-up rows instead.
+- In the preview, a Starting Search set to a Flow resource searches for the
+  resource's name, since there is no value to resolve at design time.
+
+- [ ] **Check:** Starting Search, on a screen with the search bar: the box opens
+      filled and the rows narrowed; clearing it shows every row.
+- [ ] **Check:** a Starting Filter set in the Studio (try a picklist, "is one of"
+      two values): the summary shows under Filterable, the preview opens filtered,
+      and at run time the pill is there and removable; Clear all clears it.
+- [ ] **Check:** both messages, custom and blank. **No Matches Message confirmed
+      in the Studio preview by Chris 2026-12-27**, after Flow Builder's cached
+      property list caught up with the new properties.
 
 **Search box, 2026-12-27**
 

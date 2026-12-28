@@ -816,6 +816,45 @@ describe("sample records follow the Flow", () => {
         getPreviewRecords.mockImplementation(() => Promise.resolve([]));
     });
 
+    it("opens the preview with the Starting Search and the starting filters applied", async () => {
+        getPreviewRecords.mockImplementation(() => Promise.resolve(RECORDS));
+        const element = buildWithSample({
+            startingSearch: "c",
+            columnConfig: JSON.stringify({
+                Name: { filter: true, startingFilter: { kind: "text", operator: "notEquals", value: "Initech" } }
+            })
+        });
+        await flushPromises();
+
+        expect(element.shadowRoot.querySelector(".preview__search lightning-input").value).toBe("c");
+        // "c" finds Acme and Initech; the starting filter then drops Initech.
+        expect(datatable(element).data.map((row) => row.Name)).toEqual(["Acme"]);
+    });
+
+    it("edits a starting filter in the preview's filter editor and saves it to the column", async () => {
+        getPreviewRecords.mockImplementation(() => Promise.resolve(RECORDS));
+        const element = buildWithSample({ columnConfig: JSON.stringify({ Name: { filter: true, edit: true } }) });
+        const sent = [];
+        element.notifyColumnConfigChange = (detail) => sent.push(detail.value);
+        await flushPromises();
+        await selectTab(element, "Columns");
+
+        element.shadowRoot
+            .querySelector("c-fgrid_column-config")
+            .dispatchEvent(new CustomEvent("startingfilteredit", { bubbles: true, detail: { field: "Name" } }));
+        await flushPromises();
+        const editor = element.shadowRoot.querySelector("c-fgrid_filter-editor");
+        expect(editor.column.label).toBeTruthy();
+        expect(editor.column.configKey).toBe("Name");
+
+        const filter = { kind: "text", operator: "equals", value: "Acme" };
+        editor.dispatchEvent(new CustomEvent("filtersave", { detail: { path: editor.column.path, filter } }));
+        await flushPromises();
+
+        expect(JSON.parse(sent.pop())).toEqual({ Name: { filter: true, edit: true, startingFilter: filter } });
+        expect(element.shadowRoot.querySelector("c-fgrid_filter-editor")).toBeNull();
+    });
+
     it("asks for the sample in the Get Records element's order", async () => {
         getPreviewRecords.mockClear();
         getPreviewRecords.mockImplementation(() => Promise.resolve(RECORDS));
@@ -908,6 +947,18 @@ describe("sample records follow the Flow", () => {
         search.dispatchEvent(new CustomEvent("change"));
         await flushPromises();
     }
+
+    it("shows the No Matches Message over the empty sample, as the grid will", async () => {
+        getPreviewRecords.mockImplementation(() => Promise.resolve(RECORDS));
+        const element = buildWithSample({ noMatchesMessage: "no search results" });
+        await flushPromises();
+
+        await searchFor(element, "zzz");
+
+        const note = element.shadowRoot.querySelector(".preview__no-match").textContent;
+        expect(note).toContain("no search results");
+        expect(note).not.toContain("No sample records match");
+    });
 
     it("shows the Aa and a case note over the empty sample while Match Case is on", async () => {
         getPreviewRecords.mockImplementation(() => Promise.resolve(RECORDS));

@@ -3033,3 +3033,92 @@ describe("a user-defined grid's Records JSON changing on the screen", () => {
         expect(element.editedCount).toBe(0);
     });
 });
+
+describe("starting search, starting filters and empty-state messages", () => {
+    const table = (element) => element.shadowRoot.querySelector("c-fgrid_custom-datatable");
+    const names = (element) => table(element).data.map((row) => row.Name);
+    const pills = (element) =>
+        [...element.shadowRoot.querySelectorAll(".grid__pill-label")].map((pill) => pill.textContent.trim());
+    const energyOnly = (extra = {}) =>
+        JSON.stringify({
+            Industry: { filter: true, startingFilter: { kind: "text", operator: "equals", value: "Energy" }, ...extra }
+        });
+
+    it("opens with the Starting Search in the box and the rows narrowed", async () => {
+        const element = build({ records: records(3), showSearchBar: true, startingSearch: "Account 2" });
+        await Promise.resolve();
+
+        expect(element.shadowRoot.querySelector(".grid__search lightning-input").value).toBe("Account 2");
+        expect(names(element)).toEqual(["Account 2"]);
+
+        const input = element.shadowRoot.querySelector(".grid__search lightning-input");
+        input.value = "";
+        input.dispatchEvent(new CustomEvent("change"));
+        await Promise.resolve();
+        expect(names(element)).toEqual(["Account 0", "Account 1", "Account 2"]);
+    });
+
+    it("ignores the Starting Search while the search bar is hidden", async () => {
+        const element = build({ records: records(3), startingSearch: "Account 2" });
+        await Promise.resolve();
+        expect(names(element)).toHaveLength(3);
+    });
+
+    it("opens with a column's starting filter applied, shown as a pill that can be removed", async () => {
+        const element = build({ records: records(4), columnConfig: energyOnly() });
+        await Promise.resolve();
+
+        expect(names(element)).toEqual(["Account 1", "Account 3"]);
+        expect(pills(element)).toEqual(["Industry equals Energy"]);
+
+        element.shadowRoot.querySelector(".grid__pill lightning-button-icon").click();
+        await Promise.resolve();
+        expect(names(element)).toHaveLength(4);
+        expect(pills(element)).toEqual([]);
+    });
+
+    it("keeps a cleared starting filter cleared", async () => {
+        const element = build({ records: records(4), columnConfig: energyOnly() });
+        await Promise.resolve();
+
+        element.shadowRoot.querySelector(".grid__filter-pills lightning-button").click();
+        await Promise.resolve();
+        element.records = records(4);
+        await Promise.resolve();
+
+        expect(names(element)).toHaveLength(4);
+    });
+
+    it("ignores a starting filter on a column that is not Filterable", async () => {
+        const element = build({ records: records(4), columnConfig: energyOnly({ filter: false }) });
+        await Promise.resolve();
+        expect(names(element)).toHaveLength(4);
+        expect(pills(element)).toEqual([]);
+    });
+
+    it("shows the No Records Message for an empty collection, and today's text when blank", async () => {
+        const custom = build({ records: [], noRecordsMessage: "No open cases for this account." });
+        const plain = build({ records: [] });
+        await Promise.resolve();
+
+        expect(custom.shadowRoot.querySelector(".grid__empty").textContent).toContain(
+            "No open cases for this account."
+        );
+        expect(custom.shadowRoot.querySelector(".grid__empty").textContent).not.toContain("No records to display.");
+        expect(plain.shadowRoot.querySelector(".grid__empty").textContent).toContain("No records to display.");
+    });
+
+    it("shows the No Matches Message when search or filters hide every row", async () => {
+        const element = build({
+            records: records(2),
+            showSearchBar: true,
+            startingSearch: "zzz",
+            noMatchesMessage: "Nothing in this view. Try another filter."
+        });
+        await Promise.resolve();
+
+        const empty = element.shadowRoot.querySelector(".grid__empty").textContent;
+        expect(empty).toContain("Nothing in this view. Try another filter.");
+        expect(empty).not.toContain("No records match your search or filters.");
+    });
+});
